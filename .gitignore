@@ -16,3 +16,17 @@ attachments
 test-results
 playwright-report
 blob-report
+
+# Local working material, tool state and archives (not part of the product)
+output/
+outputs/
+.work/
+.cursor/
+.manus/
+.superpowers/
+.playwright-cli/
+*.tar.gz
+video_*_analysis_*.md
+
+# Local agent skills and tooling
+.agents/
