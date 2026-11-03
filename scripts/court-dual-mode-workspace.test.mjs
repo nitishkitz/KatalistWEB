@@ -14,7 +14,8 @@ test("overview is composed as three equal layered stacks", () => {
   // deeper stack illusion; this locks in a bounded, non-linear depth
   // rather than the exact historical number.
   assert.match(stack, /Math\.min\(6, Math\.max\(0, things\.length - 1\)\)/);
-  assert.match(stack, /more Things in/);
+  // The lane tells people how many Things it holds beyond the visible deck and offers the full list.
+  assert.match(stack, /`View all \$\{things\.length\} in \$\{content\.label\}`/);
   assert.doesNotMatch(stack, /\.slice\(0, 2\)/);
 });
 
@@ -93,6 +94,7 @@ test("Court detail uses the approved compact state-driven surface", () => {
   // "Choose Buckets" / "Details ›" were replaced by the "Add to bucket"
   // dropdown in the bucket-detail redesign; this Thing detail view is
   // itself the details surface, so no separate "Details ›" link exists.
-  assert.match(statusControls, /variant === "court"[\s\S]*Add to bucket/);
+  assert.match(statusControls, /variant === "court"[\s\S]*Add to Bucket/);
+  assert.match(statusControls, /title="Manage Buckets"/);
   assert.match(read("src/features/court/CourtFocusView.tsx"), /variant="court"/);
 });

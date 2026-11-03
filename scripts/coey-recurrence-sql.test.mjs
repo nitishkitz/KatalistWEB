@@ -44,7 +44,14 @@ test("sorting an occurrence creates the next one once, for the same holder, with
   assert.equal(next[0].holder_profile_id, RAVI);
   assert.equal(next[0].sender_profile_id, SENDER);
   assert.equal(next[0].text_raw, "Ravi every Monday send invoice");
-  assert.equal(next[0].action_time.date, "2026-10-26");
+  // The next occurrence is computed from the later of the scheduled date and yesterday in the holder's own time zone,
+  // so a fixed calendar date would only hold in the week the test was written. Derive it from the same clock instead.
+  const scheduled = "2026-10-19";
+  const todayInHolderZone = (await db.query("SELECT (now() AT TIME ZONE COALESCE(timezone, 'Asia/Kolkata'))::date::text d FROM public.profiles WHERE id = $1", [RAVI])).rows[0].d;
+  const yesterday = (await db.query("SELECT ($1::date - 1)::text d", [todayInHolderZone])).rows[0].d;
+  const base = yesterday > scheduled ? yesterday : scheduled;
+  assert.equal(next[0].action_time.date, await nextDate({ freq: "weekly", weekdays: ["mon"] }, base));
+  assert.equal(new Date(`${next[0].action_time.date}T00:00:00Z`).getUTCDay(), 1, "still lands on a Monday");
   assert.equal(next[0].lane_rule, "L11");
   const owner = (await db.query("SELECT profile_id FROM actors WHERE id = $1", [next[0].owner_actor_id])).rows[0].profile_id;
   assert.equal(owner, SENDER, "the series stays the sender's");

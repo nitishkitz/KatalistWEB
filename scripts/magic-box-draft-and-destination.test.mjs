@@ -11,6 +11,16 @@ import { InteractionBlockerProvider } from "@/components/katalist/InteractionBlo
  * by the placeholder; the user requested removal of the persistent row. */
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+// Magic Box and the conversation session read the signed-in user; the real hook subscribes to Supabase auth, which these tests do not exercise.
+mock.module("@/hooks/useSession", {
+  namedExports: {
+    useSession: () => ({ session: null, user: { id: "viewer" }, loading: false }),
+    getStoredDemoSession: () => null,
+    signInAsDemo() {},
+    signOutAll: async () => {},
+    DEMO_PERSONAS: [],
+  },
+});
 mock.module("@/features/context/use-app-context", {
   namedExports: { useAppContext: () => ({ context: "work", setContext: async () => {} }) },
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test, mock } from "node:test";
 import { createElement as h } from "react";
 import { act } from "react";
-import { render, cleanup, fireEvent } from "@testing-library/react";
+import { render, cleanup, fireEvent, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { InteractionBlockerProvider } from "@/components/katalist/InteractionBlockerProvider";
 import { useInteractionBlocker } from "@/components/katalist/use-interaction-blocker";
@@ -25,11 +25,15 @@ import { useInteractionBlocker } from "@/components/katalist/use-interaction-blo
  * existing "switched to a different Thing" branch already did.
  */
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+// The due-date picker is a Radix Popover, which reads these browser globals; the shared jsdom setup does not expose them.
+globalThis.Element ??= window.Element;
+globalThis.Node ??= window.Node;
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 
 let processFileImpl = async (file) => ({ id: file.name, name: file.name, type: "other" });
 
 mock.module("@/hooks/useSession", {
-  namedExports: {
+  namedExports: { getStoredDemoSession: () => null,
     useSession: () => ({ session: { user: { id: "profile-1", user_metadata: {} } }, user: { id: "profile-1" } }),
   },
 });
@@ -39,7 +43,7 @@ mock.module("@/features/demo/identities", {
 });
 mock.module("@/features/people/resolve-actors", { namedExports: { resolveActorPeople: async () => new Map() } });
 mock.module("@/features/things/local-state", {
-  namedExports: {
+  namedExports: { getSnoozedUntil: () => null,
     addCommentLocal: () => {},
     getActivity: () => [],
     getComments: () => [],
@@ -48,7 +52,9 @@ mock.module("@/features/things/local-state", {
 });
 mock.module("@/features/things/use-local-version", { namedExports: { useLocalVersion: () => 0 } });
 mock.module("@/features/things/rpc", {
-  namedExports: {
+  namedExports: { rpcUnsnoozeThing: async () => {}, rpcSetOwnerImportance: async () => {},
+    rpcSnoozeThing: async () => {},
+    rpcSetMyCourtLane: async () => {},
     rpcComment: async () => {},
     isUuid: () => true,
     rpcAddThingFile: async () => {},
@@ -103,10 +109,13 @@ mock.module("@/lib/file-utils", {
   },
 });
 mock.module("@/features/things/attachments", {
-  namedExports: { uploadThingAttachment: async () => ({ id: "x", name: "x", type: "other" }) },
+  namedExports: { signThingAttachmentPaths: async () => new Map(), // Comment attachments upload through uploadThingAttachment for real Things; delegate to the same controllable deferred as processFileForUpload.
+    uploadThingAttachment: async (_thingId, f) => processFileImpl(f) },
 });
+// Keep the real claim/release helpers so this mock cannot drift from the module it replaces.
+const realQueryUpdates = await import("@/features/things/query-updates");
 mock.module("@/features/things/query-updates", {
-  namedExports: { withOptimisticPatch: (_qc, _id, _patch, fn) => fn },
+  namedExports: { ...realQueryUpdates, withOptimisticPatch: (_qc, _id, _patch, fn) => fn, cancelThingReads: async () => {} },
 });
 mock.module("@/features/things/personal-shred", { namedExports: { invalidatePersonalSurfaces: async () => {} } });
 
@@ -354,12 +363,24 @@ test("T02: an unsaved due-date edit for Thing A does not leak into Thing B's own
     fireEvent.click(moreButton);
   });
 
-  const dueInput = container.querySelector('input[type="datetime-local"]');
-  assert.ok(dueInput, "the Edit Due Date input must be visible once More actions is open");
+  // The due date is a transactional picker: a button that opens a popover and only changes after Apply.
+  const dueButtonOf = () => {
+    const label = [...container.querySelectorAll("label")].find((l) => l.textContent?.trim() === "Due date and time");
+    return label ? document.getElementById(label.htmlFor) : null;
+  };
+  const dueButton = dueButtonOf();
+  assert.ok(dueButton, "the Edit Due Date control must be visible once More actions is open");
+  assert.match(dueButton.textContent ?? "", /Choose date/, "Thing A starts with no due date");
   await act(async () => {
-    fireEvent.change(dueInput, { target: { value: "2026-12-31T10:00" } });
+    fireEvent.click(dueButton);
   });
-  assert.equal(dueInput.value, "2026-12-31T10:00");
+  await act(async () => {
+    fireEvent.click(screen.getByText("Tomorrow"));
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByText("Apply"));
+  });
+  assert.doesNotMatch(dueButtonOf().textContent ?? "", /Choose date/, "Thing A's unsaved due-date edit is shown in its own control");
 
   await act(async () => {
     rerender(h(DefaultHarness, { qc, thingId: "thing-b" }));
@@ -369,8 +390,7 @@ test("T02: an unsaved due-date edit for Thing A does not leak into Thing B's own
   await act(async () => {
     fireEvent.click(moreButtonB);
   });
-  const dueInputB = container.querySelector('input[type="datetime-local"]');
-  assert.equal(dueInputB.value, "", "Thing A's unsaved due-date edit must not appear in Thing B's own input");
+  assert.match(dueButtonOf()?.textContent ?? "", /Choose date/, "Thing A's unsaved due-date edit must not appear in Thing B's own control");
 
   cleanup();
   qc.clear();

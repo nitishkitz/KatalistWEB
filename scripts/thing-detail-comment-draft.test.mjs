@@ -36,7 +36,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let postMutateImpl = (_vars, opts) => queueMicrotask(() => opts?.onSuccess?.());
 
 mock.module("@/features/court/use-court", { namedExports: { useCourt: () => ({ myActorId: "actor-me" }) } });
-mock.module("@/hooks/useSession", { namedExports: { useSession: () => ({ user: { id: "profile-1" } }) } });
+mock.module("@/hooks/useSession", { namedExports: { getStoredDemoSession: () => null, useSession: () => ({ user: { id: "profile-1" } }) } });
 mock.module("@/features/things/use-thing", { namedExports: { useThing: () => ({ thing: null, isLoading: false }) } });
 mock.module("@/features/things/use-thing-comments", {
   namedExports: {
@@ -57,16 +57,20 @@ mock.module("@/features/people/directory", {
 mock.module("@/features/buckets/use-buckets", {
   namedExports: { useBuckets: () => ({ buckets: [], preview: false }) },
 });
-mock.module("@/features/things/local-state", { namedExports: { getBucketRefs: () => [] } });
+mock.module("@/features/things/local-state", { namedExports: { getSnoozedUntil: () => null, getBucketRefs: () => [] } });
 mock.module("@/features/things/use-local-version", { namedExports: { useLocalVersion: () => 0 } });
 mock.module("@/features/things/read-state", { namedExports: { markThingAsRead: () => {} } });
-mock.module("@/lib/session-mode", { namedExports: { isPreviewMode: () => false } });
+mock.module("@/lib/session-mode", { namedExports: { isPreviewSession: () => false, isPreviewMode: () => false } });
 mock.module("@/lib/file-utils", { namedExports: { processFileForUpload: async (f) => ({ id: f.name, name: f.name, type: "other" }) } });
 mock.module("@/features/things/attachments", { namedExports: { uploadThingAttachment: async () => ({ id: "x", name: "x", type: "other" }) } });
-mock.module("@/features/things/query-updates", { namedExports: { withOptimisticPatch: (_qc, _id, _patch, fn) => fn } });
+// Keep the real claim/release helpers so this mock cannot drift from the module it replaces.
+const realQueryUpdates = await import("@/features/things/query-updates");
+mock.module("@/features/things/query-updates", { namedExports: { ...realQueryUpdates, withOptimisticPatch: (_qc, _id, _patch, fn) => fn, cancelThingReads: async () => {} } });
 mock.module("@/features/things/personal-shred", { namedExports: { invalidatePersonalSurfaces: async () => {} } });
 mock.module("@/features/things/rpc", {
-  namedExports: {
+  namedExports: { rpcUnsnoozeThing: async () => {}, rpcSetOwnerImportance: async () => {},
+    rpcSnoozeThing: async () => {},
+    rpcSetMyCourtLane: async () => {},
     isUuid: () => true,
     rpcAddThingFile: async () => {},
     rpcAddToBucket: async () => {},
@@ -139,7 +143,7 @@ test("E-03: typing a comment for Thing A is not visible after switching (same in
   const qc = newClient();
   const { getByPlaceholderText, getByTestId } = renderHarness(qc);
 
-  const inputA = getByPlaceholderText("Write a comment…");
+  const inputA = getByPlaceholderText(/^Write a comment…/);
   await act(async () => {
     fireEvent.change(inputA, { target: { value: "hello from A" } });
   });
@@ -148,13 +152,13 @@ test("E-03: typing a comment for Thing A is not visible after switching (same in
   await act(async () => {
     fireEvent.click(getByTestId("switch"));
   });
-  const inputB = getByPlaceholderText("Write a comment…");
+  const inputB = getByPlaceholderText(/^Write a comment…/);
   assert.equal(inputB.value, "", "Thing B's own draft (empty) must show, not A's leftover text");
 
   await act(async () => {
     fireEvent.click(getByTestId("switch"));
   });
-  const inputA2 = getByPlaceholderText("Write a comment…");
+  const inputA2 = getByPlaceholderText(/^Write a comment…/);
   assert.equal(inputA2.value, "hello from A", "switching back to A restores A's own draft");
 
   cleanup();
@@ -168,7 +172,7 @@ test("E-03: a nonempty draft registers the D03 interaction blocker, and clears o
 
   assert.equal(getByTestId("blocked").textContent, "clear");
 
-  const input = getByPlaceholderText("Write a comment…");
+  const input = getByPlaceholderText(/^Write a comment…/);
   await act(async () => {
     fireEvent.change(input, { target: { value: "draft in progress" } });
   });

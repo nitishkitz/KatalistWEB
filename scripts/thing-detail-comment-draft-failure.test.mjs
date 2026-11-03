@@ -27,7 +27,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let rpcCommentImpl = async () => {};
 
 mock.module("@/hooks/useSession", {
-  namedExports: {
+  namedExports: { getStoredDemoSession: () => null,
     useSession: () => ({ session: { user: { id: "profile-1", user_metadata: {} } }, user: { id: "profile-1" } }),
   },
 });
@@ -37,7 +37,7 @@ mock.module("@/features/demo/identities", {
 });
 mock.module("@/features/people/resolve-actors", { namedExports: { resolveActorPeople: async () => new Map() } });
 mock.module("@/features/things/local-state", {
-  namedExports: {
+  namedExports: { getSnoozedUntil: () => null,
     addCommentLocal: () => {},
     getActivity: () => [],
     getComments: () => [],
@@ -46,7 +46,9 @@ mock.module("@/features/things/local-state", {
 });
 mock.module("@/features/things/use-local-version", { namedExports: { useLocalVersion: () => 0 } });
 mock.module("@/features/things/rpc", {
-  namedExports: {
+  namedExports: { rpcUnsnoozeThing: async () => {}, rpcSetOwnerImportance: async () => {},
+    rpcSnoozeThing: async () => {},
+    rpcSetMyCourtLane: async () => {},
     rpcComment: async (...args) => rpcCommentImpl(...args),
     isUuid: () => true,
     rpcAddThingFile: async () => {},
@@ -98,10 +100,12 @@ mock.module("@/lib/file-utils", {
   namedExports: { processFileForUpload: async (f) => ({ id: f.name, name: f.name, type: "other" }) },
 });
 mock.module("@/features/things/attachments", {
-  namedExports: { uploadThingAttachment: async () => ({ id: "x", name: "x", type: "other" }) },
+  namedExports: { signThingAttachmentPaths: async () => new Map(), uploadThingAttachment: async () => ({ id: "x", name: "x", type: "other" }) },
 });
+// Keep the real claim/release helpers so this mock cannot drift from the module it replaces.
+const realQueryUpdates = await import("@/features/things/query-updates");
 mock.module("@/features/things/query-updates", {
-  namedExports: { withOptimisticPatch: (_qc, _id, _patch, fn) => fn },
+  namedExports: { ...realQueryUpdates, withOptimisticPatch: (_qc, _id, _patch, fn) => fn, cancelThingReads: async () => {} },
 });
 mock.module("@/features/things/personal-shred", { namedExports: { invalidatePersonalSurfaces: async () => {} } });
 
@@ -166,7 +170,7 @@ test("R-01: a failed send restores the draft when the detail is UNMOUNTED before
   // re-querying by "Write a comment…" after submit would fail even
   // though the input element itself is still there. Keep the same node
   // reference for every subsequent `.value` check in this test.
-  const input = getByPlaceholderText("Write a comment…");
+  const input = getByPlaceholderText(/^Write a comment…/);
   await act(async () => {
     fireEvent.change(input, { target: { value: "will fail after unmount" } });
   });
@@ -192,7 +196,7 @@ test("R-01: a failed send restores the draft when the detail is UNMOUNTED before
     await new Promise((r) => setTimeout(r, 10));
   });
   assert.equal(
-    getByPlaceholderText2("Write a comment…").value,
+    getByPlaceholderText2(/^Write a comment…/).value,
     "will fail after unmount",
     "the draft must be recovered even though the failure arrived after the original detail had already unmounted",
   );
@@ -207,7 +211,7 @@ test("R-01: a failed send still restores into the live input when the detail is 
   const qc = newClient();
   const { getByPlaceholderText, getByText } = render(h(Harness, { qc, thingId: "thing-a" }));
 
-  const input = getByPlaceholderText("Write a comment…");
+  const input = getByPlaceholderText(/^Write a comment…/);
   await act(async () => {
     fireEvent.change(input, { target: { value: "will fail" } });
   });
@@ -221,7 +225,7 @@ test("R-01: a failed send still restores into the live input when the detail is 
   });
 
   await waitFor(() => {
-    assert.equal(getByPlaceholderText("Write a comment…").value, "will fail");
+    assert.equal(getByPlaceholderText(/^Write a comment…/).value, "will fail");
   });
 
   cleanup();
@@ -241,7 +245,7 @@ test("R-01: a send that fails AFTER switching to a different Thing does not leak
   // stays "Sending…" (not "Write a comment…") on Thing B's own render
   // too, for as long as A's send is still in flight. The input element
   // itself is the same one regardless of its current placeholder text.
-  const inputA = getByRole("textbox");
+  const inputA = getByRole("combobox", { name: "Write a comment" });
   await act(async () => {
     fireEvent.change(inputA, { target: { value: "A's message" } });
   });
@@ -252,7 +256,7 @@ test("R-01: a send that fails AFTER switching to a different Thing does not leak
   await act(async () => {
     rerender(h(Harness, { qc, thingId: "thing-b" }));
   });
-  assert.equal(getByRole("textbox").value, "", "B's own draft, unrelated to A's in-flight send");
+  assert.equal(getByRole("combobox", { name: "Write a comment" }).value, "", "B's own draft, unrelated to A's in-flight send");
 
   await act(async () => {
     rejectFn(new Error("network down"));
@@ -260,7 +264,7 @@ test("R-01: a send that fails AFTER switching to a different Thing does not leak
   });
 
   assert.equal(
-    getByRole("textbox").value,
+    getByRole("combobox", { name: "Write a comment" }).value,
     "",
     "B's live input must not be corrupted by A's failed send resolving while B is displayed",
   );
@@ -269,7 +273,7 @@ test("R-01: a send that fails AFTER switching to a different Thing does not leak
     rerender(h(Harness, { qc, thingId: "thing-a" }));
   });
   assert.equal(
-    getByRole("textbox").value,
+    getByRole("combobox", { name: "Write a comment" }).value,
     "A's message",
     "A's draft was restored in the background store and is recovered on return",
   );
@@ -323,7 +327,7 @@ test("follow-up review of R-01: a failed send's rollback/invalidation targets th
   try {
     const { getByRole, getByText, rerender } = render(h(Harness, { qc, thingId: "thing-a" }));
 
-    const inputA = getByRole("textbox");
+    const inputA = getByRole("combobox", { name: "Write a comment" });
     await act(async () => {
       fireEvent.change(inputA, { target: { value: "will fail after switching to B" } });
     });
@@ -382,7 +386,7 @@ test("R-01: a successful send clears the draft, and shows no restored text on re
   const qc = newClient();
   const { getByPlaceholderText, getByText, unmount } = render(h(Harness, { qc, thingId: "thing-a" }));
 
-  const input = getByPlaceholderText("Write a comment…");
+  const input = getByPlaceholderText(/^Write a comment…/);
   await act(async () => {
     fireEvent.change(input, { target: { value: "will succeed" } });
   });
@@ -393,7 +397,7 @@ test("R-01: a successful send clears the draft, and shows no restored text on re
 
   unmount();
   const { getByPlaceholderText: reopened } = render(h(Harness, { qc, thingId: "thing-a" }));
-  assert.equal(reopened("Write a comment…").value, "", "a successful send must not leave anything to restore");
+  assert.equal(reopened(/^Write a comment…/).value, "", "a successful send must not leave anything to restore");
 
   cleanup();
   qc.clear();
@@ -412,7 +416,7 @@ test("T02: typing a NEW message after a failed send, then deliberately clearing 
   const qc = newClient();
   const { getByPlaceholderText, getByText } = render(h(Harness, { qc, thingId: "thing-a" }));
 
-  const input = getByPlaceholderText("Write a comment…");
+  const input = getByPlaceholderText(/^Write a comment…/);
   await act(async () => {
     fireEvent.change(input, { target: { value: "will fail" } });
   });

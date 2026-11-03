@@ -28,7 +28,13 @@ test("the shared action panel is built before the Court early return and passed 
   const panelAt = detailSrc.indexOf("const moreActionsPanel =");
   const courtAt = detailSrc.indexOf('if (variant === "court") {');
   assert.ok(panelAt > 0 && courtAt > 0 && panelAt < courtAt, "panel must be constructed before the Court branch");
-  assert.match(detailSrc, /moreActionsButton=\{moreActionsButton\}\s*moreActionsPanel=\{moreActionsPanel\}\s*\/>\s*\{\/\* Description Section/);
+  // The same pair of props reaches the Court controls (inside the Court branch) and the default controls (after it).
+  const handoff = /moreActionsButton=\{moreActionsButton\}\s*moreActionsPanel=\{moreActionsPanel\}\s*\/>/g;
+  const handoffAt = [...detailSrc.matchAll(handoff)].map((m) => m.index);
+  assert.equal(handoffAt.length, 2, "one hand-off to the Court controls and one to the default controls");
+  assert.ok(handoffAt[0] > courtAt, "the first hand-off sits inside the Court branch");
+  assert.ok(handoffAt[1] > handoffAt[0], "the default variant hands the same panel to its own controls");
+  assert.equal((detailSrc.match(/const moreActionsPanel =/g) ?? []).length, 1, "there is exactly one shared panel");
   assert.match(detailSrc, /aria-controls=\{moreOpen \? actionsPanelId : undefined\}/);
   assert.match(detailSrc, /<div id=\{actionsPanelId\}/);
 });

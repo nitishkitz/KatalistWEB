@@ -27,7 +27,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let commentRows = [];
 
 mock.module("@/hooks/useSession", {
-  namedExports: {
+  namedExports: { getStoredDemoSession: () => null,
     useSession: () => ({ session: { user: { id: "profile-1", user_metadata: {} } }, user: { id: "profile-1" } }),
   },
 });
@@ -37,7 +37,7 @@ mock.module("@/features/demo/identities", {
 });
 mock.module("@/features/people/resolve-actors", { namedExports: { resolveActorPeople: async () => new Map() } });
 mock.module("@/features/things/local-state", {
-  namedExports: {
+  namedExports: { getSnoozedUntil: () => null,
     addCommentLocal: () => {},
     getActivity: () => [],
     getComments: () => [],
@@ -46,7 +46,9 @@ mock.module("@/features/things/local-state", {
 });
 mock.module("@/features/things/use-local-version", { namedExports: { useLocalVersion: () => 0 } });
 mock.module("@/features/things/rpc", {
-  namedExports: {
+  namedExports: { rpcUnsnoozeThing: async () => {}, rpcSetOwnerImportance: async () => {},
+    rpcSnoozeThing: async () => {},
+    rpcSetMyCourtLane: async () => {},
     rpcComment: async () => {},
     isUuid: () => true,
     rpcAddThingFile: async () => {},
@@ -87,8 +89,10 @@ mock.module("@/lib/file-utils", {
 mock.module("@/features/things/attachments", {
   namedExports: { uploadThingAttachment: async () => ({ id: "x", name: "x", type: "other" }) },
 });
+// Keep the real claim/release helpers so this mock cannot drift from the module it replaces.
+const realQueryUpdates = await import("@/features/things/query-updates");
 mock.module("@/features/things/query-updates", {
-  namedExports: { withOptimisticPatch: (_qc, _id, _patch, fn) => fn },
+  namedExports: { ...realQueryUpdates, withOptimisticPatch: (_qc, _id, _patch, fn) => fn, cancelThingReads: async () => {} },
 });
 mock.module("@/features/things/personal-shred", { namedExports: { invalidatePersonalSurfaces: async () => {} } });
 mock.module("@/integrations/supabase/client", {

@@ -12,7 +12,7 @@ let requests = [];
 let failSecond = false;
 let nextQueryFails = false;
 mock.module("@/hooks/useSession", {
-  namedExports: { useSession: () => ({ user: { id: "viewer" } }) },
+  namedExports: { useSession: () => ({ user: { id: "viewer" } }), getStoredDemoSession: () => null },
 });
 mock.module("@/features/lists/use-lists", {
   namedExports: {
@@ -27,7 +27,7 @@ mock.module("@/features/people/directory", {
     matchAvatarByName: () => null,
   },
 });
-mock.module("@/integrations/supabase/proxy", { namedExports: { toProxiedUrl: (url) => url } });
+mock.module("@/integrations/supabase/proxy", { namedExports: { toProxiedUrl: (url) => url, withSupabaseProxy: (baseFetch) => baseFetch, patchStorageUrls: () => {}, supabaseProxyBase: () => null } });
 mock.module("sonner", { namedExports: { toast: { success() {}, warning() {}, error() {} } } });
 mock.module("@/lib/authed-fetch", {
   namedExports: {

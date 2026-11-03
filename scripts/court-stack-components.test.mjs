@@ -113,6 +113,9 @@ test("lower Court cards open their Thing dialog without promoting the card to th
   assert.doesNotMatch(laneStack, /const navigateToIndex =/);
 });
 
+const laneMoveHook = readFileSync(new URL("../src/features/court/coey/use-coey-lane-move.tsx", import.meta.url), "utf8");
+const runThingActionSrc = readFileSync(new URL("../src/features/things/run-thing-action.ts", import.meta.url), "utf8");
+
 test("Court stack actions are capability-gated and route to canonical RPCs", () => {
   assert.match(laneStack, /getThingCapabilities\(activeThing, myActorId\)/);
   // The old (non-timed) "pace = later" RPC path lives in the lane's
@@ -132,13 +135,21 @@ test("Court stack actions are capability-gated and route to canonical RPCs", () 
   assert.match(laneStack, /actionCapabilities\.canMoveLater/);
   assert.match(laneStack, /capabilities\.canSort/);
   assert.match(laneStack, /await rpcCatchAndStart\(activeThing\.id\)/);
-  assert.match(laneStack, /await rpcSetPersonalPace\(target\.id, "later"\)/);
+  // "Later" is now a private placement in the holder's own Court (personal Court lane); it no longer calls the
+  // shared personal-pace RPC. It stays capability-gated and goes through one hook, one action kind, one RPC.
+  assert.match(laneStack, /if \(action === "later" && !actionCapabilities\.canMoveLater\) return;/);
+  assert.match(laneStack, /coeyMove\.move\(activeThing, "later"\)/);
+  assert.doesNotMatch(laneStack, /rpcSetPersonalPace/);
+  assert.match(laneMoveHook, /getThingCapabilities\(thing, myActorId\)\.canSetCourtLane/);
+  assert.match(laneMoveHook, /kind: "set_court_lane"/);
+  assert.match(runThingActionSrc, /case "set_court_lane":\s*await rpcSetMyCourtLane\(request\.thingId, request\.lane\)/);
   assert.match(laneStack, /await rpcSortThing\(target\.id\)/);
 });
 
 test("Court stacks never use Doorman snooze and LATER cannot move farther left", () => {
   assert.doesNotMatch(`${stackCard}\n${laneStack}`, /snooze_breakthrough|snoozed_until/);
-  assert.match(laneStack, /canMoveLater: capabilities\.canSetPace && lane !== "later"/);
+  // Moving to Later needs the court-lane capability, and a card already in Later cannot move any further left.
+  assert.match(laneStack, /canMoveLater: capabilities\.canSetCourtLane && lane !== "later"/);
 });
 
 test("T09: the timed-Snooze menu (swipe-left) has a button/keyboard equivalent, not swipe-only", () => {
@@ -183,8 +194,11 @@ test("D03: CourtDetailModal and CourtFocusView only consume Escape if no nested 
   // the topmost overlay closes" actually hold for these two custom,
   // non-Radix overlays. (InlineThingDetailWorkspace already had this
   // check; these two didn't.)
-  assert.match(detailModal, /e\.key === "Escape" && !e\.defaultPrevented/);
-  assert.match(detailModal, /e\.preventDefault\(\);\s*onClose\(\)/);
+  // CourtDetailModal is now a Radix Dialog: Radix's layered dismissal already closes only the topmost layer, so the
+  // modal must rely on it (onOpenChange) and must NOT add its own window Escape listener that could close it in the
+  // same keystroke as a nested overlay.
+  assert.match(detailModal, /DialogPrimitive\.Root open=\{isOpen\} onOpenChange=\{\(open\) => \{ if \(!open\) onClose\(\); \}\}/);
+  assert.doesNotMatch(detailModal, /addEventListener\(["']keydown["']/);
   assert.match(focusView, /e\.key === "Escape" && !e\.defaultPrevented/);
   assert.match(focusView, /e\.preventDefault\(\);\s*onClose\(\)/);
 });
@@ -206,7 +220,9 @@ test("F04/T10-mobile-entry: Court desktop's Morning Brief is owned by useMorning
   // proof of that claim, not just this source-shape check.
   assert.match(courtRoute, /useMorningBrief\(\)/);
   assert.match(courtDesktop, /morningBrief: UseMorningBrief/);
-  assert.match(courtDesktop, /onReview=\{morningBrief\.reopen\}/);
+  // The "Review" entry point (the Catch Up banner) moved up with the hook into the shared route; it still reopens the
+  // same single instance.
+  assert.match(courtRoute, /onReview=\{morningBrief\.reopen\}/);
   assert.match(courtDesktop, /onClose=\{morningBrief\.dismiss\}/);
   assert.match(courtDesktop, /open=\{morningBrief\.open\}/);
   // The old local boolean this replaced -- confirms the swap actually

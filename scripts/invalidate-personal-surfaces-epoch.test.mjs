@@ -47,7 +47,7 @@ test("invalidatePersonalSurfaces performs all its invalidations when the epoch i
 
   await invalidatePersonalSurfaces(qc, epoch);
 
-  assert.equal(invalidateCallCount, 18, "expected all 18 invalidations, including the four paged chat history families");
+  assert.equal(invalidateCallCount, 19, "expected all 19 invalidations, including the four paged chat history families and the bucket families");
 });
 
 test("invalidateSnoozeSurfaces is a no-op when the captured epoch is stale", async () => {

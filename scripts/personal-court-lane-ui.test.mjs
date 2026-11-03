@@ -50,7 +50,13 @@ test('Coey sender urgency is displayed separately from a holder’s personal Lat
  const item={...thing,personalCourtLane:'later',coey:{viewerProfileId:'me-profile',schedule:{pace:'urgent',holderProfileId:'me-profile',senderProfileId:'s-profile',state:'open',privateWait:false}}};
  const reset=[];const ui=render(h(ThingStatusControls,{...props,thing:item,caps:getThingCapabilities(item,'me'),activePace:'later',onSetPace:()=>{},onResetCourtLane:()=>reset.push(true)}));
  try {
-  assert.ok(ui.getByText('Urgent'));
+  // Coey's sender urgency is shown in the shared Now/Next/Later vocabulary ("urgent" reads as "Now"), under Sender’s pace.
+  const sender=ui.getByText('Sender’s pace').parentElement;
+  assert.match(sender.textContent,/Now/);
+  // The holder's own Later choice sits in a different control, and the sender's value never leaks into it.
+  const mine=ui.getByRole('group',{name:'Your pace'});
+  assert.equal(mine.contains(sender),false);
+  assert.doesNotMatch(mine.textContent,/Now/);
   assert.equal(ui.getByRole('button',{name:'later'}).getAttribute('aria-pressed'),'true');
   fireEvent.click(ui.getByText('Follow Coey placement'));
   assert.deepEqual(reset,[true]);

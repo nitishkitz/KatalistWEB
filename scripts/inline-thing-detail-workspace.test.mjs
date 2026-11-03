@@ -1,13 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const sourceFiles = (dir) =>
+  readdirSync(new URL(`../${dir}/`, import.meta.url), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? sourceFiles(`${dir}/${e.name}`) : /\.(ts|tsx)$/.test(e.name) ? [`${dir}/${e.name}`] : [],
+  );
 
-test("Lists keep Thing detail inline; desktop Buckets use the workspace and retain a mobile sheet", () => {
+test("Lists keep Thing detail inline; Buckets open it in the Court detail dialog, never a legacy sheet", () => {
   const lists = read("src/routes/lists.$listId.tsx");
   const listThingsSection = read("src/features/lists/components/ListThingsSection.tsx");
   const buckets = read("src/routes/buckets.$bucketId.tsx");
+  const courtDetailModal = read("src/features/court/CourtDetailModal.tsx");
 
   // T11-03 extracted the Things tab's presentation into ListThingsSection.tsx
   // (mutation/selection ownership stayed in the route); the route renders
@@ -18,22 +23,26 @@ test("Lists keep Thing detail inline; desktop Buckets use the workspace and reta
   assert.match(listThingsSection, /<ThingDetailContent/);
   assert.doesNotMatch(listThingsSection, /<ThingDetailSheet/);
 
-  assert.match(buckets, /<InlineThingDetailWorkspace/);
-  assert.match(buckets, /<ThingDetailSheet/);
-  assert.doesNotMatch(buckets, /<CourtDetailModal/);
-  assert.match(buckets, /narrowViewport \? null : selectedThing/);
-  assert.match(buckets, /open=\{narrowViewport && Boolean\(selectedThing\)\}/);
+  // Buckets now open one Thing in the shared Court detail dialog at every width
+  // (the earlier desktop workspace plus narrow-viewport sheet pair is gone).
+  assert.match(buckets, /<CourtDetailModal/);
+  assert.match(buckets, /isOpen=\{Boolean\(selectedThing\)\}/);
+  assert.doesNotMatch(buckets, /<ThingDetailSheet/);
+  assert.doesNotMatch(buckets, /<InlineThingDetailWorkspace/);
+  // The dialog wraps the same shared detail content, not a separate legacy implementation.
+  assert.match(courtDetailModal, /<ThingDetailContent/);
+  assert.doesNotMatch(courtDetailModal, /ThingDetailSheet/);
 });
 
 test("route-level Thing detail never falls back to the legacy sheet", () => {
-  const routes = [
-    "src/routes/index.tsx",
-    "src/routes/nudges.tsx",
-  ];
+  // Home keeps the inline workspace; Nudges and Buckets use the shared Court detail dialog.
+  const home = read("src/routes/index.tsx");
+  assert.match(home, /InlineThingDetailWorkspace/, "src/routes/index.tsx should use the inline workspace");
+  assert.doesNotMatch(home, /ThingDetailSheet/, "src/routes/index.tsx should not use the legacy sheet");
 
-  for (const route of routes) {
+  for (const route of ["src/routes/nudges.tsx", "src/routes/buckets.$bucketId.tsx"]) {
     const source = read(route);
-    assert.match(source, /InlineThingDetailWorkspace/, `${route} should use the inline workspace`);
+    assert.match(source, /<CourtDetailModal/, `${route} should open Thing detail in the Court detail dialog`);
     assert.doesNotMatch(source, /ThingDetailSheet/, `${route} should not use the legacy sheet`);
   }
 
@@ -43,11 +52,9 @@ test("route-level Thing detail never falls back to the legacy sheet", () => {
   assert.match(listThingsSection, /<ThingDetailContent/);
   assert.doesNotMatch(listThingsSection, /ThingDetailSheet/);
 
-  // Buckets intentionally use the accessible sheet below 1024px while
-  // desktop keeps the inline workspace, with only one detail tree active.
-  const buckets = read("src/routes/buckets.$bucketId.tsx");
-  assert.match(buckets, /ThingDetailSheet/);
-  assert.match(buckets, /narrowViewport \? null : selectedThing/);
+  // No screen anywhere mounts the legacy sheet; only its own definition may name it.
+  const users = sourceFiles("src").filter((file) => !file.endsWith("/ThingDetailSheet.tsx") && /ThingDetailSheet/.test(read(file)));
+  assert.deepEqual(users, [], "nothing should import or render the legacy ThingDetailSheet");
 });
 
 test("WITH OTHERS keeps its existing groups and opens detail inside its own section", () => {

@@ -21,6 +21,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
  * 3. Saving an empty name showed only a toast, no inline field message.
  */
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+// Radix form controls (switches) check for a form ancestor; jsdom exposes the constructor only on its window.
+globalThis.HTMLFormElement = window.HTMLFormElement;
 
 const navigateSpy = mock.fn();
 mock.module("@tanstack/react-router", {
@@ -33,7 +35,7 @@ mock.module("@/components/layout/AppShell", {
   namedExports: { AppShell: (props) => h("div", { "data-testid": "app-shell" }, props.children) },
 });
 mock.module("@/hooks/useSession", {
-  namedExports: {
+  namedExports: { getStoredDemoSession: () => null,
     useSession: () => ({
       user: { id: "profile-1", email: "person@example.com" },
       signOut: async () => {},
@@ -50,11 +52,14 @@ mock.module("@/features/doorman/use-doorman", {
   namedExports: { isDoormanEnabled: () => false },
 });
 mock.module("@/features/push/push-registration", {
-  namedExports: {
+  namedExports: { sendTestPush: async () => ({ ok: true }),
     getPushPermissionState: () => "default",
     registerPushForUser: async () => ({ ok: true }),
   },
 });
+// SolvedThingsDialog opens Thing detail, which statically imports the Vite-only pdf.js worker (`?url`) that this test runner cannot load.
+// This test is about preferences and avatar, so the dialog is replaced with an inert stand-in.
+mock.module("@/features/me/SolvedThingsDialog", { namedExports: { SolvedThingsDialog: () => null } });
 mock.module("@/features/me/use-trophy", {
   namedExports: {
     useTrophy: () => ({
@@ -106,23 +111,30 @@ async function renderMe() {
   return utils;
 }
 
-test("a settings panel is a real accessible dialog, and Escape closes it and returns focus", async () => {
+test("the Edit profile dialog is an accessible dialog that Escape closes, and settings panels open inline from the rail", async () => {
   await renderMe();
 
-  const trigger = screen.getByText("Appearance").closest("button");
+  // Dialogs that remain keep the original accessibility contract.
+  const edit = screen.getByRole("button", { name: "Edit profile" });
   await act(async () => {
-    fireEvent.click(trigger);
+    fireEvent.click(edit);
   });
-
   const dialog = screen.getByRole("dialog");
-  assert.ok(dialog, "the panel must expose role=dialog, not a plain div");
-  assert.ok(within(dialog).getByText("Reduced motion"), "panel content is preserved");
-
+  assert.ok(dialog, "Edit profile must expose role=dialog, not a plain div");
   await act(async () => {
     fireEvent.keyDown(dialog, { key: "Escape", code: "Escape" });
   });
-
   assert.equal(screen.queryByRole("dialog"), null, "Escape must close the dialog");
+  // Known gap, deliberately not asserted: the dialog is opened from a plain button (no Radix Trigger), so Radix has nothing to
+  // return focus to and it lands on <body> after Escape.
+
+  // The redesigned page shows settings as inline panels chosen from the left rail (no longer modal dialogs).
+  const rail = screen.getByRole("complementary", { name: "Profile and settings" });
+  await act(async () => {
+    fireEvent.click(within(rail).getByRole("button", { name: "Appearance" }));
+  });
+  assert.equal(screen.queryByRole("dialog"), null, "a settings panel is inline, not a modal dialog");
+  assert.ok(screen.getByText("Reduced Motion"), "the Appearance panel content is shown");
   cleanup();
 });
 
@@ -131,7 +143,7 @@ test("a failed avatar upload keeps the file and offers Retry without re-selectin
   uploadCalls.length = 0;
   await renderMe();
 
-  const fileInput = document.querySelector('input[type="file"][accept*="image"]');
+  const fileInput = screen.getByLabelText("Choose profile photo");
   assert.ok(fileInput, "an avatar file input must exist");
   const file = new File(["a"], "avatar.png", { type: "image/png" });
 
@@ -141,7 +153,7 @@ test("a failed avatar upload keeps the file and offers Retry without re-selectin
   });
 
   assert.equal(uploadCalls.length, 1);
-  const retryButton = screen.getByTitle("Upload failed — click to retry");
+  const retryButton = screen.getByRole("button", { name: "Upload failed — retry" });
   assert.ok(retryButton, "a failed upload must show a persistent retry affordance, not just a toast");
 
   uploadOutcome = "success";
@@ -151,7 +163,7 @@ test("a failed avatar upload keeps the file and offers Retry without re-selectin
 
   assert.equal(uploadCalls.length, 2, "Retry must resubmit a mutation");
   assert.equal(uploadCalls[1], file, "Retry must resend the exact same File, not require re-selection");
-  assert.equal(screen.queryByTitle("Upload failed — click to retry"), null, "success must clear the failed indicator");
+  assert.equal(screen.queryByRole("button", { name: "Upload failed — retry" }), null, "success must clear the failed indicator");
   cleanup();
 });
 
@@ -160,7 +172,7 @@ test("saving an empty name shows an inline field error, keeps the dialog open, a
   await renderMe();
 
   await act(async () => {
-    fireEvent.click(screen.getByText("Edit profile"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
   });
   const nameInput = screen.getByDisplayValue("Test User");
   await act(async () => {

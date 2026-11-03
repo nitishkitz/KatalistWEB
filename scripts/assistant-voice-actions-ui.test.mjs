@@ -13,14 +13,16 @@ let previewExpiresInMs = 5 * 60_000;
 let streamAnswer;
 const tick = (ms = 20) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 
-mock.module("@/hooks/useSession", { namedExports: { useSession: () => ({ user: { id: "viewer" } }) } });
+mock.module("@/hooks/useSession", { namedExports: { useSession: () => ({ user: { id: "viewer" } }), getStoredDemoSession: () => null } });
 mock.module("@/features/lists/use-lists", { namedExports: { useLists: () => ({ lists: [] }) } });
 mock.module("@/features/people/directory", { namedExports: { useAvatarUrl: () => null, matchAvatarByName: () => null } });
-mock.module("@/integrations/supabase/proxy", { namedExports: { toProxiedUrl: (url) => url } });
+mock.module("@/integrations/supabase/proxy", { namedExports: { toProxiedUrl: (url) => url, withSupabaseProxy: (baseFetch) => baseFetch, patchStorageUrls: () => {}, supabaseProxyBase: () => null } });
 mock.module("sonner", { namedExports: { toast: { success() {}, warning() {}, error() {} } } });
 mock.module("@/lib/authed-fetch", {
   namedExports: {
     authedFetch: async (url, init) => {
+      // Background Coey conversation-history probe; not an assistant action, so it is answered but not recorded.
+      if (url.startsWith("/api/coey/")) return Response.json({ capabilities: { durableHistory: { enabled: false } } });
       calls.push(url.replace("/api/assistant/", ""));
       if (url.endsWith("/action/preview"))
         return Response.json({

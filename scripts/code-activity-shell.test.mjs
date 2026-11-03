@@ -81,6 +81,13 @@ test("the List route wraps the lazy root in a boundary that is not itself lazy",
 
 test("the demo and login settings are untouched by the feature", () => {
   for (const file of readdirSync(FEATURE_DIR).filter((f) => /\.(ts|tsx)$/.test(f))) {
-    assert.doesNotMatch(read(file), /KATALIST_DEMO_MODE|isPreviewMode|session-mode/, file);
+    // Never switches demo mode on or off and never touches sign-in.
+    assert.doesNotMatch(read(file), /KATALIST_DEMO_MODE|signInAsDemo|signOutAll|fixed-otp|phone-login/, file);
+    // It may only READ the preview flag, and only the workspace root does.
+    const touchesSessionMode = /isPreviewMode|session-mode/.test(read(file));
+    if (touchesSessionMode) {
+      assert.equal(file, "CodeActivityRoot.tsx");
+      assert.match(read(file), /import \{ isPreviewMode \} from "@\/lib\/session-mode";/);
+    }
   }
 });

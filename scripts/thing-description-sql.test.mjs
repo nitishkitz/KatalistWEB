@@ -33,7 +33,8 @@ test('stale revisions, unsafe documents and ownership transfer reject saves',asy
  await db.exec('ALTER TABLE things DISABLE TRIGGER trg_things_immutable');
  await db.query('UPDATE things SET owner_actor_id=$2 WHERE id=$1',[id,actor]);
  await db.exec('ALTER TABLE things ENABLE TRIGGER trg_things_immutable');
- await actAs(db,A); await assert.rejects(db.query('SELECT set_thing_description($1,$2::jsonb,1)',[id,JSON.stringify(doc)]),/owner/);
+ // The former owner is refused either with an explicit ownership error or, once the Thing is no longer visible to them, as not found.
+ await actAs(db,A); await assert.rejects(db.query('SELECT set_thing_description($1,$2::jsonb,1)',[id,JSON.stringify(doc)]),/owner|not found/i);
  await actAs(db,B); await db.query('SELECT set_thing_description($1,NULL,1)',[id]);
  assert.equal((await db.query('SELECT description_document,description_revision FROM things WHERE id=$1',[id])).rows[0].description_revision,2);
 });

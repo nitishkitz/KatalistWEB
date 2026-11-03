@@ -16,8 +16,11 @@ const me = readFileSync(new URL("../src/routes/me.tsx", import.meta.url), "utf8"
 const trophySql = readFileSync(new URL("../supabase/migrations/20260924210000_trophy_activity_stats.sql", import.meta.url), "utf8");
 
 test("the rolling-7-day stat is labeled accurately, not \"This week\"", () => {
+  assert.doesNotMatch(me, />\s*This week\s*</);
   assert.doesNotMatch(me, /label:\s*"This week"/);
-  assert.match(me, /label:\s*"Last 7 days"/);
+  // The redesigned tile names the window as a rolling 7-day figure, in both its label and its explanation.
+  assert.match(me, /7-Day Touchpoints/);
+  assert.match(me, /Rolling 7-day velocity/);
   // Confirms the underlying metric really is a rolling window, not a
   // calendar week -- the label fix matches the actual computation.
   assert.match(trophySql, /created_at\s*>=\s*now\(\)\s*-\s*interval\s*'7 days'/);
@@ -29,8 +32,8 @@ test("a synthetic @katalist.local auth email is never shown as a contact email",
 });
 
 test("G13: sorted/caught/streak tiles each render an explanatory hint, not just a bare number", () => {
-  assert.match(me, /hint:\s*"Every sort counts, even on the same Thing twice"/);
-  assert.match(me, /hint:\s*"Every catch counts, even on the same Thing twice"/);
-  assert.match(me, /hint:\s*"Consecutive days with at least one Thing sorted"/);
-  assert.match(me, /\{s\.hint\}/);
+  // The redesigned tiles print a short explanation under each number.
+  assert.match(me, /Things Sorted[\s\S]*?Currently assigned &amp; resolved|Things Sorted[\s\S]*?Currently assigned & resolved/);
+  assert.match(me, /Things Caught[\s\S]*?Total catches on the board/);
+  assert.match(me, /Active Streak[\s\S]*?Consecutive sorted days/);
 });

@@ -26,10 +26,10 @@ const answerOf = (text, intent = "scope_summary") => ({
   intent, answer_markdown: text, citations: [], actions: [], freshness: { timezone: "UTC", is_partial: false },
 });
 
-mock.module("@/hooks/useSession", { namedExports: { useSession: () => ({ user: { id: "viewer" } }) } });
+mock.module("@/hooks/useSession", { namedExports: { useSession: () => ({ user: { id: "viewer" } }), getStoredDemoSession: () => null } });
 mock.module("@/features/lists/use-lists", { namedExports: { useLists: () => ({ lists: [] }) } });
 mock.module("@/features/people/directory", { namedExports: { useAvatarUrl: () => null, matchAvatarByName: () => null } });
-mock.module("@/integrations/supabase/proxy", { namedExports: { toProxiedUrl: (url) => url } });
+mock.module("@/integrations/supabase/proxy", { namedExports: { toProxiedUrl: (url) => url, withSupabaseProxy: (baseFetch) => baseFetch, patchStorageUrls: () => {}, supabaseProxyBase: () => null } });
 mock.module("sonner", { namedExports: { toast: { success() {}, warning() {}, error() {} } } });
 mock.module("@/features/court/assistant/AssistantAnswerGroups", {
   defaultExport: ({ groups, onOpenThing }) => h('div', null, ...groups.map((group) =>

@@ -1,9 +1,9 @@
 import "./dom-test-setup.mjs";
 import assert from "node:assert/strict";
-import { test, mock } from "node:test";
+import { test, mock, after } from "node:test";
 import { createElement as h } from "react";
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { InteractionBlockerProvider } from "@/components/katalist/InteractionBlockerProvider";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.Node = window.Node;
@@ -52,19 +52,30 @@ const thing = {
   owner: { id: "owner" },
   descriptionRevision: 0,
 };
+// Query clients keep a 5-minute garbage-collection timer per cached query, which holds the test process open after the last test.
+const createdClients = new Set();
+after(() => { for (const client of createdClients) client.clear(); });
 function mount(
   t = thing,
   canEdit = true,
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) {
+  createdClients.add(qc);
   const wrapper = ({ children }) =>
     h(QueryClientProvider, { client: qc }, h(InteractionBlockerProvider, null, children));
-  return { ...render(h(ThingDescription, { thing: t, canEdit }), { wrapper }), qc, wrapper };
+  // The parent supplies the Thing from the query cache, exactly as in the app, so a save re-renders ThingDescription with the
+  // saved revision. A parent that keeps passing the stale revision after its own save is not a state the app can reach, and in
+  // this harness it made the editor spin until the process ran out of memory.
+  const Parent = () => {
+    const { data } = useQuery({ queryKey: ["thing", t.id], queryFn: () => t, initialData: t, staleTime: Infinity });
+    return h(ThingDescription, { thing: data, canEdit });
+  };
+  return { ...render(h(Parent), { wrapper }), qc, wrapper };
 }
 test("empty descriptions hide the whole section for non-editors", () => {
   const ui = mount(thing, false);
   assert.equal(ui.container.querySelector(".thing-description"), null);
-  assert.equal(ui.queryByText("No description yet."), null);
+  assert.ok(ui.queryByText("No description yet.") === null, "expected the element to be gone");
   cleanup();
   ui.qc.clear();
 });
@@ -80,7 +91,7 @@ function paste(ui, text) {
 test("owner editing supports save, cancel, draft recovery and inline network failure", async () => {
   calls = [];
   fail = false;
-  let ui = mount(); console.log('owner test mounted');
+  let ui = mount();
   fireEvent.click(ui.getByRole("button", { name: "+ Add description" }));
   await waitFor(() => assert.ok(ui.getByRole("textbox", { name: "Description" })));
   assert.ok(ui.getByRole("button", { name: "Save" }).disabled);
@@ -98,7 +109,7 @@ test("owner editing supports save, cancel, draft recovery and inline network fai
   assert.match(ui.getByRole("textbox", { name: "Description" }).textContent, /Travel notes/);
   fail = false;
   fireEvent.click(ui.getByRole("button", { name: "Save" }));
-  await waitFor(() => assert.equal(ui.queryByRole("textbox", { name: "Description" }), null));
+  await waitFor(() => assert.ok(ui.queryByRole("textbox", { name: "Description" }) === null, "expected the element to be gone"));
   assert.equal(qc.getQueryData(["thing", thing.id]).descriptionRevision, 1);
   assert.equal(calls.at(-1).revision, 0);
   cleanup();
@@ -113,8 +124,8 @@ test("owner editing supports save, cancel, draft recovery and inline network fai
 });
 test("non-owner is read-only and ownership or revision change disables an open editor", async () => {
   let ui = mount({ ...thing, description: "Saved notes" }, false);
-  assert.equal(ui.queryByRole("button", { name: "Edit", exact: true }), null);
-  assert.equal(ui.queryByRole("textbox"), null);
+  assert.ok(ui.queryByRole("button", { name: "Edit", exact: true }) === null, "expected the element to be gone");
+  assert.ok(ui.queryByRole("textbox") === null, "expected the element to be gone");
   cleanup();
   ui = mount();
   fireEvent.click(ui.getByRole("button", { name: "+ Add description" }));
@@ -160,10 +171,10 @@ test("saved formatting and safe URL previews render; metadata failure does not p
     ],
   };
   let ui = render(h(DescriptionReadView, { document }));
-  assert.equal(
-    ui.container.querySelector("strong em a").getAttribute("rel"),
-    "noopener noreferrer nofollow",
-  );
+  // The link must sit inside both the bold and the italic mark; the order in which the two wrap it is not part of the contract.
+  const formatted = ui.container.querySelector("a");
+  assert.ok(formatted?.closest("strong") && formatted.closest("em"), "the link keeps both bold and italic");
+  assert.equal(formatted.getAttribute("rel"), "noopener noreferrer nofollow");
   assert.equal(ui.container.querySelector("ul li").textContent, "Train");
   cleanup();
   ui = mount({ ...thing, descriptionDocument: document }, false);

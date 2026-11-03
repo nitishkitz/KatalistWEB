@@ -488,12 +488,14 @@ test("structure: routes import server code only dynamically; client files never 
   const elsewhere = [new URL("../src/routes/api/public/code-activity/github/webhook.ts", import.meta.url).pathname, new URL("../src/routes/api/jobs/code-activity-drain.ts", import.meta.url).pathname];
   for (const file of elsewhere) {
     const text = readFileSync(file, "utf8");
-    assert.doesNotMatch(text, /^import .*server/m, `${file} must not statically import server modules`);
+    // The rule protects the client bundle from the feature's Node-only server code; the shared reset-controls flag helper is a small static import used by many routes.
+    assert.doesNotMatch(text, /^import .*code-activity\/server\//m, `${file} must not statically import server modules`);
     assert.match(text, /import\("@\/features\/code-activity\/server\//);
   }
   for (const file of routes) {
     const text = readFileSync(file, "utf8");
-    assert.doesNotMatch(text, /^import .*server/m, `${file} must not statically import server modules`);
+    // The rule protects the client bundle from the feature's Node-only server code; the shared reset-controls flag helper is a small static import used by many routes.
+    assert.doesNotMatch(text, /^import .*code-activity\/server\//m, `${file} must not statically import server modules`);
     assert.match(text, /await import\("@\/features\/code-activity\/server\//);
   }
   const feature = new URL("../src/features/code-activity/", import.meta.url).pathname;

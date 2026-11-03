@@ -195,7 +195,7 @@ test("List chat: owner/collaborator post; view-only and non-member blocked; read
 test("Recently Shredded does not implicitly restore the first item", () => {
   const src = readFileSync(new URL("../src/routes/me.tsx", import.meta.url), "utf8");
   assert.equal(src.includes("stats.shredded[0]"), false);
-  assert.match(src, /setPanel\("shredded"\)/);
+  assert.match(src, /setShreddedOpen\(true\)/, "Recently Shredded opens only on an explicit click");
   assert.match(src, /Nothing shredded yet/);
   assert.match(src, /Restore/);
 });

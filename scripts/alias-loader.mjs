@@ -63,6 +63,17 @@ export async function resolve(specifier, context, nextResolve) {
  * for `.ts` ones in this codebase's tests) without changing behavior for
  * any non-mocked `.tsx` import.
  */
+/**
+ * Vite injects `import.meta.env` at build time; plain Node leaves it undefined, so any
+ * source that reads a flag from it would crash under test. Under test it resolves to
+ * `globalThis.__KATALIST_TEST_ENV__` (empty by default), so a test may set flags explicitly.
+ * Only property reads are rewritten: a bare `import.meta.env` (for example `import.meta.env !== undefined`) is left
+ * alone, because some source deliberately treats "no Vite" as its own case.
+ * Product code is untouched: this only rewrites the text Node is about to run.
+ */
+const srcRootUrl = pathToFileURL(path.join(root, "src") + path.sep).href;
+const shimViteEnv = (text) => text.replace(/\bimport\.meta\.env(?=\s*[.\[])/g, "(globalThis.__KATALIST_TEST_ENV__ ?? {})");
+
 export async function load(url, context, nextLoad) {
   const urlPath = url.startsWith("file:") ? url.split("?")[0].split("#")[0] : url;
   if (urlPath.endsWith(".tsx") && url.startsWith("file:")) {
@@ -77,7 +88,7 @@ export async function load(url, context, nextLoad) {
         esModuleInterop: true,
       },
     });
-    return { format: "module", source: outputText, shortCircuit: true };
+    return { format: "module", source: shimViteEnv(outputText), shortCircuit: true };
   }
   // T10/mobile-entry: source under src/assets/ imports plain-looking
   // `*.json` files (e.g. `*.asset.json`) the way Vite always has --
@@ -102,5 +113,10 @@ export async function load(url, context, nextLoad) {
     JSON.parse(source); // fail loudly here, not with a cryptic module-eval error, if it's ever not valid JSON
     return { format: "module", source: `export default ${source};`, shortCircuit: true };
   }
-  return nextLoad(url, context);
+  const loaded = await nextLoad(url, context);
+  if (url.startsWith("file:") && urlPath.endsWith(".ts") && urlPath.startsWith(srcRootUrl) && loaded.source != null) {
+    const text = typeof loaded.source === "string" ? loaded.source : Buffer.from(loaded.source).toString("utf8");
+    if (text.includes("import.meta.env")) return { ...loaded, source: shimViteEnv(text) };
+  }
+  return loaded;
 }

@@ -130,6 +130,7 @@ test("sign only signs rows the caller's RLS-scoped read returns; unknown ids and
 
 test("the orphan sweep needs the cron secret", async () => {
   process.env.CRON_SECRET = "cron-secret-for-test";
+  process.env.KATALIST_BACKGROUND_JOBS_ENABLED = "true"; // the sweep is inert unless operations switch background jobs on
   assert.equal((await call(cleanup, {}, {})).err.statusCode, 401);
   assert.equal((await call(cleanup, {}, { authorization: "Bearer wrong" })).err.statusCode, 401);
   world.stale = [{ id: EV1, storage_key: KEY1 }];
@@ -137,6 +138,7 @@ test("the orphan sweep needs the cron secret", async () => {
   assert.equal(r.ok.removed, 1);
   assert.deepEqual(world.removed, [KEY1]);
   delete process.env.CRON_SECRET;
+  delete process.env.KATALIST_BACKGROUND_JOBS_ENABLED;
 });
 
 
@@ -157,11 +159,12 @@ test("verified finalization passes the authenticated actor to the server-only RP
 
 test("cleanup retains pending references and reports failure when object removal fails", async () => {
   process.env.CRON_SECRET = "cron-secret-for-test";
+  process.env.KATALIST_BACKGROUND_JOBS_ENABLED = "true";
   try {
     world.stale = [{ id: EV1, storage_key: KEY1 }];
     world.removeError = { message: "storage down" };
     const r = await call(cleanup, {}, { authorization: "Bearer cron-secret-for-test" });
     assert.equal(r.err.statusCode, 502);
     assert.deepEqual(world.deletedIds, []);
-  } finally { delete process.env.CRON_SECRET; }
+  } finally { delete process.env.CRON_SECRET; delete process.env.KATALIST_BACKGROUND_JOBS_ENABLED; }
 });
