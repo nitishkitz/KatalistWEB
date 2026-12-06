@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { WorkingTimeSettings } from "@/features/me/WorkingTimeSettings";
 import { CoeyPresenceSettings } from "@/features/me/CoeyPresenceSettings";
+import { useProfileCover } from "@/features/me/use-profile-cover";
 import { useRef, useState } from "react";
 import {
   Bell,
@@ -191,6 +192,7 @@ function MePage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: profile, isLoading: profileLoading } = useProfile();
+  const { data: coverPhoto } = useProfileCover();
   const uploadAvatar = useUploadAvatar();
   const updateProfile = useUpdateProfile();
   const {
@@ -484,7 +486,11 @@ function MePage() {
                   "profile-cover-banner transition-all duration-300",
                   activeCoverClass,
                 )}
-              />
+              >
+                {coverPhoto ? (
+                  <img src={coverPhoto} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                ) : null}
+              </div>
 
               {/* Identity Row */}
               <section className="profile-identity" aria-labelledby="profile-name">
