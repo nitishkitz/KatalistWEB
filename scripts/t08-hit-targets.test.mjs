@@ -34,8 +34,9 @@ test("PDFViewer's page-navigation buttons have accessible names and a real >=32p
 });
 
 test("CourtWithOthersSidebar's \"View all\" footer link has a real >=32px desktop hit target", () => {
-  assert.match(courtWithOthers, /View all \{theirs\.length\}/);
-  assert.match(courtWithOthers, /inline-flex min-h-8 items-center gap-1 text-\[12px\]/);
+  // The redesigned header exposes "View all" as an icon button; it must keep an accessible name and a 32x32 hit area.
+  assert.match(courtWithOthers, /aria-label=\{`View all \$\{theirs\.length\}`\}/);
+  assert.match(courtWithOthers, /aria-label=\{`View all \$\{theirs\.length\}`\}[\s\S]{0,160}className="inline-flex h-8 w-8 /);
 });
 
 test("Button's touch-target variants exist at the required 44px size, with icon artwork unscaled", () => {

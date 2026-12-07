@@ -1,11 +1,16 @@
 import { useMemo, type MutableRefObject } from "react";
 
 import type { Thing } from "@/domain/thing";
+import { useBuckets } from "@/features/buckets/use-buckets";
+import { useLists } from "@/features/lists/use-lists";
+import { getBucketRefs } from "@/features/things/local-state";
+import { useLocalVersion } from "@/features/things/use-local-version";
 import { CourtFocusView } from "./CourtFocusView";
+import { CourtPreviewProvider, type CourtPreviewData } from "./CourtChipPreview";
+import type { BucketCard } from "@/features/buckets/fixtures";
 import { CourtLaneStack, type CourtLaneStackHandle } from "./CourtLaneStack";
 import type { CourtFocusSelection, FocusViewTabId } from "./court-stack-model";
 import type { CourtLaneId } from "./court-view-model";
-import { useLists } from "@/features/lists/use-lists";
 import type { CardFeedbackState } from "./toss-feedback-model";
 
 type CourtWorkspaceProps = {
@@ -40,9 +45,44 @@ export function CourtWorkspace({
   onViewAll,
 }: CourtWorkspaceProps) {
   const { lists } = useLists();
+  const { buckets } = useBuckets();
+  const localVersion = useLocalVersion();
   const listCoversById = useMemo(
     () => new Map(lists.map((list) => [list.id, list.coverUrl ?? null] as const)),
     [lists],
+  );
+  // thingId → buckets (membership from fetch + optimistic local refs)
+  const bucketCardsByThingId = useMemo(() => {
+    void localVersion;
+    const map = new Map<string, BucketCard[]>();
+    for (const bucket of buckets) {
+      const thingIds = new Set<string>();
+      for (const id of bucket.thingIds ?? []) thingIds.add(id);
+      for (const preview of bucket.previews ?? []) {
+        if (preview.kind === "thing" && preview.thingId) thingIds.add(preview.thingId);
+      }
+      for (const ref of getBucketRefs(bucket.id)) {
+        if (ref.thingId) thingIds.add(ref.thingId);
+      }
+      for (const thingId of thingIds) {
+        const placed = map.get(thingId) ?? [];
+        if (!placed.some((b) => b.id === bucket.id)) placed.push(bucket);
+        map.set(thingId, placed);
+      }
+    }
+    return map;
+  }, [buckets, localVersion]);
+  const bucketsByThingId = useMemo(
+    () => new Map([...bucketCardsByThingId].map(([thingId, placed]) => [thingId, placed.map((b) => b.name)] as const)),
+    [bucketCardsByThingId],
+  );
+  const previewData = useMemo<CourtPreviewData>(
+    () => ({
+      listsById: new Map(lists.map((list) => [list.id, list] as const)),
+      bucketsByThingId: bucketCardsByThingId,
+      courtThings: (["now", "next", "later"] as const).flatMap((lane) => lanes[lane].map((thing) => ({ thing, lane }))),
+    }),
+    [lists, bucketCardsByThingId, lanes],
   );
 
   if (selection) {
@@ -60,6 +100,7 @@ export function CourtWorkspace({
   }
 
   return (
+    <CourtPreviewProvider value={previewData}>
     <div className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-3 grid-rows-1 items-stretch gap-3">
       {(["now", "next", "later"] as const).map((lane) => (
         <CourtLaneStack
@@ -71,6 +112,7 @@ export function CourtWorkspace({
           things={lanes[lane]}
           courtThings={lanes}
           listCoversById={listCoversById}
+          bucketsByThingId={bucketsByThingId}
           feedbackByThingId={feedbackByThingId}
           myActorId={myActorId}
           initialPosition={initialPositions[lane]}
@@ -80,5 +122,6 @@ export function CourtWorkspace({
         />
       ))}
     </div>
+    </CourtPreviewProvider>
   );
 }

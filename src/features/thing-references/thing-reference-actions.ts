@@ -30,7 +30,7 @@ export async function copyThingLink(thingId: string) {
   if (await writePermalink(thingId)) toast.success("Link copied.");
 }
 
-/** Hands the reference to the visible Magic Box. Returns false when none is mounted so the caller can open Court. */
+/** Hands the reference to the visible Magic Box. Returns false when none is mounted so the caller can reveal the global host. */
 export function addThingToMagicBox(thingId: string): boolean {
   const ref = makeThingReference(thingId);
   if (!ref) {

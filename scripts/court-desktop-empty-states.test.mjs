@@ -52,7 +52,6 @@ test("hasActiveSearchOrFilters checks every filter dimension the plan's quick ta
     'filters.due !== "any"',
     'filters.acknowledgement !== "any"',
     'filters.workStatus !== "any"',
-    "filters.starredOnly",
     "filters.quick !== DEFAULT_COURT_FILTERS.quick",
   ]) {
     assert.ok(block[0].includes(needle), `expected hasActiveSearchOrFilters to check ${needle}`);

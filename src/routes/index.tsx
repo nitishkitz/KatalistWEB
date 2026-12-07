@@ -16,6 +16,7 @@ import { CourtSkeleton } from "@/components/katalist/ScreenSkeletons";
 import { MagicBox } from "@/features/court/MagicBox";
 import { CoeyInbox } from "@/features/court/coey/CoeyInbox";
 import { CourtDesktop } from "@/features/court/CourtDesktop";
+import { CourtRefreshNotice } from "@/features/court/CourtRefreshNotice";
 import { useCourt } from "@/features/court/use-court";
 import { ThingRow, ThingTableHeader } from "@/components/katalist/ThingRow";
 import { ThingCard } from "@/features/court/ThingCard";
@@ -187,6 +188,7 @@ function CourtPage() {
     isLoading,
     all,
     error,
+    refreshError,
     refetch,
     myActorId,
     completedCount,
@@ -344,6 +346,7 @@ function CourtPage() {
         completedCount={completedCount}
         isLoading={isLoading}
         error={error}
+        refreshError={refreshError}
         refetch={refetch}
         myActorId={myActorId}
         onSelect={(thing) => setSelectedId(thing.id)}
@@ -380,6 +383,7 @@ function CourtPage() {
           className="px-4 py-4 pb-12"
         >
           <div>
+            {refreshError ? <CourtRefreshNotice onRetry={() => void refetch()} /> : null}
             <CatchUpBanner moments={catchup.moments} onReview={morningBrief.reopen} error={catchup.error} hasFetchedOnce={catchup.hasFetchedOnce} />
             <p className="mb-3 flex items-center gap-2 text-[13px] text-muted-foreground">
               <img src="/katalist-mark-app.png" alt="" className="h-4 w-4 opacity-70" />

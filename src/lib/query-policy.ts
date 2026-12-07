@@ -67,6 +67,19 @@ export function retryReadOnce(failureCount: number, error: unknown): boolean {
   return failureCount < 1;
 }
 
+/**
+ * For reads whose failure blanks a whole screen (the Court, a Thing's
+ * comments). A single dropped request or stalled proxy hop must not replace
+ * the screen with an error, so these retry a timeout once and other
+ * transient failures twice. Access errors (signed out, forbidden, not found,
+ * bad input) still fail at once, exactly as retryReadOnce does.
+ */
+export function retryBlockingRead(failureCount: number, error: unknown): boolean {
+  if (isReadTimeoutError(error)) return failureCount < 1;
+  if (isPermanentQueryError(error)) return false;
+  return failureCount < 2;
+}
+
 /** Milestones for AsyncState's "still working" / "stuck" messaging. */
 export const SLOW_QUERY_MS = 3_000;
 export const STALLED_QUERY_MS = 15_000;

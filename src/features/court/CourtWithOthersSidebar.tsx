@@ -1,6 +1,6 @@
 import { thingReference } from "@/features/things/thing-reference";
 import "./with-others-sidebar.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { Thing } from "@/domain/thing";
@@ -14,6 +14,14 @@ import { rpcNudgeThing, type NudgeReason } from "@/features/things/rpc";
 import { domainErrorMessage } from "@/lib/domain-error";
 import { cn } from "@/lib/utils";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
+
+const STATUS_FOCUS_ORDER: TheirsFocus[] = ["waiting_for_catch", "needs_attention", "moving"];
+
+function statusFocusLabel(focus: TheirsFocus): string {
+  if (focus === "waiting_for_catch") return "Waiting for Catch";
+  if (focus === "needs_attention") return "Needs Attention";
+  return "Moving";
+}
 
 type CourtWithOthersSidebarProps = {
   theirGroups: {
@@ -66,6 +74,17 @@ export function CourtWithOthersSidebar({
           ["next", "Next", paceGroups.next.length],
           ["later", "Later", paceGroups.later.length],
         ] as const);
+
+  // Default tab is Waiting. If that bucket is empty but another status has
+  // work, land on the first non-empty status so "All clear" is not shown
+  // while Needs Attention still has a count. Only when focus is still the
+  // unset default — never bounce a tab the user explicitly picked.
+  useEffect(() => {
+    if (view !== "status" || theirFocus !== null) return;
+    if (theirGroups.waiting_for_catch.length > 0 || theirs.length === 0) return;
+    const next = STATUS_FOCUS_ORDER.find((key) => theirGroups[key].length > 0);
+    if (next && next !== "waiting_for_catch") setTheirFocus(next);
+  }, [view, theirFocus, theirGroups, theirs.length, setTheirFocus]);
 
   // Track which Things have been nudged this session (for the "Nudged / Nudge
   // again" affordance) and which nudges are in flight.
@@ -134,7 +153,7 @@ export function CourtWithOthersSidebar({
             onClick={onViewAllTheirs}
             aria-label={`View all ${theirs.length}`}
             title="View all"
-            className="inline-flex h-8 w-6 shrink-0 items-center justify-center rounded text-[#536187] transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#536187] transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <KatalistIcon name="chevron-right" className="h-4 w-4" />
           </button>
@@ -202,11 +221,34 @@ export function CourtWithOthersSidebar({
         ) : (
           <div className="divide-y divide-border/40">
             {view === "status" && visibleThings.length === 0 && (
-              <div className="court-others-home-empty hidden px-3 pb-3 pt-2">
+              <div className="court-others-empty px-3 pb-3 pt-2">
                 <div className="rounded-xl border border-white/80 bg-white px-4 py-6 text-center text-[13px] text-[#46557d]" role="status">
                   <KatalistIcon name="with-others" className="mx-auto mb-3 h-6 w-6" aria-hidden="true" />
-                  <p className="font-medium">All clear here.</p>
-                  <p className="mt-1">You’re up to date with your team.</p>
+                  {theirs.length === 0 ? (
+                    <>
+                      <p className="font-medium">All clear here.</p>
+                      <p className="mt-1">You’re up to date with your team.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="font-medium">Nothing in {statusFocusLabel(activeFocus)}.</p>
+                      <p className="mt-1">
+                        {[
+                          theirGroups.needs_attention.length > 0 && activeFocus !== "needs_attention"
+                            ? `${theirGroups.needs_attention.length} need attention`
+                            : null,
+                          theirGroups.waiting_for_catch.length > 0 && activeFocus !== "waiting_for_catch"
+                            ? `${theirGroups.waiting_for_catch.length} waiting for Catch`
+                            : null,
+                          theirGroups.moving.length > 0 && activeFocus !== "moving"
+                            ? `${theirGroups.moving.length} moving`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Try another status above."}
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
             )}

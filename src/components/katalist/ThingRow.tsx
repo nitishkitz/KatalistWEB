@@ -1,4 +1,4 @@
-import { Calendar, MoreHorizontal, Star } from "lucide-react";
+import { Calendar, MoreHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format, isToday, isTomorrow, isThisWeek } from "date-fns";
@@ -76,7 +76,6 @@ export function ThingRow({
     >
       <td className="py-2.5 pr-3 pl-3">
         <div className="flex items-center gap-2.5">
-          <Star className={cn("h-3.5 w-3.5 shrink-0", thing.starred ? "fill-amber-400 text-amber-400" : "text-muted-foreground/70")} />
           <span className="truncate text-[13px] font-medium text-foreground">{thing.title}</span>
         </div>
       </td>

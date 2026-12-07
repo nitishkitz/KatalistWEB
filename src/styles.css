@@ -550,9 +550,8 @@
   background: transparent;
 }
 [data-court-theme="home"] .court-lane-empty-default { display: none; }
-[data-court-theme="home"] .court-lane-empty-home,
-[data-court-theme="home"] .court-others-home-empty { display: block; }
-[data-court-theme="home"] .court-others-home-empty {
+[data-court-theme="home"] .court-lane-empty-home { display: block; }
+[data-court-theme="home"] .court-others-empty {
   background: rgba(250,247,240,.4);
   border-radius: 0 0 12px 12px;
 }

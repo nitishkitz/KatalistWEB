@@ -50,6 +50,7 @@ test("search matches title, owner, assignee, and list without changing the sourc
 test("quick and detailed filters compose", () => {
   const now = new Date("2026-08-20T09:00:00.000Z");
   const source = [
+    thing({ id: "overdue-unstarred", dueAt: "2026-08-19T09:00:00.000Z", starred: false }),
     thing({ id: "overdue", dueAt: "2026-08-19T09:00:00.000Z", starred: true }),
     thing({
       id: "overdue-today",
@@ -70,11 +71,11 @@ test("quick and detailed filters compose", () => {
   assert.deepEqual(
     filterCourtThings(
       source,
-      { ...DEFAULT_COURT_FILTERS, due: "overdue", starredOnly: true },
+      { ...DEFAULT_COURT_FILTERS, due: "overdue" },
       "",
       now,
     ).map((item) => item.id),
-    ["overdue", "overdue-today"],
+    ["overdue-unstarred", "overdue", "overdue-today"],
   );
   assert.deepEqual(
     filterCourtThings(

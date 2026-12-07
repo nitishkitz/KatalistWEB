@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { CourtRefreshNotice } from "@/features/court/CourtRefreshNotice";
 import { invalidatePersonalSurfaces } from "@/features/things/personal-shred";
 import {
   ChevronRight,
@@ -35,6 +36,7 @@ import type { CourtFocusSelection } from "./court-stack-model";
 import type { FocusViewTabId } from "./court-stack-model";
 import { KatalistIcon } from "./KatalistIcon";
 import { classifyAsyncError } from "@/lib/query-policy";
+import { extractErrorMessage } from "@/lib/domain-error";
 import { logTelemetryEvent } from "@/lib/telemetry";
 import {
   DEFAULT_COURT_FILTERS,
@@ -51,7 +53,6 @@ import {
 } from "./court-view-model";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -69,6 +70,8 @@ type CourtDesktopProps = {
   completedCount?: number;
   isLoading: boolean;
   error: Error | null;
+  /** A background refresh failed while earlier data is still on screen. */
+  refreshError?: Error | null;
   refetch: () => unknown;
   myActorId: string | null;
   onSelect: (thing: Thing) => void;
@@ -201,6 +204,7 @@ export function CourtDesktop({
   theirs,
   completedCount,
   error,
+  refreshError = null,
   refetch,
   myActorId,
   onSelect,
@@ -302,7 +306,6 @@ export function CourtDesktop({
     filters.due !== "any" ||
     filters.acknowledgement !== "any" ||
     filters.workStatus !== "any" ||
-    filters.starredOnly ||
     filters.quick !== DEFAULT_COURT_FILTERS.quick;
   const clearAllFilters = () => {
     setFilters(DEFAULT_COURT_FILTERS);
@@ -418,8 +421,7 @@ export function CourtDesktop({
   const detailedFilterCount =
     Number(filters.due !== "any") +
     Number(filters.acknowledgement !== "any") +
-    Number(filters.workStatus !== "any") +
-    Number(filters.starredOnly);
+    Number(filters.workStatus !== "any");
 
   const setDetailedFilter = <K extends keyof CourtFilterState>(
     key: K,
@@ -620,6 +622,10 @@ export function CourtDesktop({
     };
   }, []);
 
+  useEffect(() => {
+    if (error) console.error("[Court] load failed", error);
+  }, [error]);
+
   if (error) {
     // B-03: an expired/confirmed-unauthenticated session is not a transient
     // load failure -- retrying the same request will just fail again the
@@ -627,7 +633,11 @@ export function CourtDesktop({
     // problem. Court has no meaningful "forbidden"/"not-found" case (it is
     // always the viewer's own Things), so unauthenticated is the one
     // access-loss kind worth distinguishing here.
-    const unauthenticated = classifyAsyncError(error) === "unauthenticated";
+    const errorKind = classifyAsyncError(error);
+    const unauthenticated = errorKind === "unauthenticated";
+    const errorDetail = errorKind === "timeout"
+      ? "The server took longer than 15 seconds to answer."
+      : extractErrorMessage(error) ?? null;
     return (
       <div className="hidden lg:block">
         <section className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-border bg-white px-8 text-center">
@@ -640,6 +650,9 @@ export function CourtDesktop({
               ? "Your Things are unchanged. Sign in again to keep going."
               : "Your Things are unchanged. Try loading the Court again."}
           </p>
+          {!unauthenticated && errorDetail ? (
+            <p className="mt-2 max-w-md break-words text-[12px] text-muted-foreground/80">Details: {errorDetail}</p>
+          ) : null}
           {unauthenticated ? (
             <a
               href="/auth"
@@ -668,6 +681,7 @@ export function CourtDesktop({
           Loading your Court…
         </p>
       ) : null}
+      {refreshError ? <CourtRefreshNotice onRetry={() => void refetch()} /> : null}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -871,14 +885,6 @@ export function CourtDesktop({
                 ]}
                 onChange={(value) => setDetailedFilter("workStatus", value)}
               />
-              <DropdownMenuSeparator className="border-t border-border bg-transparent" />
-              <DropdownMenuCheckboxItem
-                checked={filters.starredOnly}
-                onCheckedChange={(checked) => setDetailedFilter("starredOnly", checked === true)}
-                className="text-[12px] focus:ring-2 focus:ring-inset focus:ring-ring"
-              >
-                Starred only
-              </DropdownMenuCheckboxItem>
               <DropdownMenuItem
                 disabled={detailedFilterCount === 0}
                 onSelect={() =>

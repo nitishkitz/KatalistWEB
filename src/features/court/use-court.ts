@@ -12,6 +12,7 @@ import { excludePersonallyShreddedThings, usePersonalShred } from "@/features/th
 import { excludeSnoozedThings, usePersonalSnooze } from "@/features/things/personal-snooze";
 import { calculateCommentCounts, getThingLastReadAt, useThingReadState } from "@/features/things/read-state";
 import { fetchCourt } from "./fetch-court";
+import { retryBlockingRead } from "@/lib/query-policy";
 
 // Preview data is local, so a refetch has nothing to fetch.
 const previewRefetch = () => Promise.resolve(undefined);
@@ -34,6 +35,10 @@ export function useCourt() {
     queryFn: ({ signal }) => fetchCourt(context, user!.id, qc, signal),
     staleTime: 15_000,
     enabled: liveAuth,
+    // Typed wrapper: passing retryBlockingRead directly (error: unknown) makes
+    // React Query infer TError = unknown, which breaks `error: Error | null`.
+    retry: (failureCount, error: Error) => retryBlockingRead(failureCount, error),
+    retryDelay: (attempt) => Math.min(1_000 * 2 ** attempt, 4_000),
   });
   const attachmentRecovery = useRef({ key: "", attempts: 0 });
   useEffect(() => {
@@ -127,7 +132,14 @@ export function useCourt() {
     hasFetchedOnce: preview || query.data !== undefined,
     // Preview Courts are local data: an explicit refetch (e.g. the Catch Up
     // overlay's refresh) must never surface a live-fetch failure here.
-    error: preview ? null : query.error,
+    //
+    // `error` is the blocking case only: the load failed and there is nothing
+    // to show. React Query keeps the last good data when a background refetch
+    // fails (tab refocus, invalidation, timeout), so that case is reported as
+    // `refreshError` and the Court stays on screen instead of being replaced
+    // by the "could not be loaded" state.
+    error: preview || query.data !== undefined ? null : query.error,
+    refreshError: preview || query.data === undefined ? null : query.error,
     live: source.live,
     preview,
     now: parts.now,

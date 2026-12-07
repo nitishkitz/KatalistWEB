@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { useThingNavigation } from "./use-open-thing";
+import { revealGlobalMagicBox } from "@/features/court/magic-box-entry";
 import { addThingToMagicBox, copyThingReference } from "./thing-reference-actions";
 
 /** Ordinary editing and selected-text copying keep the browser's own menu. */
@@ -30,11 +30,10 @@ function shouldKeepNativeMenu(event: MouseEvent<HTMLElement>): boolean {
 }
 
 function useThingReferenceActions(thingId: string) {
-  const { openCourt } = useThingNavigation();
   return {
     copy: () => void copyThingReference(thingId),
     addToMagicBox: () => {
-      if (!addThingToMagicBox(thingId)) openCourt();
+      if (!addThingToMagicBox(thingId)) void revealGlobalMagicBox();
     },
   };
 }

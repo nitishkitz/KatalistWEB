@@ -39,7 +39,7 @@ test("Bucket detail distinguishes a confirmed access-loss error from a transient
 });
 
 test("Court distinguishes a confirmed unauthenticated session (retry cannot help) from a transient load failure, offering sign-in instead of Retry", () => {
-  assert.match(courtDesktop, /const unauthenticated = classifyAsyncError\(error\) === "unauthenticated"/);
+  assert.match(courtDesktop, /const errorKind = classifyAsyncError\(error\);\s*const unauthenticated = errorKind === "unauthenticated"/);
   assert.match(courtDesktop, /Your session has ended\./);
   assert.match(courtDesktop, /href="\/auth"/);
 });

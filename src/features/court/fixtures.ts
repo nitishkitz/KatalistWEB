@@ -1,4 +1,5 @@
 import type { Thing } from "@/domain/thing";
+import { ARJUN_THINGS } from "@/features/demo/arjun-workspace";
 
 const avatarById: Record<string, string> = {
   "p-priya": "/avatars/priya.jpg",
@@ -8,6 +9,7 @@ const avatarById: Record<string, string> = {
   "p-sarah": "/avatars/sarah.jpg",
   "p-mike": "/avatars/mike.jpg",
   "p-neha": "/avatars/neha.jpg",
+  "p-sudheer": "/avatars/sudheer.jpg",
 };
 
 const person = (id: string, name: string) => ({
@@ -94,7 +96,7 @@ const days = (n: number) => {
 
 export const MY_ACTOR_ID = "p-priya";
 
-export const courtFixtures: Thing[] = [
+const baseCourtFixtures: Thing[] = [
   thing({
     id: "t-brief",
     title: "Review the launch brief",
@@ -515,3 +517,6 @@ export const courtFixtures: Thing[] = [
     }),
   ),
 ];
+
+/** Base demo Things plus Arjun's six-month workspace (additive, new ids only). */
+export const courtFixtures: Thing[] = [...baseCourtFixtures, ...ARJUN_THINGS];

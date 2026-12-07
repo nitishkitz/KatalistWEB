@@ -656,6 +656,9 @@ export default defineConfig(({ command, isPreview, mode }) => {
     }
   }
   return ({
+  // Keep application dependency bundles separate from standalone design-preview
+  // servers rooted in this repository; sharing a cache invalidates lazy routes.
+  cacheDir: "node_modules/.vite-katalist-app",
   server: {
     host: "0.0.0.0",
     port: 8080,

@@ -63,6 +63,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 export const Route = createFileRoute("/lists/$listId")({
+  head: () => ({
+    meta: [{ title: "List — Katalist" }],
+  }),
   component: ListDetailPage,
 });
 
@@ -83,6 +86,9 @@ function ListDetailPage() {
   const qc = useQueryClient();
   useLocalVersion();
   const { list, isLoading, error, refetch: refetchList } = useList(listId);
+  useEffect(() => {
+    document.title = list?.name ? `${list.name} — Katalist` : "List — Katalist";
+  }, [list?.name]);
   const chat = useListMessages(listId);
   const { things: listThings, myActorId, isLoading: thingsLoading } = useListThings(listId);
   const { user, session } = useSession();

@@ -9,6 +9,7 @@ import { useAvatarUrl } from "@/features/people/directory";
 import { cn } from "@/lib/utils";
 import { formatCourtDue, type CourtLaneId } from "./court-view-model";
 import { KatalistIcon } from "./KatalistIcon";
+import { BucketPreviewCard, HoverPreview, ListAvatar, ListPreviewCard, useCourtPreviewData } from "./CourtChipPreview";
 import {
   ThingReferenceContextMenu,
 } from "@/features/thing-references/ThingReferenceContextMenu";
@@ -18,6 +19,8 @@ export type CourtStackAction = "catch" | "later" | "sort";
 type ThingStackCardProps = {
   thing: Thing;
   listCoverUrl?: string | null;
+  /** Bucket names this Thing is placed in (any membership). Empty/omitted = hide. */
+  bucketNames?: readonly string[];
   lane: CourtLaneId;
   myActorId: string | null;
   pendingAction: CourtStackAction | null;
@@ -112,6 +115,7 @@ export const ThingStackCard = forwardRef<HTMLButtonElement, ThingStackCardProps>
     {
       thing,
       listCoverUrl,
+      bucketNames,
       lane,
       myActorId,
       pendingAction,
@@ -142,6 +146,9 @@ export const ThingStackCard = forwardRef<HTMLButtonElement, ThingStackCardProps>
       thing.listName &&
       !["standalone", "list"].includes(thing.listName.toLowerCase()),
     );
+    const placedBuckets = (bucketNames ?? []).filter((name) => name.trim().length > 0);
+    const previewData = useCourtPreviewData();
+    const bucketCards = previewData?.bucketsByThingId.get(thing.id) ?? [];
 
     const run = (event: MouseEvent<HTMLButtonElement>, action: CourtStackAction) => {
       event.stopPropagation();
@@ -251,16 +258,39 @@ export const ThingStackCard = forwardRef<HTMLButtonElement, ThingStackCardProps>
           <span className="mt-2 text-[15px] font-medium leading-[1.35] tracking-[-0.01em] text-slate-900 break-words line-clamp-3">
             <ThingTitle thing={thing} />
           </span>
-          {hasList && thing.listName && (
-            <span className="mt-1 inline-flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground font-medium truncate">
+          {hasList && thing.listName && thing.listId && (
+            <span className="mt-1 flex min-w-0">
+              <HoverPreview
+                label={`List ${thing.listName}`}
+                content={<ListPreviewCard listId={thing.listId} fallbackName={thing.listName} list={previewData?.listsById.get(thing.listId)} />}
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pr-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-violet-100 hover:text-violet-800 hover:ring-1 hover:ring-violet-200">
+                  <ListAvatar
+                    name={thing.listName}
+                    coverUrl={listCoverUrl}
+                    color={previewData?.listsById.get(thing.listId)?.color}
+                    className="h-[18px] w-[18px] text-[12px] leading-none"
+                  />
+                  <span className="truncate">{thing.listName}</span>
+                </span>
+              </HoverPreview>
+            </span>
+          )}
+          {placedBuckets.length > 0 && (
+            <span className="mt-1 flex min-w-0 items-center gap-1 text-[12px] text-muted-foreground font-medium">
               <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-violet-50 text-violet-600">
-                {listCoverUrl ? (
-                  <img src={listCoverUrl} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <KatalistIcon name="list" className="h-3 w-3" aria-hidden="true" />
-                )}
+                <KatalistIcon name="hash-bucket" className="h-3 w-3" aria-hidden="true" />
               </span>
-              <span className="truncate">{thing.listName}</span>
+              {bucketCards.length > 0
+                ? bucketCards.map((bucket, index) => (
+                    <span key={bucket.id} className="inline-flex min-w-0 items-center">
+                      {index > 0 ? <span className="px-0.5 text-slate-300">·</span> : null}
+                      <HoverPreview label={`Bucket ${bucket.name}`} content={<BucketPreviewCard bucket={bucket} />}>
+                        <span className="truncate rounded-full px-1 py-0.5 transition-colors hover:bg-violet-100 hover:text-violet-800">{bucket.name}</span>
+                      </HoverPreview>
+                    </span>
+                  ))
+                : <span className="truncate">{placedBuckets.join(" · ")}</span>}
             </span>
           )}
 

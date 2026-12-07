@@ -12,7 +12,12 @@ import { MeetingReminderCard } from "@/features/lists/MeetingReminderCard";
 import { AssignedThingAlerts } from "@/features/notifications/AssignedThingAlerts";
 import { usePresence } from "@/features/people/presence";
 import { GlobalThingContextMenu } from "@/features/thing-references/GlobalThingContextMenu";
-import { requestMagicBoxFocus, tryHandleMagicBoxCapture } from "@/features/court/magic-box-entry";
+import {
+  requestMagicBoxFocus,
+  revealGlobalMagicBox,
+  tryHandleMagicBoxCapture,
+} from "@/features/court/magic-box-entry";
+import { GlobalMagicBoxHost } from "@/features/court/GlobalMagicBoxHost";
 import { useAppContext } from "@/features/context/use-app-context";
 import { MobileContextSwitch } from "./MobileContextSwitch";
 
@@ -63,14 +68,16 @@ export function AppShell({
     const focusMagicBox = async (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
       event.preventDefault();
-      // A screen with its own List-scoped composer (Code Activity) handles this in place; otherwise open Court.
+      // Code Activity (and any registered dock) handles Cmd+K in place.
       if (await tryHandleMagicBoxCapture()) return;
-      await navigate({ to: "/" });
-      requestMagicBoxFocus();
+      // Court / List Things already show a Magic Box — focus it without leaving the screen.
+      if (requestMagicBoxFocus()) return;
+      // Every other AppShell surface: open the global composer, scoped to the current route.
+      await revealGlobalMagicBox();
     };
     window.addEventListener("keydown", focusMagicBox);
     return () => window.removeEventListener("keydown", focusMagicBox);
-  }, [navigate]);
+  }, []);
 
   if (loading || !session) {
     return (
@@ -88,6 +95,7 @@ export function AppShell({
       className="katalist-app-shell flex min-h-screen w-full flex-col bg-background"
     >
       <GlobalThingContextMenu />
+      <GlobalMagicBoxHost />
       {!hideTopNav && <TopNav />}
       {!hideTopNav && <MobileContextSwitch />}
       <AppSidebar hideBottomNav={hideBottomNav} />

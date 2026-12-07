@@ -193,12 +193,6 @@ export function CourtThingCard({
           </span>
           <span className="block text-[12px] text-muted-foreground">My Pace</span>
         </span>
-        {thing.starred ? (
-          <span className="text-status-waiting" title="Starred">
-            <KatalistIcon name="favourite-star" className="h-3.5 w-3.5 fill-current" />
-            <span className="sr-only">Starred</span>
-          </span>
-        ) : null}
         <button
           type="button"
           onClick={open}

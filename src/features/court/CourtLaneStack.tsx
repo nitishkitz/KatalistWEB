@@ -78,6 +78,8 @@ export type CourtLaneStackProps = {
   things: Thing[];
   courtThings: Record<CourtLaneId, Thing[]>;
   listCoversById?: ReadonlyMap<string, string | null>;
+  /** thingId → names of Buckets that include this Thing */
+  bucketsByThingId?: ReadonlyMap<string, readonly string[]>;
   myActorId: string | null;
   initialPosition?: { activeIndex: number; activeThingId: string | null };
   feedbackByThingId?: Record<string, CardFeedbackState>;
@@ -229,6 +231,7 @@ export const CourtLaneStack = forwardRef<CourtLaneStackHandle, CourtLaneStackPro
       things: allThings,
       courtThings,
       listCoversById,
+      bucketsByThingId,
       myActorId,
       initialPosition,
       feedbackByThingId,
@@ -1096,6 +1099,7 @@ export const CourtLaneStack = forwardRef<CourtLaneStackHandle, CourtLaneStackPro
                   ref={activeButtonRef}
                   thing={activeThing}
                   listCoverUrl={activeThing.listId ? listCoversById?.get(activeThing.listId) : null}
+                  bucketNames={bucketsByThingId?.get(activeThing.id)}
                   lane={lane}
                   myActorId={myActorId}
                   pendingAction={pendingAction}
@@ -1156,6 +1160,7 @@ export const CourtLaneStack = forwardRef<CourtLaneStackHandle, CourtLaneStackPro
                     listCoverUrl={
                       anim.outgoing.listId ? listCoversById?.get(anim.outgoing.listId) : null
                     }
+                    bucketNames={bucketsByThingId?.get(anim.outgoing.id)}
                     lane={lane}
                     myActorId={myActorId}
                     pendingAction={null}

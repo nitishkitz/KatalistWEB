@@ -15,7 +15,6 @@ export type CourtFilterState = {
   due: CourtDueFilter;
   acknowledgement: CourtAcknowledgementFilter;
   workStatus: CourtWorkStatusFilter;
-  starredOnly: boolean;
   personId?: string | null;
 };
 
@@ -24,7 +23,6 @@ export const DEFAULT_COURT_FILTERS: CourtFilterState = {
   due: "any",
   acknowledgement: "any",
   workStatus: "any",
-  starredOnly: false,
   personId: null,
 };
 
@@ -81,7 +79,6 @@ export function filterCourtThings(
     if (filters.acknowledgement !== "any" && thing.acknowledgement !== filters.acknowledgement)
       return false;
     if (filters.workStatus !== "any" && thing.workStatus !== filters.workStatus) return false;
-    if (filters.starredOnly && !thing.starred) return false;
     if (filters.personId) {
       const match =
         thing.assignee.id === filters.personId ||

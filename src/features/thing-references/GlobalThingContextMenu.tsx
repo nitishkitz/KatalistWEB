@@ -7,8 +7,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { isThingId } from "./thing-reference";
+import { revealGlobalMagicBox } from "@/features/court/magic-box-entry";
 import { addThingToMagicBox, copyThingReference } from "./thing-reference-actions";
-import { useThingNavigation } from "./use-open-thing";
 
 /** Surfaces mark themselves with `data-thing-id`; the innermost marked ancestor of the right-click target wins. */
 export const THING_ID_ATTRIBUTE = "data-thing-id";
@@ -28,7 +28,6 @@ function keepNativeMenu(target: HTMLElement): boolean {
  */
 export function GlobalThingContextMenu() {
   const [anchor, setAnchor] = useState<Anchor | null>(null);
-  const { openCourt } = useThingNavigation();
 
   useEffect(() => {
     const onContextMenu = (event: MouseEvent) => {
@@ -80,7 +79,7 @@ export function GlobalThingContextMenu() {
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
-            if (!addThingToMagicBox(anchor.thingId)) openCourt();
+            if (!addThingToMagicBox(anchor.thingId)) void revealGlobalMagicBox();
           }}
         >
           <Sparkles className="mr-2 h-4 w-4" />
