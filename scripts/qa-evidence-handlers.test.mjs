@@ -70,10 +70,10 @@ mock.module(href("server/lib/supabase-admin.ts"), {
   },
 });
 
-const begin = (await import("../server/api/qa/evidence/begin.post.ts")).default;
-const finalize = (await import("../server/api/qa/evidence/finalize.post.ts")).default;
-const sign = (await import("../server/api/qa/evidence/sign.post.ts")).default;
-const cleanup = (await import("../server/api/qa/evidence/cleanup.post.ts")).default;
+const begin = (await import("../server/handlers/qa/evidence/begin.post.ts")).default;
+const finalize = (await import("../server/handlers/qa/evidence/finalize.post.ts")).default;
+const sign = (await import("../server/handlers/qa/evidence/sign.post.ts")).default;
+const cleanup = (await import("../server/handlers/qa/evidence/cleanup.post.ts")).default;
 const call = async (h, body, headers = {}) => { try { return { ok: await h({ body, headers }) }; } catch (e) { return { err: e }; } };
 beforeEach(reset);
 

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const archive = readFileSync(new URL("../server/api/qa/credentials/archive.post.ts", import.meta.url), "utf8");
-const abort = readFileSync(new URL("../server/api/qa/evidence/abort.post.ts", import.meta.url), "utf8");
+const archive = readFileSync(new URL("../server/handlers/qa/credentials/archive.post.ts", import.meta.url), "utf8");
+const abort = readFileSync(new URL("../server/handlers/qa/evidence/abort.post.ts", import.meta.url), "utf8");
 
 test("QA archive does not report success when service-role cleanup fails", () => {
   assert.match(archive, /const \{ error: deleteError \} = await admin\.from\("qa_account_secrets"\)/);

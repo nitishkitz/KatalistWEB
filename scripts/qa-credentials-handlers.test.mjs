@@ -73,8 +73,8 @@ mock.module(href("server/lib/supabase-admin.ts"), {
   },
 });
 
-const { default: secretHandler } = await import("../server/api/qa/credentials/secret.post.ts");
-const { default: saveHandler } = await import("../server/api/qa/credentials/save.post.ts");
+const { default: secretHandler } = await import("../server/handlers/qa/credentials/secret.post.ts");
+const { default: saveHandler } = await import("../server/handlers/qa/credentials/save.post.ts");
 
 const withVault = (fn) => {
   const keys = { v1: randomBytes(32).toString("base64") };

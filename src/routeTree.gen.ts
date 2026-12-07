@@ -34,6 +34,7 @@ import { Route as ApiAssistantStreamRouteImport } from './routes/api/assistant/s
 import { Route as ApiAssistantVoiceConfigRouteImport } from './routes/api/assistant/voice-config'
 import { Route as ApiAuthLoginConfigRouteImport } from './routes/api/auth/login-config'
 import { Route as ApiAuthPhoneLoginRouteImport } from './routes/api/auth/phone-login'
+import { Route as ApiBucketsAddItemRouteImport } from './routes/api/buckets/add-item'
 import { Route as ApiCallsRingRouteImport } from './routes/api/calls/ring'
 import { Route as ApiCodeActivityAssigneeCandidatesRouteImport } from './routes/api/code-activity/assignee-candidates'
 import { Route as ApiCodeActivityBranchesRouteImport } from './routes/api/code-activity/branches'
@@ -59,10 +60,18 @@ import { Route as ApiJobsCodeActivityDrainRouteImport } from './routes/api/jobs/
 import { Route as ApiJobsCoeyFollowupsRouteImport } from './routes/api/jobs/coey-followups'
 import { Route as ApiJobsDailyMaintenanceRouteImport } from './routes/api/jobs/daily-maintenance'
 import { Route as ApiJobsEscalateNudgesRouteImport } from './routes/api/jobs/escalate-nudges'
+import { Route as ApiListsAddMemberRouteImport } from './routes/api/lists/add-member'
+import { Route as ApiListsChangeRoleRouteImport } from './routes/api/lists/change-role'
+import { Route as ApiListsRemoveMemberRouteImport } from './routes/api/lists/remove-member'
+import { Route as ApiListsResolveNamesRouteImport } from './routes/api/lists/resolve-names'
 import { Route as ApiNudgesNotifyRouteImport } from './routes/api/nudges/notify'
+import { Route as ApiPeopleDirectoryRouteImport } from './routes/api/people/directory'
 import { Route as ApiPushTestRouteImport } from './routes/api/push/test'
+import { Route as ApiThingsCompleteAttachmentRouteImport } from './routes/api/things/complete-attachment'
 import { Route as ApiThingsImproveDescriptionRouteImport } from './routes/api/things/improve-description'
 import { Route as ApiThingsNotifyMentionRouteImport } from './routes/api/things/notify-mention'
+import { Route as ApiThingsReopenRouteImport } from './routes/api/things/reopen'
+import { Route as ApiThingsSignAttachmentsRouteImport } from './routes/api/things/sign-attachments'
 import { Route as ApiAssistantActionConfirmRouteImport } from './routes/api/assistant/action/confirm'
 import { Route as ApiAssistantActionPreviewRouteImport } from './routes/api/assistant/action/preview'
 import { Route as ApiCodeActivityChangesDetailRouteImport } from './routes/api/code-activity/changes/detail'
@@ -74,6 +83,15 @@ import { Route as ApiPublicBridgeActRouteImport } from './routes/api/public/brid
 import { Route as ApiPublicBridgeCommentRouteImport } from './routes/api/public/bridge/comment'
 import { Route as ApiPublicBridgeRedeemRouteImport } from './routes/api/public/bridge/redeem'
 import { Route as ApiPublicBridgeThingRouteImport } from './routes/api/public/bridge/thing'
+import { Route as ApiQaCredentialsArchiveRouteImport } from './routes/api/qa/credentials/archive'
+import { Route as ApiQaCredentialsSaveRouteImport } from './routes/api/qa/credentials/save'
+import { Route as ApiQaCredentialsSecretRouteImport } from './routes/api/qa/credentials/secret'
+import { Route as ApiQaCredentialsStatusRouteImport } from './routes/api/qa/credentials/status'
+import { Route as ApiQaEvidenceAbortRouteImport } from './routes/api/qa/evidence/abort'
+import { Route as ApiQaEvidenceBeginRouteImport } from './routes/api/qa/evidence/begin'
+import { Route as ApiQaEvidenceCleanupRouteImport } from './routes/api/qa/evidence/cleanup'
+import { Route as ApiQaEvidenceFinalizeRouteImport } from './routes/api/qa/evidence/finalize'
+import { Route as ApiQaEvidenceSignRouteImport } from './routes/api/qa/evidence/sign'
 import { Route as ApiCodeActivityGithubAuthorizeCallbackRouteImport } from './routes/api/code-activity/github/authorize/callback'
 import { Route as ApiCodeActivityGithubAuthorizeStartRouteImport } from './routes/api/code-activity/github/authorize/start'
 import { Route as ApiPublicCodeActivityGithubWebhookRouteImport } from './routes/api/public/code-activity/github/webhook'
@@ -201,6 +219,11 @@ const ApiAuthLoginConfigRoute = ApiAuthLoginConfigRouteImport.update({
 const ApiAuthPhoneLoginRoute = ApiAuthPhoneLoginRouteImport.update({
   id: '/api/auth/phone-login',
   path: '/api/auth/phone-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBucketsAddItemRoute = ApiBucketsAddItemRouteImport.update({
+  id: '/api/buckets/add-item',
+  path: '/api/buckets/add-item',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCallsRingRoute = ApiCallsRingRouteImport.update({
@@ -337,9 +360,34 @@ const ApiJobsEscalateNudgesRoute = ApiJobsEscalateNudgesRouteImport.update({
   path: '/api/jobs/escalate-nudges',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiListsAddMemberRoute = ApiListsAddMemberRouteImport.update({
+  id: '/api/lists/add-member',
+  path: '/api/lists/add-member',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiListsChangeRoleRoute = ApiListsChangeRoleRouteImport.update({
+  id: '/api/lists/change-role',
+  path: '/api/lists/change-role',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiListsRemoveMemberRoute = ApiListsRemoveMemberRouteImport.update({
+  id: '/api/lists/remove-member',
+  path: '/api/lists/remove-member',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiListsResolveNamesRoute = ApiListsResolveNamesRouteImport.update({
+  id: '/api/lists/resolve-names',
+  path: '/api/lists/resolve-names',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNudgesNotifyRoute = ApiNudgesNotifyRouteImport.update({
   id: '/api/nudges/notify',
   path: '/api/nudges/notify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPeopleDirectoryRoute = ApiPeopleDirectoryRouteImport.update({
+  id: '/api/people/directory',
+  path: '/api/people/directory',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPushTestRoute = ApiPushTestRouteImport.update({
@@ -347,6 +395,12 @@ const ApiPushTestRoute = ApiPushTestRouteImport.update({
   path: '/api/push/test',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiThingsCompleteAttachmentRoute =
+  ApiThingsCompleteAttachmentRouteImport.update({
+    id: '/api/things/complete-attachment',
+    path: '/api/things/complete-attachment',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiThingsImproveDescriptionRoute =
   ApiThingsImproveDescriptionRouteImport.update({
     id: '/api/things/improve-description',
@@ -358,6 +412,17 @@ const ApiThingsNotifyMentionRoute = ApiThingsNotifyMentionRouteImport.update({
   path: '/api/things/notify-mention',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiThingsReopenRoute = ApiThingsReopenRouteImport.update({
+  id: '/api/things/reopen',
+  path: '/api/things/reopen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiThingsSignAttachmentsRoute =
+  ApiThingsSignAttachmentsRouteImport.update({
+    id: '/api/things/sign-attachments',
+    path: '/api/things/sign-attachments',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAssistantActionConfirmRoute =
   ApiAssistantActionConfirmRouteImport.update({
     id: '/api/assistant/action/confirm',
@@ -420,6 +485,51 @@ const ApiPublicBridgeThingRoute = ApiPublicBridgeThingRouteImport.update({
   path: '/api/public/bridge/thing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiQaCredentialsArchiveRoute = ApiQaCredentialsArchiveRouteImport.update({
+  id: '/api/qa/credentials/archive',
+  path: '/api/qa/credentials/archive',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiQaCredentialsSaveRoute = ApiQaCredentialsSaveRouteImport.update({
+  id: '/api/qa/credentials/save',
+  path: '/api/qa/credentials/save',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiQaCredentialsSecretRoute = ApiQaCredentialsSecretRouteImport.update({
+  id: '/api/qa/credentials/secret',
+  path: '/api/qa/credentials/secret',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiQaCredentialsStatusRoute = ApiQaCredentialsStatusRouteImport.update({
+  id: '/api/qa/credentials/status',
+  path: '/api/qa/credentials/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiQaEvidenceAbortRoute = ApiQaEvidenceAbortRouteImport.update({
+  id: '/api/qa/evidence/abort',
+  path: '/api/qa/evidence/abort',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiQaEvidenceBeginRoute = ApiQaEvidenceBeginRouteImport.update({
+  id: '/api/qa/evidence/begin',
+  path: '/api/qa/evidence/begin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiQaEvidenceCleanupRoute = ApiQaEvidenceCleanupRouteImport.update({
+  id: '/api/qa/evidence/cleanup',
+  path: '/api/qa/evidence/cleanup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiQaEvidenceFinalizeRoute = ApiQaEvidenceFinalizeRouteImport.update({
+  id: '/api/qa/evidence/finalize',
+  path: '/api/qa/evidence/finalize',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiQaEvidenceSignRoute = ApiQaEvidenceSignRouteImport.update({
+  id: '/api/qa/evidence/sign',
+  path: '/api/qa/evidence/sign',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCodeActivityGithubAuthorizeCallbackRoute =
   ApiCodeActivityGithubAuthorizeCallbackRouteImport.update({
     id: '/api/code-activity/github/authorize/callback',
@@ -465,6 +575,7 @@ export interface FileRoutesByFullPath {
   '/api/assistant/voice-config': typeof ApiAssistantVoiceConfigRoute
   '/api/auth/login-config': typeof ApiAuthLoginConfigRoute
   '/api/auth/phone-login': typeof ApiAuthPhoneLoginRoute
+  '/api/buckets/add-item': typeof ApiBucketsAddItemRoute
   '/api/calls/ring': typeof ApiCallsRingRoute
   '/api/code-activity/assignee-candidates': typeof ApiCodeActivityAssigneeCandidatesRoute
   '/api/code-activity/branches': typeof ApiCodeActivityBranchesRoute
@@ -490,10 +601,18 @@ export interface FileRoutesByFullPath {
   '/api/jobs/coey-followups': typeof ApiJobsCoeyFollowupsRoute
   '/api/jobs/daily-maintenance': typeof ApiJobsDailyMaintenanceRoute
   '/api/jobs/escalate-nudges': typeof ApiJobsEscalateNudgesRoute
+  '/api/lists/add-member': typeof ApiListsAddMemberRoute
+  '/api/lists/change-role': typeof ApiListsChangeRoleRoute
+  '/api/lists/remove-member': typeof ApiListsRemoveMemberRoute
+  '/api/lists/resolve-names': typeof ApiListsResolveNamesRoute
   '/api/nudges/notify': typeof ApiNudgesNotifyRoute
+  '/api/people/directory': typeof ApiPeopleDirectoryRoute
   '/api/push/test': typeof ApiPushTestRoute
+  '/api/things/complete-attachment': typeof ApiThingsCompleteAttachmentRoute
   '/api/things/improve-description': typeof ApiThingsImproveDescriptionRoute
   '/api/things/notify-mention': typeof ApiThingsNotifyMentionRoute
+  '/api/things/reopen': typeof ApiThingsReopenRoute
+  '/api/things/sign-attachments': typeof ApiThingsSignAttachmentsRoute
   '/api/assistant/action/confirm': typeof ApiAssistantActionConfirmRoute
   '/api/assistant/action/preview': typeof ApiAssistantActionPreviewRoute
   '/api/code-activity/changes/detail': typeof ApiCodeActivityChangesDetailRoute
@@ -505,6 +624,15 @@ export interface FileRoutesByFullPath {
   '/api/public/bridge/comment': typeof ApiPublicBridgeCommentRoute
   '/api/public/bridge/redeem': typeof ApiPublicBridgeRedeemRoute
   '/api/public/bridge/thing': typeof ApiPublicBridgeThingRoute
+  '/api/qa/credentials/archive': typeof ApiQaCredentialsArchiveRoute
+  '/api/qa/credentials/save': typeof ApiQaCredentialsSaveRoute
+  '/api/qa/credentials/secret': typeof ApiQaCredentialsSecretRoute
+  '/api/qa/credentials/status': typeof ApiQaCredentialsStatusRoute
+  '/api/qa/evidence/abort': typeof ApiQaEvidenceAbortRoute
+  '/api/qa/evidence/begin': typeof ApiQaEvidenceBeginRoute
+  '/api/qa/evidence/cleanup': typeof ApiQaEvidenceCleanupRoute
+  '/api/qa/evidence/finalize': typeof ApiQaEvidenceFinalizeRoute
+  '/api/qa/evidence/sign': typeof ApiQaEvidenceSignRoute
   '/api/code-activity/github/authorize/callback': typeof ApiCodeActivityGithubAuthorizeCallbackRoute
   '/api/code-activity/github/authorize/start': typeof ApiCodeActivityGithubAuthorizeStartRoute
   '/api/public/code-activity/github/webhook': typeof ApiPublicCodeActivityGithubWebhookRoute
@@ -532,6 +660,7 @@ export interface FileRoutesByTo {
   '/api/assistant/voice-config': typeof ApiAssistantVoiceConfigRoute
   '/api/auth/login-config': typeof ApiAuthLoginConfigRoute
   '/api/auth/phone-login': typeof ApiAuthPhoneLoginRoute
+  '/api/buckets/add-item': typeof ApiBucketsAddItemRoute
   '/api/calls/ring': typeof ApiCallsRingRoute
   '/api/code-activity/assignee-candidates': typeof ApiCodeActivityAssigneeCandidatesRoute
   '/api/code-activity/branches': typeof ApiCodeActivityBranchesRoute
@@ -557,10 +686,18 @@ export interface FileRoutesByTo {
   '/api/jobs/coey-followups': typeof ApiJobsCoeyFollowupsRoute
   '/api/jobs/daily-maintenance': typeof ApiJobsDailyMaintenanceRoute
   '/api/jobs/escalate-nudges': typeof ApiJobsEscalateNudgesRoute
+  '/api/lists/add-member': typeof ApiListsAddMemberRoute
+  '/api/lists/change-role': typeof ApiListsChangeRoleRoute
+  '/api/lists/remove-member': typeof ApiListsRemoveMemberRoute
+  '/api/lists/resolve-names': typeof ApiListsResolveNamesRoute
   '/api/nudges/notify': typeof ApiNudgesNotifyRoute
+  '/api/people/directory': typeof ApiPeopleDirectoryRoute
   '/api/push/test': typeof ApiPushTestRoute
+  '/api/things/complete-attachment': typeof ApiThingsCompleteAttachmentRoute
   '/api/things/improve-description': typeof ApiThingsImproveDescriptionRoute
   '/api/things/notify-mention': typeof ApiThingsNotifyMentionRoute
+  '/api/things/reopen': typeof ApiThingsReopenRoute
+  '/api/things/sign-attachments': typeof ApiThingsSignAttachmentsRoute
   '/api/assistant/action/confirm': typeof ApiAssistantActionConfirmRoute
   '/api/assistant/action/preview': typeof ApiAssistantActionPreviewRoute
   '/api/code-activity/changes/detail': typeof ApiCodeActivityChangesDetailRoute
@@ -572,6 +709,15 @@ export interface FileRoutesByTo {
   '/api/public/bridge/comment': typeof ApiPublicBridgeCommentRoute
   '/api/public/bridge/redeem': typeof ApiPublicBridgeRedeemRoute
   '/api/public/bridge/thing': typeof ApiPublicBridgeThingRoute
+  '/api/qa/credentials/archive': typeof ApiQaCredentialsArchiveRoute
+  '/api/qa/credentials/save': typeof ApiQaCredentialsSaveRoute
+  '/api/qa/credentials/secret': typeof ApiQaCredentialsSecretRoute
+  '/api/qa/credentials/status': typeof ApiQaCredentialsStatusRoute
+  '/api/qa/evidence/abort': typeof ApiQaEvidenceAbortRoute
+  '/api/qa/evidence/begin': typeof ApiQaEvidenceBeginRoute
+  '/api/qa/evidence/cleanup': typeof ApiQaEvidenceCleanupRoute
+  '/api/qa/evidence/finalize': typeof ApiQaEvidenceFinalizeRoute
+  '/api/qa/evidence/sign': typeof ApiQaEvidenceSignRoute
   '/api/code-activity/github/authorize/callback': typeof ApiCodeActivityGithubAuthorizeCallbackRoute
   '/api/code-activity/github/authorize/start': typeof ApiCodeActivityGithubAuthorizeStartRoute
   '/api/public/code-activity/github/webhook': typeof ApiPublicCodeActivityGithubWebhookRoute
@@ -603,6 +749,7 @@ export interface FileRoutesById {
   '/api/assistant/voice-config': typeof ApiAssistantVoiceConfigRoute
   '/api/auth/login-config': typeof ApiAuthLoginConfigRoute
   '/api/auth/phone-login': typeof ApiAuthPhoneLoginRoute
+  '/api/buckets/add-item': typeof ApiBucketsAddItemRoute
   '/api/calls/ring': typeof ApiCallsRingRoute
   '/api/code-activity/assignee-candidates': typeof ApiCodeActivityAssigneeCandidatesRoute
   '/api/code-activity/branches': typeof ApiCodeActivityBranchesRoute
@@ -628,10 +775,18 @@ export interface FileRoutesById {
   '/api/jobs/coey-followups': typeof ApiJobsCoeyFollowupsRoute
   '/api/jobs/daily-maintenance': typeof ApiJobsDailyMaintenanceRoute
   '/api/jobs/escalate-nudges': typeof ApiJobsEscalateNudgesRoute
+  '/api/lists/add-member': typeof ApiListsAddMemberRoute
+  '/api/lists/change-role': typeof ApiListsChangeRoleRoute
+  '/api/lists/remove-member': typeof ApiListsRemoveMemberRoute
+  '/api/lists/resolve-names': typeof ApiListsResolveNamesRoute
   '/api/nudges/notify': typeof ApiNudgesNotifyRoute
+  '/api/people/directory': typeof ApiPeopleDirectoryRoute
   '/api/push/test': typeof ApiPushTestRoute
+  '/api/things/complete-attachment': typeof ApiThingsCompleteAttachmentRoute
   '/api/things/improve-description': typeof ApiThingsImproveDescriptionRoute
   '/api/things/notify-mention': typeof ApiThingsNotifyMentionRoute
+  '/api/things/reopen': typeof ApiThingsReopenRoute
+  '/api/things/sign-attachments': typeof ApiThingsSignAttachmentsRoute
   '/api/assistant/action/confirm': typeof ApiAssistantActionConfirmRoute
   '/api/assistant/action/preview': typeof ApiAssistantActionPreviewRoute
   '/api/code-activity/changes/detail': typeof ApiCodeActivityChangesDetailRoute
@@ -643,6 +798,15 @@ export interface FileRoutesById {
   '/api/public/bridge/comment': typeof ApiPublicBridgeCommentRoute
   '/api/public/bridge/redeem': typeof ApiPublicBridgeRedeemRoute
   '/api/public/bridge/thing': typeof ApiPublicBridgeThingRoute
+  '/api/qa/credentials/archive': typeof ApiQaCredentialsArchiveRoute
+  '/api/qa/credentials/save': typeof ApiQaCredentialsSaveRoute
+  '/api/qa/credentials/secret': typeof ApiQaCredentialsSecretRoute
+  '/api/qa/credentials/status': typeof ApiQaCredentialsStatusRoute
+  '/api/qa/evidence/abort': typeof ApiQaEvidenceAbortRoute
+  '/api/qa/evidence/begin': typeof ApiQaEvidenceBeginRoute
+  '/api/qa/evidence/cleanup': typeof ApiQaEvidenceCleanupRoute
+  '/api/qa/evidence/finalize': typeof ApiQaEvidenceFinalizeRoute
+  '/api/qa/evidence/sign': typeof ApiQaEvidenceSignRoute
   '/api/code-activity/github/authorize/callback': typeof ApiCodeActivityGithubAuthorizeCallbackRoute
   '/api/code-activity/github/authorize/start': typeof ApiCodeActivityGithubAuthorizeStartRoute
   '/api/public/code-activity/github/webhook': typeof ApiPublicCodeActivityGithubWebhookRoute
@@ -675,6 +839,7 @@ export interface FileRouteTypes {
     | '/api/assistant/voice-config'
     | '/api/auth/login-config'
     | '/api/auth/phone-login'
+    | '/api/buckets/add-item'
     | '/api/calls/ring'
     | '/api/code-activity/assignee-candidates'
     | '/api/code-activity/branches'
@@ -700,10 +865,18 @@ export interface FileRouteTypes {
     | '/api/jobs/coey-followups'
     | '/api/jobs/daily-maintenance'
     | '/api/jobs/escalate-nudges'
+    | '/api/lists/add-member'
+    | '/api/lists/change-role'
+    | '/api/lists/remove-member'
+    | '/api/lists/resolve-names'
     | '/api/nudges/notify'
+    | '/api/people/directory'
     | '/api/push/test'
+    | '/api/things/complete-attachment'
     | '/api/things/improve-description'
     | '/api/things/notify-mention'
+    | '/api/things/reopen'
+    | '/api/things/sign-attachments'
     | '/api/assistant/action/confirm'
     | '/api/assistant/action/preview'
     | '/api/code-activity/changes/detail'
@@ -715,6 +888,15 @@ export interface FileRouteTypes {
     | '/api/public/bridge/comment'
     | '/api/public/bridge/redeem'
     | '/api/public/bridge/thing'
+    | '/api/qa/credentials/archive'
+    | '/api/qa/credentials/save'
+    | '/api/qa/credentials/secret'
+    | '/api/qa/credentials/status'
+    | '/api/qa/evidence/abort'
+    | '/api/qa/evidence/begin'
+    | '/api/qa/evidence/cleanup'
+    | '/api/qa/evidence/finalize'
+    | '/api/qa/evidence/sign'
     | '/api/code-activity/github/authorize/callback'
     | '/api/code-activity/github/authorize/start'
     | '/api/public/code-activity/github/webhook'
@@ -742,6 +924,7 @@ export interface FileRouteTypes {
     | '/api/assistant/voice-config'
     | '/api/auth/login-config'
     | '/api/auth/phone-login'
+    | '/api/buckets/add-item'
     | '/api/calls/ring'
     | '/api/code-activity/assignee-candidates'
     | '/api/code-activity/branches'
@@ -767,10 +950,18 @@ export interface FileRouteTypes {
     | '/api/jobs/coey-followups'
     | '/api/jobs/daily-maintenance'
     | '/api/jobs/escalate-nudges'
+    | '/api/lists/add-member'
+    | '/api/lists/change-role'
+    | '/api/lists/remove-member'
+    | '/api/lists/resolve-names'
     | '/api/nudges/notify'
+    | '/api/people/directory'
     | '/api/push/test'
+    | '/api/things/complete-attachment'
     | '/api/things/improve-description'
     | '/api/things/notify-mention'
+    | '/api/things/reopen'
+    | '/api/things/sign-attachments'
     | '/api/assistant/action/confirm'
     | '/api/assistant/action/preview'
     | '/api/code-activity/changes/detail'
@@ -782,6 +973,15 @@ export interface FileRouteTypes {
     | '/api/public/bridge/comment'
     | '/api/public/bridge/redeem'
     | '/api/public/bridge/thing'
+    | '/api/qa/credentials/archive'
+    | '/api/qa/credentials/save'
+    | '/api/qa/credentials/secret'
+    | '/api/qa/credentials/status'
+    | '/api/qa/evidence/abort'
+    | '/api/qa/evidence/begin'
+    | '/api/qa/evidence/cleanup'
+    | '/api/qa/evidence/finalize'
+    | '/api/qa/evidence/sign'
     | '/api/code-activity/github/authorize/callback'
     | '/api/code-activity/github/authorize/start'
     | '/api/public/code-activity/github/webhook'
@@ -812,6 +1012,7 @@ export interface FileRouteTypes {
     | '/api/assistant/voice-config'
     | '/api/auth/login-config'
     | '/api/auth/phone-login'
+    | '/api/buckets/add-item'
     | '/api/calls/ring'
     | '/api/code-activity/assignee-candidates'
     | '/api/code-activity/branches'
@@ -837,10 +1038,18 @@ export interface FileRouteTypes {
     | '/api/jobs/coey-followups'
     | '/api/jobs/daily-maintenance'
     | '/api/jobs/escalate-nudges'
+    | '/api/lists/add-member'
+    | '/api/lists/change-role'
+    | '/api/lists/remove-member'
+    | '/api/lists/resolve-names'
     | '/api/nudges/notify'
+    | '/api/people/directory'
     | '/api/push/test'
+    | '/api/things/complete-attachment'
     | '/api/things/improve-description'
     | '/api/things/notify-mention'
+    | '/api/things/reopen'
+    | '/api/things/sign-attachments'
     | '/api/assistant/action/confirm'
     | '/api/assistant/action/preview'
     | '/api/code-activity/changes/detail'
@@ -852,6 +1061,15 @@ export interface FileRouteTypes {
     | '/api/public/bridge/comment'
     | '/api/public/bridge/redeem'
     | '/api/public/bridge/thing'
+    | '/api/qa/credentials/archive'
+    | '/api/qa/credentials/save'
+    | '/api/qa/credentials/secret'
+    | '/api/qa/credentials/status'
+    | '/api/qa/evidence/abort'
+    | '/api/qa/evidence/begin'
+    | '/api/qa/evidence/cleanup'
+    | '/api/qa/evidence/finalize'
+    | '/api/qa/evidence/sign'
     | '/api/code-activity/github/authorize/callback'
     | '/api/code-activity/github/authorize/start'
     | '/api/public/code-activity/github/webhook'
@@ -877,6 +1095,7 @@ export interface RootRouteChildren {
   ApiAssistantVoiceConfigRoute: typeof ApiAssistantVoiceConfigRoute
   ApiAuthLoginConfigRoute: typeof ApiAuthLoginConfigRoute
   ApiAuthPhoneLoginRoute: typeof ApiAuthPhoneLoginRoute
+  ApiBucketsAddItemRoute: typeof ApiBucketsAddItemRoute
   ApiCallsRingRoute: typeof ApiCallsRingRoute
   ApiCodeActivityAssigneeCandidatesRoute: typeof ApiCodeActivityAssigneeCandidatesRoute
   ApiCodeActivityBranchesRoute: typeof ApiCodeActivityBranchesRoute
@@ -902,10 +1121,18 @@ export interface RootRouteChildren {
   ApiJobsCoeyFollowupsRoute: typeof ApiJobsCoeyFollowupsRoute
   ApiJobsDailyMaintenanceRoute: typeof ApiJobsDailyMaintenanceRoute
   ApiJobsEscalateNudgesRoute: typeof ApiJobsEscalateNudgesRoute
+  ApiListsAddMemberRoute: typeof ApiListsAddMemberRoute
+  ApiListsChangeRoleRoute: typeof ApiListsChangeRoleRoute
+  ApiListsRemoveMemberRoute: typeof ApiListsRemoveMemberRoute
+  ApiListsResolveNamesRoute: typeof ApiListsResolveNamesRoute
   ApiNudgesNotifyRoute: typeof ApiNudgesNotifyRoute
+  ApiPeopleDirectoryRoute: typeof ApiPeopleDirectoryRoute
   ApiPushTestRoute: typeof ApiPushTestRoute
+  ApiThingsCompleteAttachmentRoute: typeof ApiThingsCompleteAttachmentRoute
   ApiThingsImproveDescriptionRoute: typeof ApiThingsImproveDescriptionRoute
   ApiThingsNotifyMentionRoute: typeof ApiThingsNotifyMentionRoute
+  ApiThingsReopenRoute: typeof ApiThingsReopenRoute
+  ApiThingsSignAttachmentsRoute: typeof ApiThingsSignAttachmentsRoute
   ApiAssistantActionConfirmRoute: typeof ApiAssistantActionConfirmRoute
   ApiAssistantActionPreviewRoute: typeof ApiAssistantActionPreviewRoute
   ApiCodeActivityChangesDetailRoute: typeof ApiCodeActivityChangesDetailRoute
@@ -917,6 +1144,15 @@ export interface RootRouteChildren {
   ApiPublicBridgeCommentRoute: typeof ApiPublicBridgeCommentRoute
   ApiPublicBridgeRedeemRoute: typeof ApiPublicBridgeRedeemRoute
   ApiPublicBridgeThingRoute: typeof ApiPublicBridgeThingRoute
+  ApiQaCredentialsArchiveRoute: typeof ApiQaCredentialsArchiveRoute
+  ApiQaCredentialsSaveRoute: typeof ApiQaCredentialsSaveRoute
+  ApiQaCredentialsSecretRoute: typeof ApiQaCredentialsSecretRoute
+  ApiQaCredentialsStatusRoute: typeof ApiQaCredentialsStatusRoute
+  ApiQaEvidenceAbortRoute: typeof ApiQaEvidenceAbortRoute
+  ApiQaEvidenceBeginRoute: typeof ApiQaEvidenceBeginRoute
+  ApiQaEvidenceCleanupRoute: typeof ApiQaEvidenceCleanupRoute
+  ApiQaEvidenceFinalizeRoute: typeof ApiQaEvidenceFinalizeRoute
+  ApiQaEvidenceSignRoute: typeof ApiQaEvidenceSignRoute
   ApiCodeActivityGithubAuthorizeCallbackRoute: typeof ApiCodeActivityGithubAuthorizeCallbackRoute
   ApiCodeActivityGithubAuthorizeStartRoute: typeof ApiCodeActivityGithubAuthorizeStartRoute
   ApiPublicCodeActivityGithubWebhookRoute: typeof ApiPublicCodeActivityGithubWebhookRoute
@@ -1099,6 +1335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthPhoneLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/buckets/add-item': {
+      id: '/api/buckets/add-item'
+      path: '/api/buckets/add-item'
+      fullPath: '/api/buckets/add-item'
+      preLoaderRoute: typeof ApiBucketsAddItemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/calls/ring': {
       id: '/api/calls/ring'
       path: '/api/calls/ring'
@@ -1274,6 +1517,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiJobsEscalateNudgesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/lists/add-member': {
+      id: '/api/lists/add-member'
+      path: '/api/lists/add-member'
+      fullPath: '/api/lists/add-member'
+      preLoaderRoute: typeof ApiListsAddMemberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/lists/change-role': {
+      id: '/api/lists/change-role'
+      path: '/api/lists/change-role'
+      fullPath: '/api/lists/change-role'
+      preLoaderRoute: typeof ApiListsChangeRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/lists/remove-member': {
+      id: '/api/lists/remove-member'
+      path: '/api/lists/remove-member'
+      fullPath: '/api/lists/remove-member'
+      preLoaderRoute: typeof ApiListsRemoveMemberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/lists/resolve-names': {
+      id: '/api/lists/resolve-names'
+      path: '/api/lists/resolve-names'
+      fullPath: '/api/lists/resolve-names'
+      preLoaderRoute: typeof ApiListsResolveNamesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/nudges/notify': {
       id: '/api/nudges/notify'
       path: '/api/nudges/notify'
@@ -1281,11 +1552,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNudgesNotifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/people/directory': {
+      id: '/api/people/directory'
+      path: '/api/people/directory'
+      fullPath: '/api/people/directory'
+      preLoaderRoute: typeof ApiPeopleDirectoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/push/test': {
       id: '/api/push/test'
       path: '/api/push/test'
       fullPath: '/api/push/test'
       preLoaderRoute: typeof ApiPushTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/things/complete-attachment': {
+      id: '/api/things/complete-attachment'
+      path: '/api/things/complete-attachment'
+      fullPath: '/api/things/complete-attachment'
+      preLoaderRoute: typeof ApiThingsCompleteAttachmentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/things/improve-description': {
@@ -1300,6 +1585,20 @@ declare module '@tanstack/react-router' {
       path: '/api/things/notify-mention'
       fullPath: '/api/things/notify-mention'
       preLoaderRoute: typeof ApiThingsNotifyMentionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/things/reopen': {
+      id: '/api/things/reopen'
+      path: '/api/things/reopen'
+      fullPath: '/api/things/reopen'
+      preLoaderRoute: typeof ApiThingsReopenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/things/sign-attachments': {
+      id: '/api/things/sign-attachments'
+      path: '/api/things/sign-attachments'
+      fullPath: '/api/things/sign-attachments'
+      preLoaderRoute: typeof ApiThingsSignAttachmentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/assistant/action/confirm': {
@@ -1377,6 +1676,69 @@ declare module '@tanstack/react-router' {
       path: '/api/public/bridge/thing'
       fullPath: '/api/public/bridge/thing'
       preLoaderRoute: typeof ApiPublicBridgeThingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qa/credentials/archive': {
+      id: '/api/qa/credentials/archive'
+      path: '/api/qa/credentials/archive'
+      fullPath: '/api/qa/credentials/archive'
+      preLoaderRoute: typeof ApiQaCredentialsArchiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qa/credentials/save': {
+      id: '/api/qa/credentials/save'
+      path: '/api/qa/credentials/save'
+      fullPath: '/api/qa/credentials/save'
+      preLoaderRoute: typeof ApiQaCredentialsSaveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qa/credentials/secret': {
+      id: '/api/qa/credentials/secret'
+      path: '/api/qa/credentials/secret'
+      fullPath: '/api/qa/credentials/secret'
+      preLoaderRoute: typeof ApiQaCredentialsSecretRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qa/credentials/status': {
+      id: '/api/qa/credentials/status'
+      path: '/api/qa/credentials/status'
+      fullPath: '/api/qa/credentials/status'
+      preLoaderRoute: typeof ApiQaCredentialsStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qa/evidence/abort': {
+      id: '/api/qa/evidence/abort'
+      path: '/api/qa/evidence/abort'
+      fullPath: '/api/qa/evidence/abort'
+      preLoaderRoute: typeof ApiQaEvidenceAbortRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qa/evidence/begin': {
+      id: '/api/qa/evidence/begin'
+      path: '/api/qa/evidence/begin'
+      fullPath: '/api/qa/evidence/begin'
+      preLoaderRoute: typeof ApiQaEvidenceBeginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qa/evidence/cleanup': {
+      id: '/api/qa/evidence/cleanup'
+      path: '/api/qa/evidence/cleanup'
+      fullPath: '/api/qa/evidence/cleanup'
+      preLoaderRoute: typeof ApiQaEvidenceCleanupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qa/evidence/finalize': {
+      id: '/api/qa/evidence/finalize'
+      path: '/api/qa/evidence/finalize'
+      fullPath: '/api/qa/evidence/finalize'
+      preLoaderRoute: typeof ApiQaEvidenceFinalizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/qa/evidence/sign': {
+      id: '/api/qa/evidence/sign'
+      path: '/api/qa/evidence/sign'
+      fullPath: '/api/qa/evidence/sign'
+      preLoaderRoute: typeof ApiQaEvidenceSignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/code-activity/github/authorize/callback': {
@@ -1460,6 +1822,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAssistantVoiceConfigRoute: ApiAssistantVoiceConfigRoute,
   ApiAuthLoginConfigRoute: ApiAuthLoginConfigRoute,
   ApiAuthPhoneLoginRoute: ApiAuthPhoneLoginRoute,
+  ApiBucketsAddItemRoute: ApiBucketsAddItemRoute,
   ApiCallsRingRoute: ApiCallsRingRoute,
   ApiCodeActivityAssigneeCandidatesRoute:
     ApiCodeActivityAssigneeCandidatesRoute,
@@ -1486,10 +1849,18 @@ const rootRouteChildren: RootRouteChildren = {
   ApiJobsCoeyFollowupsRoute: ApiJobsCoeyFollowupsRoute,
   ApiJobsDailyMaintenanceRoute: ApiJobsDailyMaintenanceRoute,
   ApiJobsEscalateNudgesRoute: ApiJobsEscalateNudgesRoute,
+  ApiListsAddMemberRoute: ApiListsAddMemberRoute,
+  ApiListsChangeRoleRoute: ApiListsChangeRoleRoute,
+  ApiListsRemoveMemberRoute: ApiListsRemoveMemberRoute,
+  ApiListsResolveNamesRoute: ApiListsResolveNamesRoute,
   ApiNudgesNotifyRoute: ApiNudgesNotifyRoute,
+  ApiPeopleDirectoryRoute: ApiPeopleDirectoryRoute,
   ApiPushTestRoute: ApiPushTestRoute,
+  ApiThingsCompleteAttachmentRoute: ApiThingsCompleteAttachmentRoute,
   ApiThingsImproveDescriptionRoute: ApiThingsImproveDescriptionRoute,
   ApiThingsNotifyMentionRoute: ApiThingsNotifyMentionRoute,
+  ApiThingsReopenRoute: ApiThingsReopenRoute,
+  ApiThingsSignAttachmentsRoute: ApiThingsSignAttachmentsRoute,
   ApiAssistantActionConfirmRoute: ApiAssistantActionConfirmRoute,
   ApiAssistantActionPreviewRoute: ApiAssistantActionPreviewRoute,
   ApiCodeActivityChangesDetailRoute: ApiCodeActivityChangesDetailRoute,
@@ -1502,6 +1873,15 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBridgeCommentRoute: ApiPublicBridgeCommentRoute,
   ApiPublicBridgeRedeemRoute: ApiPublicBridgeRedeemRoute,
   ApiPublicBridgeThingRoute: ApiPublicBridgeThingRoute,
+  ApiQaCredentialsArchiveRoute: ApiQaCredentialsArchiveRoute,
+  ApiQaCredentialsSaveRoute: ApiQaCredentialsSaveRoute,
+  ApiQaCredentialsSecretRoute: ApiQaCredentialsSecretRoute,
+  ApiQaCredentialsStatusRoute: ApiQaCredentialsStatusRoute,
+  ApiQaEvidenceAbortRoute: ApiQaEvidenceAbortRoute,
+  ApiQaEvidenceBeginRoute: ApiQaEvidenceBeginRoute,
+  ApiQaEvidenceCleanupRoute: ApiQaEvidenceCleanupRoute,
+  ApiQaEvidenceFinalizeRoute: ApiQaEvidenceFinalizeRoute,
+  ApiQaEvidenceSignRoute: ApiQaEvidenceSignRoute,
   ApiCodeActivityGithubAuthorizeCallbackRoute:
     ApiCodeActivityGithubAuthorizeCallbackRoute,
   ApiCodeActivityGithubAuthorizeStartRoute:
