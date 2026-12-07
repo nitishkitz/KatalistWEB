@@ -49,7 +49,11 @@ async function resolveListNames(listIds: string[]): Promise<Map<string, string>>
   // 1. Try server endpoint (RLS-scoped to Lists the caller can see)
   try {
     if (typeof window !== "undefined") {
+      // Bounded on its own: this is a name lookup with two fallbacks below, so
+      // a cold or stalled server function must not consume the whole Court
+      // read deadline and turn a decorative label into a failed Court.
       const res = await authedFetch("/api/lists/resolve-names", {
+        signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(4_000) : undefined,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ listIds }),

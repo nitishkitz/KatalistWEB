@@ -1,3 +1,5 @@
+import { summarizeThingStatus } from "./coey-status-summary";
+import { currentDemoPerson } from "@/features/demo/identities";
 import { calendarDate } from "@/components/ui/date-time-value";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { LIST_SECONDARY_SECTIONS_ENABLED } from "@/features/lists/secondary-section-gate";
@@ -243,7 +245,8 @@ export function ThingDetailContent({
     return rawCaps;
   }, [rawCaps, viewOnly]);
   const [tab, setTab] = useState<"comments" | "activity">("comments");
-  const thread = useThingComments(thing?.id ?? null, tab === "activity");
+  // The compact Coey summary uses the latest activity even on the Comments tab.
+  const thread = useThingComments(thing?.id ?? null);
   const assignableList = useMemo(() => {
     const list = [...people];
     if (thing?.assignee && !list.some((p) => p.id === thing.assignee.id)) {
@@ -539,6 +542,7 @@ export function ThingDetailContent({
 
   const comments = thread.comments;
   const events = thread.activity;
+  const coeySummary = thing ? summarizeThingStatus(thing, comments, events) : undefined;
   const busy = run.isPending;
 
   const currentBuckets = useMemo(() => {
@@ -1154,6 +1158,10 @@ export function ThingDetailContent({
             tab={tab}
             onTabChange={setTab}
             comments={comments}
+            coeySummary={coeySummary}
+            myActorId={myActorId}
+            myName={isPreviewMode() ? currentDemoPerson().name : null}
+            onRetryComments={thread.retryComments}
             commentsHasMore={thread.commentsHasMore}
             commentsOlderError={Boolean(thread.commentsOlderError)}
             commentsLoadingOlder={thread.commentsLoadingOlder}
@@ -1287,6 +1295,10 @@ export function ThingDetailContent({
         tab={tab}
         onTabChange={setTab}
         comments={comments}
+        coeySummary={coeySummary}
+            myActorId={myActorId}
+            myName={isPreviewMode() ? currentDemoPerson().name : null}
+            onRetryComments={thread.retryComments}
         commentsHasMore={thread.commentsHasMore}
         commentsOlderError={Boolean(thread.commentsOlderError)}
         commentsLoadingOlder={thread.commentsLoadingOlder}

@@ -1,4 +1,7 @@
 import { useRef } from "react";
+import { CoeyStatusComment } from "./CoeyStatusComment";
+import { ActivityTimeline } from "./ActivityTimeline";
+import type { CoeyStatusSummary } from "../coey-status-summary";
 import type * as React from "react";
 import { MentionInput, type MentionInputHandle } from "@/features/mentions/MentionInput";
 import type { MentionPerson } from "@/features/mentions/mention-trigger";
@@ -59,6 +62,58 @@ export type ActivityEntry = {
   at: string;
 };
 
+function CommentAttachments({ attachments, onFileSelect, mine }: { attachments: ThingFile[]; onFileSelect?: (file: ThingFile) => void; mine: boolean }) {
+  return (
+    <div className={cn("mt-1.5 flex flex-wrap gap-1.5", mine && "justify-end")}>
+      {attachments.map((att) => {
+        const isImg = att.type === "image" || att.type === "png" || att.type === "jpg";
+        const isVid = att.type === "video";
+        return (
+          <button
+            key={att.id}
+            type="button"
+            onClick={() => onFileSelect?.(att)}
+            className="group/att flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white p-1.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300 cursor-pointer"
+          >
+            {isImg && att.url ? (
+              <img src={att.url} alt={att.name} className="h-9 w-9 rounded-lg object-cover border border-slate-200" />
+            ) : isVid ? (
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-50 text-purple-600 border border-purple-200">
+                <Play className="h-3.5 w-3.5 fill-current" />
+              </div>
+            ) : (
+              <span
+                className={cn(
+                  "flex h-7 px-1.5 items-center justify-center rounded text-[11px] font-bold uppercase",
+                  att.type === "pdf"
+                    ? "bg-red-50 text-red-600 border border-red-200"
+                    : att.type === "excel"
+                      ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
+                      : att.type === "docx"
+                        ? "bg-blue-50 text-blue-600 border border-blue-200"
+                        : "bg-slate-100 text-slate-600 border border-slate-200",
+                )}
+              >
+                {att.type}
+              </span>
+            )}
+            <div className="min-w-0 pr-1">
+              <p className="text-[12px] font-semibold text-slate-900 group-hover/att:text-primary truncate max-w-[140px]">{att.name}</p>
+              {att.sizeLabel && <p className="text-[12px] text-muted-foreground font-medium">{att.sizeLabel}</p>}
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * One chat message. The viewer's own messages sit on the right in a violet
+ * bubble with no avatar; everyone else's sit on the left with their avatar
+ * and name. Consecutive messages from one person within a short window are
+ * grouped, so only the first in a burst carries the name and time.
+ */
 function CommentRow({
   author,
   body,
@@ -69,6 +124,7 @@ function CommentRow({
   thingReferences,
   onFileSelect,
   continuation = false,
+  mine = false,
 }: {
   author: string;
   body: string;
@@ -79,86 +135,56 @@ function CommentRow({
   thingReferences?: ThingReference[];
   onFileSelect?: (file: ThingFile) => void;
   continuation?: boolean;
+  mine?: boolean;
 }) {
   const avatarUrl = useAvatarUrl(author, null, explicitAvatar);
+  const stamp = sending ? (
+    <span className="inline-flex items-center gap-1">
+      <Loader2 className="h-2.5 w-2.5 animate-spin text-primary" />
+      Sending…
+    </span>
+  ) : (
+    format(new Date(at), "MMM d · h:mm a")
+  );
 
   return (
     <div
       className={cn(
-        "flex gap-2 px-2.5 py-0.5 transition-opacity",
-        !continuation && "pt-1.5",
-        continuation && "pl-10",
+        "flex gap-2 px-1 transition-opacity",
+        mine ? "flex-row-reverse" : "flex-row",
+        continuation ? "pt-0.5" : "pt-2.5",
         sending && "opacity-75",
       )}
     >
-      {!continuation ? <PersonAvatar name={author} initials={initialsForName(author)} src={avatarUrl} size={22} /> : null}
-      <div className="min-w-0 flex-1">
-        {!continuation ? <div className="flex items-baseline gap-1.5 leading-none">
-          <p className="truncate text-[12px] font-semibold text-foreground">{author}</p>
-          <time className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
-            {sending ? (
-              <>
-                <Loader2 className="h-2.5 w-2.5 animate-spin text-primary" />
-                <span>Sending…</span>
-              </>
-            ) : (
-              format(new Date(at), "MMM d · h:mm a")
-            )}
-          </time>
-        </div> : null}
-        {body ? <p className={cn("text-[12px] leading-[1.3] text-foreground", !continuation && "mt-1")}>{body}</p> : null}
-        {thingReferences && thingReferences.length > 0 ? (
-          <ThingReferenceList references={thingReferences} className="mt-2 grid gap-2" />
-        ) : null}
-        {attachments && attachments.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {attachments.map((att) => {
-              const isImg = att.type === "image" || att.type === "png" || att.type === "jpg";
-              const isVid = att.type === "video";
-              return (
-                <button
-                  key={att.id}
-                  type="button"
-                  onClick={() => onFileSelect?.(att)}
-                  className="group/att flex items-center gap-2 rounded-lg border border-border/80 bg-slate-50/70 hover:bg-white hover:border-slate-300 p-1.5 text-left transition-all cursor-pointer"
-                >
-                  {isImg && att.url ? (
-                    <img src={att.url} alt={att.name} className="h-8 w-8 rounded-md object-cover border border-slate-200" />
-                  ) : isVid ? (
-                    <div className="flex h-8 w-8 items-center justify-center rounded-md bg-purple-50 text-purple-600 border border-purple-200">
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                    </div>
-                  ) : (
-                    <span
-                      className={cn(
-                        "flex h-7 px-1.5 items-center justify-center rounded text-[12px] font-bold uppercase",
-                        att.type === "pdf"
-                          ? "bg-red-50 text-red-600 border border-red-200"
-                          : att.type === "excel"
-                            ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
-                            : att.type === "docx"
-                              ? "bg-blue-50 text-blue-600 border border-blue-200"
-                              : "bg-slate-100 text-slate-600 border border-slate-200",
-                      )}
-                    >
-                      {att.type}
-                    </span>
-                  )}
-                  <div className="min-w-0 pr-1">
-                    <p className="text-[12px] font-semibold text-slate-900 group-hover/att:text-primary truncate max-w-[130px]">
-                      {att.name}
-                    </p>
-                    {att.sizeLabel && (
-                      <p className="text-[12px] text-muted-foreground font-medium">
-                        {att.sizeLabel}
-                      </p>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+      {!mine ? (
+        <span className="w-6 shrink-0">
+          {!continuation ? <PersonAvatar name={author} initials={initialsForName(author)} src={avatarUrl} size={24} /> : null}
+        </span>
+      ) : null}
+      <div className={cn("flex min-w-0 max-w-[78%] flex-col", mine ? "items-end" : "items-start")}>
+        {!continuation ? (
+          <div className={cn("mb-1 flex items-baseline gap-1.5 leading-none", mine && "flex-row-reverse")}>
+            <p className="truncate text-[12px] font-semibold text-foreground">{mine ? "You" : author}</p>
+            <time dateTime={at} className="shrink-0 text-[12px] text-muted-foreground">{stamp}</time>
           </div>
-        )}
+        ) : null}
+        {body ? (
+          <p
+            className={cn(
+              "whitespace-pre-wrap break-words px-3 py-2 text-[13px] leading-[1.4]",
+              mine
+                ? "rounded-2xl rounded-tr-md bg-[#7c4ddf] text-white"
+                : "rounded-2xl rounded-tl-md bg-[#f1f2f7] text-slate-900",
+              continuation && (mine ? "rounded-tr-2xl" : "rounded-tl-2xl"),
+            )}
+          >
+            {body}
+          </p>
+        ) : null}
+        {thingReferences && thingReferences.length > 0 ? (
+          <ThingReferenceList references={thingReferences} className="mt-1.5 grid w-full gap-2" />
+        ) : null}
+        {attachments && attachments.length > 0 ? <CommentAttachments attachments={attachments} onFileSelect={onFileSelect} mine={mine} /> : null}
       </div>
     </div>
   );
@@ -186,11 +212,18 @@ export type ThingDiscussionProps = {
   tab: "comments" | "activity";
   onTabChange: (tab: "comments" | "activity") => void;
   comments: CommentEntry[];
+  coeySummary?: CoeyStatusSummary;
+  /** The viewer's actor id: their own comments render on the right. */
+  myActorId?: string | null;
+  /** Preview sessions only: their local comments carry a name, not an actor id. */
+  myName?: string | null;
   commentsHasMore: boolean;
   commentsOlderError: boolean;
   commentsLoadingOlder: boolean;
   onLoadOlderComments: () => void;
   commentsError: boolean;
+  /** Re-reads the first page of comments after a failed load. */
+  onRetryComments?: () => void;
   unreadCommentCount: number;
   events: ActivityEntry[];
   activityHasMore: boolean;
@@ -229,11 +262,15 @@ export function ThingDiscussion({
   tab,
   onTabChange,
   comments,
+  coeySummary,
+  myActorId = null,
+  myName = null,
   commentsHasMore,
   commentsOlderError,
   commentsLoadingOlder,
   onLoadOlderComments,
   commentsError,
+  onRetryComments,
   unreadCommentCount,
   events,
   activityHasMore,
@@ -263,6 +300,22 @@ export function ThingDiscussion({
   moreActionsPanel,
 }: ThingDiscussionProps): React.ReactNode {
   const mentionRef = useRef<MentionInputHandle | null>(null);
+  // An optimistic comment has no actor id until the server confirms it; it
+  // is always the viewer's own.
+  const isMine = (entry: CommentEntry) =>
+    Boolean(entry.sending && !entry.authorActorId) ||
+    Boolean(myActorId && entry.authorActorId === myActorId) ||
+    Boolean(!entry.authorActorId && myName && entry.author === myName);
+  const commentsLoadError = commentsError && comments.length === 0 ? (
+    <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-100 bg-red-50/70 px-3 py-2 text-xs text-destructive">
+      <span>Couldn't load comments.</span>
+      {onRetryComments ? (
+        <button type="button" onClick={onRetryComments} className="shrink-0 rounded-md border border-red-200 bg-white px-2 py-1 font-semibold text-red-600 hover:bg-red-50">
+          Retry
+        </button>
+      ) : null}
+    </div>
+  ) : null;
   const changeComment = (value: string, next: SelectedMention[]) => {
     if (onMentionsChange) onMentionsChange(value, next);
     else onCommentChange(value);
@@ -314,18 +367,19 @@ export function ThingDiscussion({
 
         {tab === "comments" ? (
           <div className="space-y-2 pt-2">
+            {coeySummary ? <CoeyStatusComment summary={coeySummary} /> : null}
             {commentsHasMore || commentsOlderError ? (
               <button type="button" disabled={commentsLoadingOlder} onClick={onLoadOlderComments} className="w-full rounded-lg border border-border px-3 py-2 text-xs text-primary disabled:opacity-50">
                 {commentsLoadingOlder ? "Loading older comments…" : commentsOlderError ? "Couldn't load older comments. Retry" : "Load older comments"}
               </button>
             ) : null}
-            {commentsError && comments.length === 0 ? <p role="alert" className="text-xs text-destructive">Couldn't load comments. Retry by reopening this Thing.</p> : null}
-            {comments.length === 0 ? (
+            {commentsLoadError}
+            {comments.length === 0 ? (coeySummary ? null : (
               <p className="text-[12px] text-muted-foreground py-3 italic text-center">
                 No comments yet.
               </p>
-            ) : (
-              <div className="space-y-0.5">
+            )) : (
+              <div>
                 {comments.map((entry, idx) => {
                   const unread = unreadCommentCount;
                   const isFirstNew = unread > 0 && idx === Math.max(0, comments.length - unread);
@@ -352,6 +406,7 @@ export function ThingDiscussion({
                         thingReferences={entry.thingReferences}
                         onFileSelect={onFileSelect}
                         continuation={continuesPrevious}
+                        mine={isMine(entry)}
                       />
                     </div>
                   );
@@ -455,22 +510,14 @@ export function ThingDiscussion({
             </form>
           </div>
         ) : (
-          <ul className="space-y-2 pt-3">
-            {activityHasMore || activityOlderError ? (
-              <li><button type="button" disabled={activityLoadingOlder} onClick={onLoadOlderActivity} className="w-full rounded-lg border border-border px-3 py-2 text-xs text-primary disabled:opacity-50">
-                {activityLoadingOlder ? "Loading older activity…" : activityOlderError ? "Couldn't load older activity. Retry" : "Load older activity"}
-              </button></li>
-            ) : null}
-            {activityError && events.length === 0 ? <li role="alert" className="text-xs text-destructive">Couldn't load activity. Retry by reopening this Thing.</li> : null}
-            {events.map((event) => (
-              <li key={event.id} className="text-[12px] text-muted-foreground">
-                <span className="font-medium text-foreground">
-                  {event.event.replaceAll("_", " ")}
-                </span>
-                <span className="ml-2">{format(new Date(event.at), "MMM d · h:mm a")}</span>
-              </li>
-            ))}
-          </ul>
+          <ActivityTimeline
+            events={events}
+            hasMore={activityHasMore}
+            olderError={activityOlderError}
+            loadingOlder={activityLoadingOlder}
+            onLoadOlder={onLoadOlderActivity}
+            error={activityError}
+          />
         )}
       </div>
     );
@@ -504,15 +551,16 @@ export function ThingDiscussion({
       <section className="pt-4">
         {tab === "comments" ? (
           <div className="space-y-1.5">
+            {coeySummary ? <CoeyStatusComment summary={coeySummary} /> : null}
             {commentsHasMore || commentsOlderError ? (
               <button type="button" disabled={commentsLoadingOlder} onClick={onLoadOlderComments} className="w-full rounded-md border border-border px-2 py-1 text-xs text-primary disabled:opacity-50">
                 {commentsLoadingOlder ? "Loading older comments…" : commentsOlderError ? "Couldn't load older comments. Retry" : "Load older comments"}
               </button>
             ) : null}
-            {commentsError && comments.length === 0 ? <p role="alert" className="text-xs text-destructive">Couldn't load comments. Retry by reopening this Thing.</p> : null}
-            {comments.length === 0 ? (
+            {commentsLoadError}
+            {comments.length === 0 ? (coeySummary ? null : (
               <p className="text-[12px] text-muted-foreground">No comments yet.</p>
-            ) : (
+            )) : (
               comments.map((c, idx) => (
                 <CommentRow
                   key={c.id}
@@ -525,6 +573,7 @@ export function ThingDiscussion({
                   thingReferences={c.thingReferences}
                   onFileSelect={onFileSelect}
                   continuation={isSameCommentBatch(comments[idx - 1], c)}
+                  mine={isMine(c)}
                 />
               ))
             )}
@@ -600,26 +649,14 @@ export function ThingDiscussion({
             ) : null}
           </div>
         ) : (
-          <ul className="space-y-2">
-            {activityHasMore || activityOlderError ? (
-              <li><button type="button" disabled={activityLoadingOlder} onClick={onLoadOlderActivity} className="w-full rounded-md border border-border px-2 py-1 text-xs text-primary disabled:opacity-50">
-                {activityLoadingOlder ? "Loading older activity…" : activityOlderError ? "Couldn't load older activity. Retry" : "Load older activity"}
-              </button></li>
-            ) : null}
-            {activityError && events.length === 0 ? <li role="alert" className="text-xs text-destructive">Couldn't load activity. Retry by reopening this Thing.</li> : null}
-            {events.length === 0 ? (
-              <p className="text-[12px] text-muted-foreground">Movement will appear here.</p>
-            ) : (
-              events.map((ev) => (
-                <li key={ev.id} className="text-[12px] text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {ev.event.replaceAll("_", " ")}
-                  </span>
-                  <span className="ml-2">{format(new Date(ev.at), "MMM d · h:mm a")}</span>
-                </li>
-              ))
-            )}
-          </ul>
+          <ActivityTimeline
+            events={events}
+            hasMore={activityHasMore}
+            olderError={activityOlderError}
+            loadingOlder={activityLoadingOlder}
+            onLoadOlder={onLoadOlderActivity}
+            error={activityError}
+          />
         )}
       </section>
     </div>

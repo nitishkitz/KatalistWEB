@@ -12,7 +12,7 @@ import { getDraft, setDraft, getDraftRevision } from "@/features/drafts/session-
 import type { ThingFile } from "@/domain/thing";
 import { sanitizeThingReferences, type ThingReference } from "@/features/thing-references/thing-reference";
 import { flattenHistory, type HistoryCursor, type HistoryPage } from "@/lib/history-pages";
-import { classifyAsyncError } from "@/lib/query-policy";
+import { classifyAsyncError, retryBlockingRead } from "@/lib/query-policy";
 import { fetchThingActivityPage, fetchThingCommentsPage } from "./fetch-thing-history";
 
 export type ThingComment = {
@@ -50,15 +50,9 @@ export type ThingActivity = { id: string; event: string; at: string };
 // "unchanged" and overwritten by a stale failed-submit restore.
 export type PostCommentInput = { thingId: string; body: string; mentionIds?: string[]; attachments?: ThingFile[]; thingReferences?: ThingReference[]; draftRevision?: number; epoch?: number };
 
-/**
- * `loadActivity` defers the (usually unopened) Activity tab's own fetch
- * until that tab is actually selected -- ThingDetailContent renders Comments
- * by default, so fetching thing_activity on every Thing-detail open would
- * be paying for a request most opens never look at. Comments themselves
- * still always load: the unread badge/divider need `comments.length`/dates
- * regardless of which tab is showing. Defaults to `true` so any other
- * caller keeps its existing eager-load behavior.
- */
+/** Activity is loaded by default for the live Coey status summary. Callers
+ * without a summary may pass false to defer it until their Activity tab opens.
+ * Both reads retain their existing cache keys and realtime invalidation. */
 export function useThingComments(thingId: string | null, loadActivity = true) {
   const { session } = useSession();
   const preview = isPreviewSession(session);
@@ -68,6 +62,7 @@ export function useThingComments(thingId: string | null, loadActivity = true) {
   const commentsQuery = useInfiniteQuery<HistoryPage<ThingComment>, Error, InfiniteData<HistoryPage<ThingComment>, HistoryCursor | null>, (string | null)[], HistoryCursor | null>({
     queryKey: ["thing-comments", thingId, "pages"],
     enabled: Boolean(thingId) && !preview,
+    retry: retryBlockingRead,
     initialPageParam: null as HistoryCursor | null,
     getNextPageParam: (page) => page.nextCursor,
     queryFn: ({ pageParam, signal }) => fetchThingCommentsPage(
@@ -230,7 +225,8 @@ export function useThingComments(thingId: string | null, loadActivity = true) {
 
   if (preview && thingId) {
     return {
-      comments: getComments(thingId).map((c) => ({
+      // Oldest first, matching the live thread's order.
+      comments: [...getComments(thingId)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).map((c) => ({
         id: c.id,
         body: c.body,
         author: c.author,
@@ -253,6 +249,7 @@ export function useThingComments(thingId: string | null, loadActivity = true) {
       loadOlderActivity: async () => {},
       commentsError: null,
       activityError: null,
+      retryComments: () => {},
       post,
     };
   }
@@ -271,6 +268,7 @@ export function useThingComments(thingId: string | null, loadActivity = true) {
     loadOlderActivity: () => activityQuery.fetchNextPage(),
     commentsError: commentsQuery.error,
     activityError: activityQuery.error,
+    retryComments: () => { void commentsQuery.refetch(); },
     post,
   };
 }
