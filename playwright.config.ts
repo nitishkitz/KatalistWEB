@@ -163,7 +163,8 @@ export default defineConfig({
         command: `vite dev --host 0.0.0.0 --port ${E2E_PORT}`,
         url: E2E_BASE_URL,
         reuseExistingServer: false,
-        timeout: 60_000,
+        // A cold dev server on a busy machine can take longer than a minute to compile.
+        timeout: Number(process.env.KATALIST_E2E_SERVER_TIMEOUT_MS) || 60_000,
       },
   metadata: { testedCommit: TESTED_COMMIT },
 });
