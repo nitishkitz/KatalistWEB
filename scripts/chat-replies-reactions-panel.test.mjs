@@ -144,13 +144,13 @@ test("unsupported features hide reply and react controls", async () => {
   supports = { replies: false, reactions: false };
   chatMessages = [message("m1")];
   await mount();
-  assert.equal(screen.queryByRole("button", { name: "Reply to message" }), null);
-  assert.equal(screen.queryByRole("button", { name: "React to message" }), null);
+  assert.ok(!screen.queryByRole("button", { name: "Reply to message" }));
+  assert.ok(!screen.queryByRole("button", { name: "React to message" }));
 });
 
 test("pending and failed messages offer no reply or react", async () => {
   chatMessages = [message("m1", { delivery: "pending" }), message("m2", { delivery: "failed" })];
   await mount();
-  assert.equal(screen.queryByRole("button", { name: "Reply to message" }), null);
-  assert.equal(screen.queryByRole("button", { name: "React to message" }), null);
+  assert.ok(!screen.queryByRole("button", { name: "Reply to message" }));
+  assert.ok(!screen.queryByRole("button", { name: "React to message" }));
 });

@@ -67,7 +67,7 @@ test("no row, or start = end, means no quiet window", () => {
 test("with no row quiet hours show as off", async () => {
   await mount();
   assert.equal(screen.getByRole("switch", { name: "Quiet hours" }).getAttribute("aria-checked"), "false");
-  assert.equal(screen.queryByLabelText("From"), null);
+  assert.ok(!screen.queryByLabelText("From"));
   assert.match(document.body.textContent, /in Asia\/Kolkata/);
 });
 
