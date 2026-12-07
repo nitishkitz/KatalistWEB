@@ -19,7 +19,6 @@ import {
   Hand,
   List as ListIcon,
   Loader2,
-  Lock,
   MoreHorizontal,
   Trash2,
   X,
@@ -33,7 +32,6 @@ import {
   isUuid,
   rpcAddThingFile,
   rpcAddToBucket,
-  rpcAssignOutsideKatalist,
   rpcCancelThing,
   rpcCatchThing,
   rpcCatchAndStart,
@@ -95,102 +93,6 @@ export type ThingDetailContentProps = {
   onFileSelect?: (file: ThingFile) => void;
 };
 
-
-function AssignOutsideBlock({
-  thingId,
-  disabled,
-  onIssued,
-}: {
-  thingId: string;
-  disabled: boolean;
-  onIssued: (fn: () => Promise<unknown>) => void;
-}) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [bridgePath, setBridgePath] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState(false);
-
-  return (
-    <div className="rounded-lg border border-border bg-white">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setExpanded((current) => !current)}
-        className="flex h-8 w-full items-center gap-2 px-3 text-left text-[12px] font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-        aria-expanded={expanded}
-      >
-        <span>Assign outside Katalist</span>
-        {disabled ? <Lock className="ml-auto h-3.5 w-3.5 text-muted-foreground" /> : null}
-        {!disabled ? (
-          <span className="ml-auto text-[12px] text-muted-foreground">
-            {expanded ? "Hide" : "Open"}
-          </span>
-        ) : null}
-      </button>
-      {expanded ? (
-        <div className="space-y-2 border-t border-border/70 p-3">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Display name"
-            className="h-8 w-full rounded-md border border-border bg-white px-2 text-[12px]"
-          />
-          <input
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            className="h-8 w-full rounded-md border border-border bg-white px-2 text-[12px]"
-          />
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="Phone"
-            className="h-8 w-full rounded-md border border-border bg-white px-2 text-[12px]"
-          />
-          <button
-            type="button"
-            className="h-8 w-full rounded-md border border-border text-[12px]"
-            onClick={() =>
-              onIssued(async () => {
-                const result = await rpcAssignOutsideKatalist({
-                  thingId,
-                  displayName: name,
-                  email,
-                  phone,
-                });
-                setBridgePath(result.path);
-                toast.success("Bridge opened. Share this link.");
-              })
-            }
-          >
-            Create Bridge link
-          </button>
-          {bridgePath ? (
-            <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate text-[12px] text-foreground">
-                {bridgePath}
-              </code>
-              <button
-                type="button"
-                className="shrink-0 text-[12px] text-primary"
-                onClick={() => {
-                  const absolute = `${window.location.origin}${bridgePath}`;
-                  void navigator.clipboard.writeText(absolute).then(
-                    () => toast.success("Bridge link copied."),
-                    () => toast.error("Copy the Bridge path from the field."),
-                  );
-                }}
-              >
-                Copy link
-              </button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 export function ThingDetailContent({
   initialThing,
@@ -636,7 +538,6 @@ export function ThingDetailContent({
   };
 
   const terminal = caps?.terminal ?? false;
-  const canAssignOutside = Boolean(caps?.isOwner && !terminal);
   const isCourtVariant = variant === "court";
   // The Court variant already renders Catch / Mark Sorted in its own action
   // row; due dates have a dedicated popover, leaving cancellation here.
@@ -644,7 +545,6 @@ export function ThingDetailContent({
     ? Boolean(caps?.canCancel)
     : Boolean(
         caps?.canSetDue ||
-        canAssignOutside ||
         caps?.canCatch ||
         caps?.canNudge ||
         caps?.canSort ||
@@ -905,14 +805,6 @@ export function ThingDetailContent({
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
-      {!isCourtVariant && canAssignOutside ? (
-        <AssignOutsideBlock
-          key={thing.id}
-          thingId={thing.id}
-          disabled={busy}
-          onIssued={(fn) => run.mutate(fn)}
-        />
-      ) : null}
       {!isCourtVariant && caps?.canSetDue ? (
         <section className="mt-3 space-y-1.5 border-b border-border/70 pb-3">
           <h3 className="katalist-section-title">Edit Due Date</h3>

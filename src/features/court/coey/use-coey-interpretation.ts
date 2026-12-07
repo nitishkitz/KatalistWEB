@@ -9,8 +9,9 @@ export type InterpretationState =
   | { status: "ready"; revision: number; text: string; interpretation: Interpretation }
   | { status: "failed"; revision: number; text: string; reason: Extract<InterpretResponse, { ok: false }>["reason"] | "network" };
 
-/** Overall deadline covers two provider attempts plus auth/network allowance. */
-const CLIENT_DEADLINE_MS = 2 * COEY_CONFIG.F10_STAGE2_TIMEOUT_MS + 5000;
+/** D20: 8 s per attempt, 10 s overall. No new attempt starts when less than MIN_RETRY_WINDOW_MS remains. */
+const CLIENT_DEADLINE_MS = 10_000;
+const MIN_RETRY_WINDOW_MS = 1_000;
 const RECOVERY_DELAY_MS = 250;
 const isTransient = (result: InterpretationState) => result.status === "failed" &&
   (result.reason === "network" || result.reason === "timeout" || result.reason === "unavailable");
@@ -36,6 +37,7 @@ export function useCoeyInterpretation(text: string, mode: "work" | "home", enabl
     inflight.current = controller;
     setState({ status: "pending", revision: rev });
     const requestId = `${rev}-${Math.random().toString(36).slice(2, 10)}`;
+    const startedAt = Date.now();
     const deadline = AbortSignal.timeout(CLIENT_DEADLINE_MS);
     const signal = AbortSignal.any([controller.signal, deadline]);
     const failed = (reason: Extract<InterpretationState, { status: "failed" }>["reason"]): InterpretationState =>
@@ -67,6 +69,8 @@ export function useCoeyInterpretation(text: string, mode: "work" | "home", enabl
     const promise = (async (): Promise<InterpretationState> => {
       const first = await attempt();
       if (!first.recover || signal.aborted || rev !== revision.current) return first.result;
+      // D20: a retry that would have under a second left cannot finish, so keep the first answer.
+      if (CLIENT_DEADLINE_MS - (Date.now() - startedAt) - RECOVERY_DELAY_MS < MIN_RETRY_WINDOW_MS) return first.result;
       // Interpretation is read-only: one bounded retry cannot create duplicate Things.
       // Keep the composer pending throughout recovery rather than flashing an error.
       await new Promise<void>((resolve) => {

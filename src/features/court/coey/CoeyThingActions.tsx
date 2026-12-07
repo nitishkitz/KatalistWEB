@@ -7,7 +7,7 @@ import type { Thing } from "@/domain/thing";
 import { coeyLane } from "@/domain/thing";
 import { zonedInstant } from "@/domain/coey/calendar";
 
-type LooseRpc = (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>;
+type LooseRpc = (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string; hint?: string | null } | null }>;
 const rpc = (fn: string, args: Record<string, unknown>) => (supabase.rpc as unknown as LooseRpc)(fn, args);
 
 const RULE_TEXT: Record<string, string> = {
@@ -44,7 +44,12 @@ export function CoeyThingActions({ thing }: { thing: Thing }) {
     setBusy(true);
     const { error } = await rpc(fn, args);
     setBusy(false);
-    if (error) { toast.error(error.message); return; }
+    if (error) {
+      // The server refuses a promise on a Thing that is waiting on someone (hint `promise_blocked`).
+      toast.error(error.hint === "promise_blocked" || /clear what it is waiting on first/i.test(error.message)
+        ? "Clear what it’s waiting on first, then promise a date." : error.message);
+      return;
+    }
     setPanel(null);
     setText("");
     toast.success(done);

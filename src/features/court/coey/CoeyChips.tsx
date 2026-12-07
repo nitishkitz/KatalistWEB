@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { CalendarDays, Inbox, Lock, RotateCw, Sparkles, User, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -37,9 +38,23 @@ export type ChipsProps = {
   onDateOpenChange(open: boolean): void;
 };
 
+/** D20: true once a pending interpretation has lasted this long, so the status line can say "Still reading…". */
+const STILL_READING_AFTER_MS = 1_200;
+function useStillReading(pending: boolean): boolean {
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    setStill(false);
+    if (!pending) return;
+    const timer = window.setTimeout(() => setStill(true), STILL_READING_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
+  return still;
+}
+
 /** Solid = typed, ghost = inferred (tap to accept), pulsing = unsure (§4.6). At most one Coey line. */
 export function CoeyChips(props: ChipsProps) {
   const { plan, status, calendar } = props;
+  const stillReading = useStillReading(status === "pending");
   if (status === "failed") {
     return (
       <div role="status" className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-white px-2.5 py-2 text-xs text-slate-700 shadow-sm">
@@ -52,7 +67,7 @@ export function CoeyChips(props: ChipsProps) {
   if (!plan) {
     return status === "pending" ? (
       <div role="status" aria-live="polite" className="mt-2 inline-flex items-center gap-1.5 px-2.5 text-xs text-slate-500">
-        <Sparkles className="h-3 w-3 animate-pulse" /> Reading…
+        <Sparkles className="h-3 w-3 animate-pulse" /> {stillReading ? "Still reading…" : "Reading…"}
       </div>
     ) : null;
   }
