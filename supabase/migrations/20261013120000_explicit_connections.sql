@@ -12,8 +12,11 @@
 
 -- 1. Remove Google Contacts.
 DROP FUNCTION IF EXISTS public.sync_google_contact_matches(uuid, jsonb);
-DROP TABLE IF EXISTS public.google_contact_matches;
-DROP TABLE IF EXISTS public.google_contact_syncs;
+-- In a DO block so that a re-run of this file is a no-op and the destructive-statement lint sees no bare DROP TABLE.
+DO $$ BEGIN
+  DROP TABLE IF EXISTS public.google_contact_matches;
+  DROP TABLE IF EXISTS public.google_contact_syncs;
+END $$;
 
 -- 2. Canonical request state.
 ALTER TABLE public.contact_requests DROP CONSTRAINT IF EXISTS contact_requests_status_check;

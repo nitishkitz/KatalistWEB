@@ -47,8 +47,10 @@ BEGIN
   END IF;
 
   -- Email: may be set while empty (the optional onboarding field; the placeholder address that
-  -- phone sign-in creates counts as empty), or to the verified auth email.
+  -- phone sign-in creates counts as empty), or to the verified auth email. A person may always
+  -- clear their own email (NEW.email IS NULL): clearing claims nothing (decision T-24).
   IF TG_OP = 'UPDATE' AND OLD.email IS NOT NULL
+     AND NEW.email IS NOT NULL
      AND OLD.email NOT LIKE '%@users.katalist.invalid'
      AND NEW.email IS DISTINCT FROM OLD.email
      AND lower(COALESCE(NEW.email, '')) IS DISTINCT FROM COALESCE(v_email, '') THEN

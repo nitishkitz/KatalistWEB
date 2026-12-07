@@ -67,7 +67,9 @@ CREATE TRIGGER clear_personal_court_placement AFTER UPDATE OF current_assignee_a
   ON public.things FOR EACH ROW EXECUTE FUNCTION katalist_priv.clear_personal_court_placement();
 
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime')
+     AND NOT EXISTS (SELECT 1 FROM pg_publication_tables
+                      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'thing_court_placement') THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.thing_court_placement;
   END IF;
 END $$;

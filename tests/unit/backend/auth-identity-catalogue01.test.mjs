@@ -164,12 +164,13 @@ test("AUTH-024: with uat_profile_complete=true, handle_new_user rejects a bad na
 
 // ---------------- profiles write rules (ONB-008, ONB-012, CONN-011) ----------------
 
-test("ONB-008: saving a phone_e164 that already belongs to another profile fails with the unique violation (23505)", async () => {
+test("ONB-008: saving a phone_e164 that already belongs to another profile is refused (42501 from the profile guard, or the unique violation 23505)", async () => {
   const a = await h.createUser("O8 A", { phone: "+919811100808" });
   const b = await h.createUser("O8 B");
   const r = await h.probe({ user: b.id }, (s) => s.run("UPDATE public.profiles SET phone_e164 = $1 WHERE id = $2", [a.phone, b.id]));
   assert.equal(r.ok, false);
-  assert.equal(r.error.code, "23505");
+  // The profile guard refuses an unverified phone first (42501); the unique index (23505) is the backstop (decision T-24).
+  assert.ok(["42501", "23505"].includes(r.error.code), `unexpected error code ${r.error.code}`);
 });
 
 test("ONB-012: the client profile upsert (insert ... on conflict update) is refused for another user's id", async () => {

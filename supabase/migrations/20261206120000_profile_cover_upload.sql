@@ -5,7 +5,7 @@
 -- Applied to UAT with `supabase db query --linked --file` (the migration ledger
 -- on UAT is unreliable; see project notes), so no schema_migrations row exists.
 
-BEGIN;
+-- No BEGIN or COMMIT here: a migration must not open or commit its own transaction (BUILD-009).
 
 -- 1. The cover photo URL (public, cache-busted). Editable by the owner through
 --    the existing "profiles update own" RLS policy.
@@ -40,7 +40,5 @@ DROP POLICY IF EXISTS "profile covers own delete" ON storage.objects;
 CREATE POLICY "profile covers own delete"
   ON storage.objects FOR DELETE TO authenticated
   USING (bucket_id = 'profile-covers' AND (storage.foldername(name))[1] = auth.uid()::text);
-
-COMMIT;
 
 NOTIFY pgrst, 'reload schema';
