@@ -27,6 +27,9 @@ export type DraftComposerKind =
   | "list-chat"
   | "bucket-note"
   | "magic-box"
+  | "coey-conversation"
+  | "coey-thought"
+  | "coey-archives"
   // Thing references staged beside a message/comment draft. Kept in their own slot so the main draft's
   // metadata (people mentions) keeps its shape; both are cleared together on send.
   | "list-chat-references"

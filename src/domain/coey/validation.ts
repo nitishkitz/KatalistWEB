@@ -1,3 +1,4 @@
+import { reversedDateRange } from "./date-range";
 /**
  * Validation grid (spec §5): every check returns a response level R0–R4 and
  * data-only fixes. chooseResponse (§16.5) shows at most one interruption and
@@ -159,6 +160,8 @@ export function runChecks(
   const config = ctx.config ?? COEY_CONFIG;
   const checks: Check[] = [];
   const radius = blastRadius(things);
+  const range = things.map(t => reversedDateRange(t.textRaw)).find(Boolean);
+  if (range) checks.push({id:"V2.range",level:3,severity:"ambiguous",message:`${range.phrase} goes backwards. Which date range did you mean?`,detail:"Edit the dates, or keep the wording without guessing a date from the range.",fixes:[keep("Keep the range as written"),savePrivate]});
 
   // Lens 0: is this even a Thing?
   if (things.length > 1) {

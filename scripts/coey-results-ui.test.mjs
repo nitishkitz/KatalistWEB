@@ -90,7 +90,7 @@ test("Catch → Mark Sorted only after the server accepts; Bring back unsnoozes 
     assert.deepEqual(calls.at(-1), ["unsnooze", "Get all the docs required"]);
     assert.ok(!calls.some((c) => c[0] === "catch" && c[1] === "Get all the docs required"));
     assert.ok(within(row(ui, "Get all the docs required")).getByRole("button", { name: "Catch" }), "still waiting for catch after it comes back");
-    await act(async () => fireEvent.click(within(row(ui, "Review this image")).getByRole("button", { name: "Open Thing" })));
+    await act(async () => fireEvent.click(within(row(ui, "Review this image")).getByRole("button", { name: "Review this image" })));
     assert.deepEqual(opened, ["Review this image"]);
   } finally { cleanup(); qc.clear(); }
   failCatch = true;

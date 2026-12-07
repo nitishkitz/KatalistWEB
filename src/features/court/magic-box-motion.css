@@ -257,3 +257,83 @@
 .magic-box-root .magic-box-aura {
   animation: none;
 }
+
+/* One focus scene: the existing white composer lifts as the page recedes.
+   Keep both layers mounted so quick toggles reverse from their current frame. */
+.magic-box-scene {
+  --magic-focus-ease: cubic-bezier(.23, 1, .32, 1);
+}
+.magic-box-backdrop {
+  background: rgb(15 23 42 / .38);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms var(--magic-focus-ease);
+}
+.magic-box-scene[data-active="true"] .magic-box-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+.magic-box-stage {
+  transform: translateY(0) scale(1);
+  transform-origin: center bottom;
+  transition: transform 280ms var(--magic-focus-ease);
+}
+.magic-box-stage[data-raised="true"] {
+  transform: translateY(calc(-1 * min(112px, 14dvh))) scale(1.012);
+}
+
+/* The border and controls respond together; the white surface stays intact. */
+.magic-box-stage .magic-box-aura {
+  animation: magic-box-breathe 7.5s ease-in-out infinite;
+  transition: opacity 240ms var(--magic-focus-ease);
+}
+.magic-box-scene[data-active="true"] .magic-box-aura {
+  animation: none;
+  opacity: .85;
+}
+.magic-box-scene[data-active="true"] .magic-box-frame-light {
+  animation: magic-box-orbit 4.4s linear infinite reverse;
+}
+.magic-box-scene[data-active="true"] .magic-box-aura-light {
+  animation: magic-box-orbit 5.5s linear infinite;
+}
+.magic-box-stage .magic-box-sparkle {
+  transform: rotate(0deg) scale(1);
+  transition: transform 240ms var(--magic-focus-ease);
+}
+.magic-box-scene[data-active="true"] .magic-box-sparkle {
+  transform: rotate(12deg) scale(1.12);
+}
+.magic-box-stage button {
+  transition: transform 160ms var(--magic-focus-ease), opacity 160ms ease, filter 160ms ease;
+}
+.magic-box-stage button:active:not(:disabled) { transform: scale(.96); }
+@media (hover: hover) and (pointer: fine) {
+  .magic-box-stage button:hover:not(:disabled) { transform: translateY(-1px); }
+  .magic-box-stage button:active:not(:disabled) { transform: translateY(0) scale(.96); }
+}
+.magic-box-stage .magic-box-root[data-visible="false"] .magic-box-aura,
+.magic-box-stage .magic-box-root[data-visible="false"] .magic-box-frame-light,
+.magic-box-stage .magic-box-root[data-visible="false"] .magic-box-aura-light {
+  animation-play-state: paused;
+}
+.magic-box-scene[data-reduced-motion="true"] .magic-box-stage,
+.magic-box-scene[data-reduced-motion="true"] .magic-box-sparkle,
+.magic-box-scene[data-reduced-motion="true"] button {
+  transform: none !important;
+  transition: none;
+}
+.magic-box-scene[data-reduced-motion="true"] .magic-box-aura,
+.magic-box-scene[data-reduced-motion="true"] .magic-box-frame-light,
+.magic-box-scene[data-reduced-motion="true"] .magic-box-aura-light {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .magic-box-stage, .magic-box-stage .magic-box-sparkle, .magic-box-stage button {
+    transform: none !important;
+    transition: none;
+  }
+  .magic-box-stage .magic-box-aura,
+  .magic-box-stage .magic-box-frame-light,
+  .magic-box-stage .magic-box-aura-light { animation: none !important; }
+}

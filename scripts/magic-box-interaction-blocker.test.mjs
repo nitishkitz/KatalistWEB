@@ -55,6 +55,8 @@ mock.module("@/lib/file-utils", {
   },
 });
 
+mock.module("@/hooks/useSession", { namedExports: { useSession: () => ({ user: null, session: null, loading: false }), getStoredDemoSession: () => null } });
+
 const { MagicBox } = await import("@/features/court/MagicBox");
 
 function newClient() {
@@ -67,11 +69,11 @@ function Probe({ onBlocked }) {
   return null;
 }
 
-function Harness({ qc, onBlocked }) {
+function Harness({ qc, onBlocked, desktop = false }) {
   return h(
     QueryClientProvider,
     { client: qc },
-    h(InteractionBlockerProvider, null, h(Probe, { onBlocked }), h(MagicBox, {})),
+    h(InteractionBlockerProvider, null, h(Probe, { onBlocked }), h(MagicBox, { desktop })),
   );
 }
 
@@ -108,6 +110,36 @@ test("T03: a file still processing (not yet attached) also registers the interac
   });
   assert.equal(blocked, true, "a file still processing must block Morning Brief's auto-open, even before it's attached");
 
+  cleanup();
+  qc.clear();
+});
+
+
+test("activation dims even an empty draft, and outside/Cmd+K dismissal preserves text", async () => {
+  const qc = newClient();
+  const { container } = render(h(Harness, { qc, onBlocked: () => {}, desktop: true }));
+  const input = container.querySelector('[aria-label="Magic Box"]');
+  const scene = container.querySelector('.magic-box-scene');
+  const backdrop = container.querySelector('[data-testid="magic-box-backdrop"]');
+  assert.equal(scene.dataset.active, "false");
+  await act(async () => input.focus());
+  assert.equal(scene.dataset.active, "true", "focus activates the backdrop before any text is entered");
+  await act(async () => fireEvent.change(input, { target: { value: "keep this draft" } }));
+  await act(async () => fireEvent.pointerDown(backdrop));
+  assert.equal(scene.dataset.active, "false");
+  assert.equal(input.value, "keep this draft");
+  await act(async () => input.focus());
+  assert.equal(scene.dataset.active, "true");
+  await act(async () => fireEvent.keyDown(input, { key: "k", metaKey: true }));
+  assert.equal(scene.dataset.active, "false");
+  assert.equal(input.value, "keep this draft");
+  assert.equal(container.querySelector('.magic-box-stage').dataset.raised, "false");
+  const shortcut = container.querySelector('[aria-label^="Focus Magic Box"]');
+  await act(async () => fireEvent.click(shortcut));
+  assert.equal(container.querySelector('.magic-box-stage').dataset.raised, "true");
+  await act(async () => fireEvent.click(shortcut));
+  assert.equal(scene.dataset.active, "false");
+  assert.equal(input.value, "keep this draft");
   cleanup();
   qc.clear();
 });

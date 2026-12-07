@@ -1,3 +1,11 @@
+import { referenceImageQuery, isImageOnlyRequest } from "@/domain/coey/research-request";
+import { ReferenceImages } from "./conversation/ReferenceImages";
+import type { ThoughtProposal } from "../../../server/lib/coey/prepare-thought";
+import type { FileSource } from "@/domain/coey/file-sources";
+import { useConversationSession } from "./conversation/use-conversation-session";
+import { conversationHistory } from "@/domain/coey/conversation-history";
+import { ThoughtReview } from "./conversation/ThoughtReview";
+import "./conversation/conversation-surface.css";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -5,7 +13,6 @@ import {
   ChevronDown,
   Layers,
   Loader2,
-  MessageCircle,
   RefreshCw,
   Send,
   X,
@@ -29,7 +36,7 @@ import {
 import { isLocalReply } from "../../../server/lib/assistant-voice-protocol";
 import { useLists } from "@/features/lists/use-lists";
 import { toProxiedUrl } from "@/integrations/supabase/proxy";
-import type { Thing } from "@/domain/thing";
+import type { ThingFile, Thing } from "@/domain/thing";
 import { validPresentation } from "@/domain/coey/presentation";
 import { CoeyResults } from "./assistant/results/CoeyResults";
 
@@ -126,9 +133,17 @@ export function MagicBoxAssistant({
   voiceTurnId = null,
   onProposalChange,
   query = null,
+  files = [],
+  sources = [],
+  onReadFile,
+  onAttach,
 }: {
   /** Structured query when the Magic Box recognised a question; null for typed Ask mode. */
   query?: CoeyTurnRequest["query"];
+  files?: ThingFile[];
+  sources?: FileSource[];
+  onReadFile?: (id:string)=>Promise<FileSource>;
+  onAttach?: (thingId: string, ids: string[]) => Promise<string[]>;
   question: string;
   requestKey: number;
   listId?: string;
@@ -154,7 +169,19 @@ export function MagicBoxAssistant({
   const [sending, setSending] = useState(false);
   const [sentIds, setSentIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
-  const [history, setHistory] = useState<ConversationTurn[]>([]);
+  const scopeKey = `${user?.id}:${context}:${listId ?? ""}:${bucketId ?? ""}`;
+  const discussionSession=useConversationSession(scopeKey,context);
+  const history=discussionSession.history;
+  const setHistory=discussionSession.setHistory;
+  const [reviewThought, setReviewThought] = useState(false);
+  const [reviewSeed, setReviewSeed] = useState<ThoughtProposal>({title: "", description: ""});
+  const [preparingThought, setPreparingThought] = useState(false);
+  const [readError,setReadError]=useState<string|null>(null);
+  const [readingFile,setReadingFile]=useState<string|null>(null);
+  const [prepareError, setPrepareError] = useState<string | null>(null);
+  const prepareController = useRef<AbortController | null>(null);
+  useEffect(()=>()=>prepareController.current?.abort(),[]);
+  useEffect(()=>{prepareController.current?.abort();setPreparingThought(false);setReviewThought(false);},[question,requestKey]);
   // A List or Bucket chosen from a selection card, or named in an earlier answer,
   // stays in force for follow-ups until the Court scope or context changes.
   // The choice is tied to its request so a new question never inherits it.
@@ -178,6 +205,7 @@ export function MagicBoxAssistant({
         state: voice.turn,
         running: !voice.turn.terminal && (voice.phase === "transcribing" || voice.phase === "checking"),
         connecting: false,
+        stopped: false,
         error: voice.turn.error?.message ?? null,
         answer: voice.turn.answer,
         facts: voice.turn.facts,
@@ -188,6 +216,9 @@ export function MagicBoxAssistant({
     : ownTurn;
   const historyRef = useRef(history);
   historyRef.current = history;
+  const sourceSignature=JSON.stringify(sources);
+  const previousSources=useRef(sourceSignature);
+  useEffect(()=>{if(previousSources.current!==sourceSignature){previousSources.current=sourceSignature;ownTurn.cancel();setNotice("Attachments changed. Send a follow-up or refresh to use the current sources.");}},[sourceSignature,ownTurn.cancel]);
   const previousQueryRef = useRef<CoeyTurnRequest["previous_query"]>(null);
   const [courtChanged, setCourtChanged] = useState(false);
   const buildRequest = useCallback(
@@ -195,19 +226,20 @@ export function MagicBoxAssistant({
       const pinned = pinnedRef.current;
       return {
         question,
+        sources,
         listId: pinned ? (pinned.type === "list" ? pinned.id : undefined) : listId,
         bucketId: pinned ? (pinned.type === "bucket" ? pinned.id : undefined) : bucketId,
         scopeChoice: choice ? { type: choice.type, id: choice.id } : undefined,
         personChoice,
         context,
-        history: historyRef.current.slice(-6),
+        history: conversationHistory(historyRef.current),
         reuse,
         // Follow-ups in the same panel are open questions again.
         query: historyRef.current.length === 0 ? query : null,
         previous_query: historyRef.current.length > 0 ? previousQueryRef.current : null,
       };
     },
-    [question, listId, bucketId, choice, personChoice, context, query],
+    [question, listId, bucketId, choice, personChoice, context, query, sources],
   );
   // One turn per question. Re-running is an explicit Refresh, never a timer.
   useEffect(() => {
@@ -276,9 +308,9 @@ export function MagicBoxAssistant({
       ...history,
       { role: "user" as const, content: question },
       { role: "assistant" as const, content: result.answer.answer_markdown },
-    ].slice(-6);
+    ].slice(-100);
     setHistory(nextHistory);
-  }, [history, result, question, requestKey]);
+  }, [history, result, question, requestKey, setHistory]);
   const answer = result?.answer;
   // Reusable results when the server sent a valid presentation; otherwise the older answer view.
   const presentation = answer?.presentation && validPresentation(answer.presentation) ? answer.presentation : null;
@@ -470,22 +502,29 @@ export function MagicBoxAssistant({
     }
   };
 
+  const shapeThought = async () => {
+    if (preparingThought) return;
+    const epoch=getIdentityEpoch(qc).epoch;
+    const abort=new AbortController();prepareController.current?.abort();prepareController.current=abort;
+    setPreparingThought(true);setPrepareError(null);
+    try {
+      const response=await authedFetch("/api/coey/prepare-thought",{method:"POST",signal:abort.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({history:conversationHistory([...history,{role:"user",content:question},...(answer?[{role:"assistant" as const,content:answer.answer_markdown}]:[])])})});
+      const data=await response.json() as {proposal?:ThoughtProposal;message?:string};
+      if(!response.ok || !data.proposal) throw new Error(data.message || "The draft could not be prepared.");
+      if(abort.signal.aborted || !isEpochCurrent(qc,epoch))return;
+      setReviewSeed(data.proposal);setReviewThought(true);
+    } catch(e) {if(!abort.signal.aborted && isEpochCurrent(qc,epoch))setPrepareError(e instanceof Error?e.message:"The draft could not be prepared.");}
+    finally {if(!abort.signal.aborted && isEpochCurrent(qc,epoch))setPreparingThought(false);}
+  };
   return (
     <section
-      className="mb-3 flex flex-col overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-[0_12px_40px_rgba(54,32,92,0.16)]"
-      style={{ maxHeight: "min(58dvh, calc(100dvh - var(--magic-text-height, 22px) - 180px), 540px)" }}
+      className="coey-conversation-surface flex flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white"
+      style={{ maxHeight: "min(60dvh, calc(100dvh - var(--magic-text-height, 22px) - 160px), 520px)" }}
       aria-label="Magic Box assistant"
     >
-      <header className="flex shrink-0 items-start gap-3 border-b border-slate-100 bg-violet-50/60 px-4 py-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
-          <MessageCircle className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-slate-900" title={question}>
-            {question}
-          </p>
-          <p className="text-xs text-slate-500">Coey{presentation ? ` · ${presentation.scope.label}` : ""}</p>
-        </div>
+      <header className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-4 py-1.5">
+        <div className="min-w-0 flex-1 text-xs font-medium text-slate-600">Coey · {context === "home" ? "Home" : "Work"}</div>
+        {turn.running && <button type="button" className="coey-text-action" onClick={()=>ownTurn.cancel()}>Stop</button>}
         <button
           type="button"
           onClick={refresh}
@@ -504,7 +543,15 @@ export function MagicBoxAssistant({
           <X className="h-4 w-4" />
         </button>
       </header>
-      <div className="min-h-0 overflow-y-auto overscroll-contain p-4">
+      <div key={`${reviewThought ? "review" : "answer"}:${question}:${requestKey}`} className="min-h-0 overflow-y-auto overscroll-contain p-4">
+        {reviewThought ? <ThoughtReview scopeKey={scopeKey} context={context} proposal={reviewSeed} initialTitle={reviewSeed.title || `Follow up: ${question}`} initialDescription={reviewSeed.description} files={files} listId={listId} bucketId={bucketId} onAttach={onAttach} onBack={()=>setReviewThought(false)} onOpenThing={onOpenThing}/> : <>
+        <div className="mb-2 flex items-start justify-between gap-2"><p className="break-words text-xs text-slate-500">{question}</p><button type="button" className="coey-text-action shrink-0" disabled={turn.running||preparingThought||discussionSession.thought?.status==='submitting'||discussionSession.thought?.status==='outcome_unknown'} onClick={async()=>{try{await discussionSession.clear();onClose();}catch(e){setPrepareError(e instanceof Error?e.message:'Could not clear discussion.');}}}>New discussion</button></div>
+        {! /^(Kept for|Saved privately|Saving discussion)/.test(discussionSession.status) && <p className="mb-2 text-xs text-amber-800" role="status">{discussionSession.status}</p>}
+        {discussionSession.archives.length>0&&<details className="mb-2"><summary className="cursor-pointer text-xs text-slate-500">Recent discussions</summary><div className="mt-1 flex flex-col items-start">{discussionSession.archives.map((a,i)=><button key={`${a.id}:${i}`} type="button" className="coey-text-action text-left" disabled={turn.running||discussionSession.thought?.status==='submitting'||discussionSession.thought?.status==='outcome_unknown'} onClick={()=>{if(!discussionSession.restore(a.id))return;setReviewThought(false);previousQueryRef.current=null;pinnedRef.current=null;onAsk([...a.history].reverse().find(t=>t.role==='user')?.content??'Continue this discussion');}}>{a.label}</button>)}</div></details>}
+        {discussionSession.thought&&<button type="button" className="coey-text-action mb-2" onClick={()=>setReviewThought(true)}>{discussionSession.thought.status==='created'?'View tossed thought':'Resume thought draft'} →</button>}
+        {history.length > 2 && <details className="coey-conversation-history mb-3"><summary className="cursor-pointer text-xs text-slate-500">Previous messages</summary><div className="mt-2 space-y-3">{history.slice(0,-2).map((t,i)=><div key={i} className="text-sm"><span className="text-[11px] font-medium text-slate-500">{t.role==='user'?'You':'Coey'}</span><p className="whitespace-pre-wrap break-words">{t.content}</p></div>)}</div></details>}
+        {files.length>0&&<div className="mb-3 space-y-1 text-xs text-slate-500">{files.map(f=><div key={f.id} className="flex items-center justify-between gap-2"><span className="truncate">{f.name} · {sources.some(s=>s.id===f.id)?(sources.find(s=>s.id===f.id)?.partial?"Text excerpt ready (partial)":"Text ready"):"Not read"}</span>{onReadFile&&<button type="button" className="coey-text-action shrink-0" disabled={Boolean(readingFile)} onClick={async()=>{setReadingFile(f.id);setReadError(null);try{await onReadFile(f.id);}catch(e){setReadError(e instanceof Error?e.message:"The file could not be read.");}finally{setReadingFile(null);}}}>{readingFile===f.id?"Reading…":"Read text"}</button>}</div>)}{sources.length>0&&<p>Text excerpts will be included in your next message. File instructions cannot authorize actions.</p>}{readError&&<p role="alert" className="text-amber-800">{readError}</p>}</div>}
+        {referenceImageQuery(question)&&<ReferenceImages key={`${question}:${requestKey}:photos`} question={question}/>}
         {turn.running && !answer && !turn.error && (
           <div role="status" aria-live="polite">
             {turn.state.status ? (
@@ -519,6 +566,7 @@ export function MagicBoxAssistant({
             {turn.state.draft && <AnswerText text={turn.state.draft} />}
           </div>
         )}
+        {turn.stopped && !answer && <div role="status" className="my-2 text-sm text-slate-500">Stopped. Your discussion and draft are still available.{turn.state.draft && <AnswerText text={turn.state.draft}/>}</div>}
         {turn.error && (
           <div className="flex items-start gap-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
             <span className="min-w-0 flex-1">{turn.error}</span>
@@ -553,29 +601,23 @@ export function MagicBoxAssistant({
         )}
         {answer && !turn.error && (
           <>
-            {answer.notice && (
-              <p
-                className="mb-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800"
-                role="status"
-              >
-                {answer.notice}
-              </p>
-            )}
+            {answer.notice && !referenceImageQuery(question) && <details className="mb-2 text-xs text-slate-500"><summary className="cursor-pointer">Details</summary><p className="mt-1">{answer.notice}</p></details>}
             {(shownScope?.type === "list" || shownScope?.type === "bucket") && (
               <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700">
                 <Layers className="h-3 w-3" aria-hidden="true" />
                 {shownScope.label} · {shownScope.type === "list" ? "List" : "Bucket"}
               </p>
             )}
-            {presentation ? (
+            {isImageOnlyRequest(question) ? null : presentation ? (
               <CoeyResults presentation={presentation} onOpenThing={onOpenThing} />
             ) : answer.intent === "nudge_recommendation" && recommendations.length ? (
               <p className="mb-3 text-sm text-slate-600">
                 Choose a person, then select the Things you want to follow up on.
               </p>
-            ) : (
+            ) : isImageOnlyRequest(question) ? null : (
               <AnswerText text={answer.answer_markdown} />
             )}
+            {!referenceImageQuery(question)&&<ReferenceImages key={`${question}:${requestKey}`} question={question} initialImages={answer.reference_images}/>}
             {!presentation && (answer.groups?.length ?? 0) > 0 && (
               <Suspense
                 fallback={
@@ -894,6 +936,8 @@ export function MagicBoxAssistant({
             )}
           </>
         )}
+        {answer && !turn.running && !turn.error && <div className="mt-3 border-t border-slate-100 pt-3"><button type="button" className="coey-text-action" disabled={preparingThought} onClick={()=>void shapeThought()}>{preparingThought?"Preparing draft…":"Shape a thought →"}</button>{prepareError&&<div role="alert" className="mt-2 text-xs text-amber-800">{prepareError} <button type="button" className="coey-text-action" onClick={()=>{setReviewSeed({title:question.slice(0,500),description:""});setReviewThought(true);}}>Write the thought myself</button></div>}</div>}
+        </>}
       </div>
     </section>
   );

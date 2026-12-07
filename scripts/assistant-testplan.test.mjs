@@ -88,10 +88,10 @@ const { sanitizeAssistantHistory, buildAssistantFacts } = await import("../serve
 const { readBoundedJson, PayloadTooLargeError } = await import("../server/lib/assistant-limits.ts");
 const { previewAssistantAction, confirmAssistantAction, parseActionRequest, ActionError } = await import("../server/lib/assistant-actions.ts");
 
-test("5.2 history: latest six valid turns, invalid roles and types dropped, content capped", () => {
+test("5.2 history: bounded decisions and recent valid turns, invalid roles and types dropped, content capped", () => {
   const turns = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `t${i}` }));
   const out = sanitizeAssistantHistory([...turns, { role: "system", content: "evil" }, { role: "user", content: 5 }, null, "x", { role: "user", content: "  " }]);
-  assert.deepEqual(out.map((t) => t.content), ["t4", "t5", "t6", "t7", "t8", "t9"]);
+  assert.deepEqual(out.map((t) => t.content), turns.map(t => t.content));
   assert.equal(sanitizeAssistantHistory([{ role: "user", content: "a".repeat(5000) }])[0].content.length, 1200);
   assert.deepEqual(sanitizeAssistantHistory("nope"), []);
   assert.deepEqual(sanitizeAssistantHistory(undefined), []);

@@ -1,3 +1,5 @@
+import { reversedDateRange } from "./date-range";
+import { titleFor } from "./task-title";
 /**
  * Turns a validated interpretation into placed, validated drafts. Shared by
  * the composer preview and the server commit, so both reach the same answer.
@@ -183,6 +185,8 @@ function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIs
 
   const resolveSlot = (expr: TimeExpr | null, slot: "action" | "event"): { anchor: Anchor | null; resolved: ResolvedTime | null } => {
     if (!expr || !grounded(text, expr.phrase)) return { anchor: null, resolved: null };
+    const reversed = reversedDateRange(text);
+    if (reversed && reversed.phrase.toLowerCase().replace(/\s+/g, "").includes(expr.phrase.toLowerCase().replace(/\s+/g, ""))) return { anchor: null, resolved: null };
     const key = `${index}:${slot}`;
     const resolved = resolveTimeExpr(expr, now, holderCal, mode, selections.dayChoices?.[key]);
     if (!resolved.ok) timeIssues.push({ key, phrase: resolved.phrase, reason: resolved.reason });
@@ -195,12 +199,13 @@ function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIs
   if (selections.manualAction) for (let i = timeIssues.length - 1; i >= 0; i--) if (timeIssues[i]!.key === `${index}:action`) timeIssues.splice(i, 1);
   const event = resolveSlot(thing.event_time, "event");
   const hasTypedTime = Boolean(action.anchor || event.anchor);
-  const inferredTime = hasTypedTime ? null : inferredAnchor(thing.activity_type, now, holderCal, Boolean(selections.acceptInferred));
+  const inferredTime = hasTypedTime || reversedDateRange(text) ? null : inferredAnchor(thing.activity_type, now, holderCal, Boolean(selections.acceptInferred));
 
   const draft: DraftThing = {
     kind,
     action: thing.action.trim() || text.trim(),
     textRaw: text,
+    captureScope: input.interpretation.things.length > 1 && selections.split !== "one" ? "split" : "single",
     mode,
     participants,
     shape: thing.assign_shape,
@@ -218,6 +223,7 @@ function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIs
     toneHarsh: thing.tone_harsh,
     confidence: thing.confidence,
   };
+  if (draft.kind !== "question" && draft.captureScope === "single") draft.action = titleFor(draft);
   // A model-reported pace with no grounded words is not the sender's word (L1/L2 need their word).
   if (draft.pace && !draft.pacePhrase) draft.pace = null;
   // D4: the lane chip edits the sender's pace, an explicit stored decision.

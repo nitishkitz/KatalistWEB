@@ -35,6 +35,7 @@ import { Workspace } from "./coey/agent/workspace";
 
 export type TurnInput = {
   question: string;
+  sources?: import("../../src/domain/coey/file-sources").FileSource[];
   listId?: string;
   bucketId?: string;
   context: "work" | "home";
@@ -94,7 +95,7 @@ export const defaultTurnDeps = (client: SupabaseClient, userId: string): TurnDep
   },
   agent: process.env.KATALIST_ASK_AGENT?.trim() === "off" ? undefined : (input, onStatus, signal) =>
     runAgent(
-      { question: input.question, history: input.history, mode: input.context, listId: input.listId, bucketId: input.bucketId },
+      { question: input.question, history: input.history, mode: input.context, listId: input.listId, bucketId: input.bucketId, sources: input.sources },
       { client, userId, apiKey: process.env.SARVAM_API_KEY?.trim() || process.env.CODE_ACTIVITY_SARVAM_API_KEY?.trim(), model: process.env.SARVAM_MODEL?.trim() || "sarvam-105b" },
       onStatus,
       signal,

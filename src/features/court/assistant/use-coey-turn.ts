@@ -7,6 +7,7 @@ import { createSseParser } from "./sse";
 
 export type CoeyTurnRequest = {
   question: string;
+  sources?: import("@/domain/coey/file-sources").FileSource[];
   listId?: string;
   bucketId?: string;
   scopeChoice?: { type: "list" | "bucket"; id: string };
@@ -26,6 +27,7 @@ export type CoeyTurn = {
   state: CoeyTurnState;
   /** True from start() until a terminal event, an error, or cancel(). */
   running: boolean;
+  stopped: boolean;
   /** True when the first event has not arrived yet (request in flight). */
   connecting: boolean;
   error: string | null;
@@ -46,12 +48,16 @@ export type CoeyTurn = {
 export function useCoeyTurn(): CoeyTurn {
   const [state, setState] = useState<CoeyTurnState>(initialTurnState);
   const [running, setRunning] = useState(false);
+  const [stopped,setStopped]=useState(false);
+  const active=useRef(false);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [answeredAt, setAnsweredAt] = useState(0);
   const token = useRef(0);
   const controller = useRef<AbortController | null>(null);
 
   const cancel = useCallback(() => {
+    if(active.current)setStopped(true);
+    active.current=false;
     token.current += 1;
     controller.current?.abort();
     controller.current = null;
@@ -70,15 +76,16 @@ export function useCoeyTurn(): CoeyTurn {
       if (!current()) return;
       setState((previous) => applyCoeyEvent(previous, event));
       if (event.type === "answer") setAnsweredAt(Date.now());
-      if (event.type === "completed" || event.type === "error") setRunning(false);
+      if (event.type === "completed" || event.type === "error") {active.current=false;setRunning(false);}
     };
     setState(initialTurnState);
     setRequestError(null);
-    setRunning(true);
+    active.current=true;setStopped(false);setRunning(true);
 
     void (async () => {
       const fail = (message: string) => {
         if (!current()) return;
+        active.current=false;
         setRequestError(message);
         setRunning(false);
       };
@@ -130,6 +137,7 @@ export function useCoeyTurn(): CoeyTurn {
   return {
     state,
     running,
+    stopped,
     connecting: running && state.turnId === null,
     error: requestError ?? state.error?.message ?? null,
     answer: state.answer,
@@ -147,6 +155,7 @@ async function legacyQuery(
   fail: (message: string) => void,
   current: () => boolean,
 ) {
+  if(request.sources?.length){fail("This server cannot read attachment excerpts yet. Your files are still attached; please update the server before retrying.");return;}
   const response = await authedFetch("/api/assistant/query", {
     method: "POST",
     signal: AbortSignal.any([signal, AbortSignal.timeout(TURN_TIMEOUT_MS)]),

@@ -16,6 +16,16 @@ const candidates = [
   { profileId: "ravi2", actorId: "a-ravi2", name: "Ravi Teja", connected: true },
   { profileId: "priya", actorId: "a-priya", name: "Priya Shah", connected: true },
 ];
+// Magic Box and the conversation session read the signed-in user; the real hook subscribes to Supabase auth, which these tests do not exercise.
+mock.module("@/hooks/useSession", {
+  namedExports: {
+    useSession: () => ({ session: null, user: { id: "viewer" }, loading: false }),
+    getStoredDemoSession: () => null,
+    signInAsDemo() {},
+    signOutAll: async () => {},
+    DEMO_PERSONAS: [],
+  },
+});
 mock.module("@/features/context/use-app-context", { namedExports: { useAppContext: () => ({ context: "work", setContext: async () => {} }) } });
 mock.module("@/features/lists/use-lists", { namedExports: { useLists: () => ({ lists: [] }) } });
 mock.module("@/features/buckets/use-buckets", { namedExports: { useBuckets: () => ({ buckets: [] }) } });
@@ -149,7 +159,8 @@ test("the typed text is never rewritten in the box; the microphone is not shown"
     await act(async () => fireEvent.click(ui.getByRole("button", { name: "Toss Thing" })));
     await settle();
     assert.equal(created()[0].args.p_items[0].text_raw, "Rohit get documnts");
-    assert.equal(created()[0].args.p_items[0].title, "Get documnts");
+    // A mentioned name stays with me (see the Ravi test above), so the title keeps it; the typed text is never rewritten.
+    assert.equal(created()[0].args.p_items[0].title, "Rohit get documnts");
   } finally { cleanup(); qc.clear(); }
 });
 
@@ -191,6 +202,14 @@ test("no Toss/Ask switch: a question asks, a follow-up continues, a task tosses 
     await act(async () => fireEvent.keyDown(ui.getByLabelText("Magic Box"), { key: "Enter" }));
     await settle();
     assert.ok(ui.getByRole("region", { name: "Magic Box assistant" }).textContent.includes("and Priya?"), "follow-up continues in the same answer");
+    // While an answer is open the conversation owns the box, so even a task reads as a follow-up.
+    await type(ui, "Renew the trade licence");
+    await settle();
+    assert.ok(ui.getByRole("button", { name: "Send follow-up" }), "with an answer open the send button stays a follow-up");
+    assert.equal(created().length, 0, "nothing is tossed while the conversation is open");
+    // Closing the answer hands the box back to Toss.
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Close assistant answer" })));
+    await settle();
     await type(ui, "Renew the trade licence");
     await settle();
     assert.ok(ui.getByRole("button", { name: "Toss Thing" }));

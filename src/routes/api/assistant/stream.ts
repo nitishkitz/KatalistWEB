@@ -1,3 +1,4 @@
+import { sanitizeFileSources } from "@/domain/coey/file-sources";
 import { createFileRoute } from "@tanstack/react-router";
 import { groundWindow, parseStructuredQuery } from "../../../../server/lib/coey/ask";
 import { assistantJson, requireAssistantUser } from "@/lib/assistant-route.server";
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/api/assistant/stream")({
           const choice = body.scopeChoice as { type?: unknown; id?: unknown } | undefined;
           const input: TurnInput = {
             question,
+            sources: sanitizeFileSources(body.sources),
             listId: typeof body.listId === "string" ? body.listId : undefined,
             bucketId: typeof body.bucketId === "string" ? body.bucketId : undefined,
             context: body.context === "home" ? "home" : "work",

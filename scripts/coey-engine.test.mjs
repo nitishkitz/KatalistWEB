@@ -298,3 +298,16 @@ test("a first name shared by me and a connection is ambiguous, never silently 'm
   assert.equal(resolveMention("Ravi", "doer", [], me, {}).status, "self");
   assert.equal(resolveMention("Ravi Rao", "doer", [other], me, {}).status, "self");
 });
+
+test('capture preview retains the movie identity when the interpretation drops it, with deadline separate',()=>{
+ const p=plan('book jailer2 movie tickets by 630 today',[thing({action:'book movie tickets',action_time:expr('by 630 today','today','18:30',{boundary:'by'}),activity_type:'entertainment.movie'})],{now:at('2026-10-16','14:30')});
+ assert.equal(p.things[0].draft.action,'Book jailer2 movie tickets');
+ assert.equal(local(p.things[0].draft.actionTime.at),'2026-10-16 18:30');
+});
+
+test('a reversed travel range is clarified and cannot silently become a single due date',()=>{
+ const p=plan('collect lowest priced flight options from hyd to dubai 25-20 oct',[thing({action:'collect flight options',action_time:expr('20 oct','date:2026-10-20'),activity_type:'other'})]);
+ assert.equal(p.things[0].draft.actionTime,null);assert.equal(p.things[0].draft.inferredTime,null);
+ assert.match(p.things[0].draft.action,/hyd to dubai 25-20 oct/i);
+ assert.ok(p.response.interrupt?.id==='V2.range'||p.response.chips?.some(c=>c.id==='V2.range'));
+});

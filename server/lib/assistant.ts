@@ -1,3 +1,4 @@
+import { conversationHistory } from "../../src/domain/coey/conversation-history";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   loadActivityFacts,
@@ -146,6 +147,8 @@ export type AssistantAnswer = {
   }>;
   freshness: AssistantFacts["freshness"];
   notice?: string;
+  public_source?: {url:string;label:string};
+  reference_images?: import("./coey/reference-images").ReferenceImage[];
   groups?: AnswerGroup[];
   sources?: Array<{
     kind: "things" | "activity" | "comments" | "nudges" | "workload";
@@ -699,7 +702,7 @@ async function answerWithFacts(
     process.env.SARVAM_MODEL?.trim() ||
     process.env.CODE_ACTIVITY_SARVAM_MODEL?.trim() ||
     "sarvam-105b";
-  const safeHistory = history.slice(-6).map((turn) => ({
+  const safeHistory = conversationHistory(history).map((turn) => ({
     role: turn.role,
     content: safeString(turn.content, 1200),
   }));
@@ -1060,19 +1063,8 @@ export function sanitizeSuggestedActions(
   return out;
 }
 
-/** Keeps the latest six well-formed turns, each capped in length. Anything else is discarded. */
+/** Bounded context keeps early user decisions and recent turns without trusting them as current database facts. */
 export function sanitizeAssistantHistory(raw: unknown): AssistantConversationTurn[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((turn): turn is AssistantConversationTurn => {
-      if (!turn || typeof turn !== "object") return false;
-      const { role, content } = turn as { role?: unknown; content?: unknown };
-      return (
-        (role === "user" || role === "assistant") &&
-        typeof content === "string" &&
-        content.trim().length > 0
-      );
-    })
-    .slice(-6)
-    .map((turn) => ({ role: turn.role, content: turn.content.slice(0, 1200) }));
+  return conversationHistory(raw);
 }
+

@@ -1,3 +1,6 @@
+import { isResearchRequest } from "@/domain/coey/research-request";
+import {useSession} from "@/hooks/useSession";
+import { readTextAttachment, type FileSource } from "@/domain/coey/file-sources";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { Suspense, lazy, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AtSign, Hash, Layers, List, Paperclip, RotateCw, Sparkles, X } from "lucide-react";
@@ -88,6 +91,7 @@ const CompactThingReferenceCard = lazy(() =>
 export function MagicBox({
   listId,
   listName,
+  bucketId: bucketIdProp,
   desktop = false,
   extraPeople,
   onThingCreated,
@@ -95,6 +99,8 @@ export function MagicBox({
 }: {
   listId?: string;
   listName?: string;
+  /** When set (e.g. global Cmd+K on a Bucket screen), new Things are linked into this bucket after create. */
+  bucketId?: string;
   desktop?: boolean;
   /** Extra @-mention candidates (e.g. the current list's members) merged with
    *  the globally assignable people so mentions like @Rohit resolve. */
@@ -111,14 +117,19 @@ export function MagicBox({
   onCaptureCommitted?: (notice: TossCreationNotice) => void;
 }) {
   const { context } = useAppContext();
+  const {user:discussionUser}=useSession();
   const qc = useQueryClient();
-  // T09/E05: one Magic Box draft slot per (destination List, or Work/Home
+  // T09/E05: one Magic Box draft slot per (destination List, Bucket, or Work/Home
   // context when there's no List) -- switching Work<->Home context does
   // not unmount this component, so without the context in the key a
   // half-typed Home toss would still be sitting in the input after
   // switching to Work. A List-scoped composer keys off the List instead,
   // since it never changes context underneath the same instance.
-  const draftEntityId = listId ? `list:${listId}` : `court:${context}`;
+  const draftEntityId = listId
+    ? `list:${listId}`
+    : bucketIdProp
+      ? `bucket:${bucketIdProp}:${context}`
+      : `court:${context}`;
   // H04: scopes blob-URL ownership to this composer's own draft slot, not
   // to component mount lifecycle -- unmounting (e.g. navigating away) must
   // never revoke a retained draft's attachment preview, only an explicit
@@ -150,12 +161,20 @@ export function MagicBox({
   const [tossed, setTossed] = useState(false);
   const [motionHovered, setMotionHovered] = useState(false);
   const [motionFocused, setMotionFocused] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const collapseMagicBox = () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && stageRef.current?.contains(active)) active.blur();
+    setMotionFocused(false);
+  };
   const [motionAccent, setMotionAccent] = useState<"submitting" | "success" | "error" | "attachment" | "first-character" | null>(null);
   const [documentVisible, setDocumentVisible] = useState(() => typeof document === "undefined" || document.visibilityState === "visible");
   const motionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const motionPhaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [submitHandoff, setSubmitHandoff] = useState(false);
   const [assistantQuestion, setAssistantQuestion] = useState("");
+  const [discussionSources,setDiscussionSources] = useState<FileSource[]>([]);
+  useEffect(()=>setDiscussionSources([]),[draftEntityId,discussionUser?.id]);
   const [assistantQuery, setAssistantQuery] = useState<import("@/domain/coey/draft").DraftPlan["question"]>(null);
   const [assistantRequestKey, setAssistantRequestKey] = useState(0);
 
@@ -212,7 +231,7 @@ export function MagicBox({
   const plan = composer.plan;
   // An instruction about a Thing the person already has goes to Coey, not into a new Thing.
   const commandToCoey = !isPreviewMode() && isCoeyCommand(value, courtTitles(qc));
-  const readsAsQuestion = plan?.court.kind === "answer" || commandToCoey;
+  const readsAsQuestion = plan?.court.kind === "answer" || commandToCoey || isResearchRequest(value);
 
   // Completion may arrive after the user starts their next capture in this
   // same destination. A successful old request must never erase newer edits.
@@ -512,10 +531,11 @@ export function MagicBox({
   }, [listId, listTag, lists]);
 
   const effectiveBucketId = useMemo(() => {
+    if (bucketIdProp) return bucketIdProp;
     if (!bucketTag) return undefined;
     const tag = bucketTag.toLowerCase();
     return (buckets.find((b) => b.name.toLowerCase() === tag) ?? buckets.find((b) => b.name.toLowerCase().includes(tag)))?.id;
-  }, [bucketTag, buckets]);
+  }, [bucketIdProp, bucketTag, buckets]);
 
   const checkMentionTrigger = (text: string, cursor: number) => {
     if (calculateMagicBox(text, calculationHistory?.calculation.value)) { setTrigger(null); return; }
@@ -620,6 +640,7 @@ export function MagicBox({
 
   const mutation = useMutation({
     mutationFn: async (input: { privateCapture?: boolean; selections?: ComposerSelections; calculationNote?: string } = {}): Promise<SendResult> => {
+      if ((assistantQuestion || isResearchRequest(value)) && !input.privateCapture && !input.calculationNote) return { kind: "ask", question: value.trim(), query: null };
       const files = attachedFiles.length > 0 ? attachedFiles : undefined;
       // Live saves upload real attachments after the Thing exists; only files whose
       // original is gone (a restored draft) fall back to the inline file list.
@@ -780,7 +801,7 @@ export function MagicBox({
         : "Couldn’t save that. Your draft is kept — try again.");
     },
   });
-  const canToss = (Boolean(value.trim()) || attachedFiles.length > 0 || references.length > 0) && !mutation.isPending;
+  const canToss = (Boolean(value.trim()) || (!assistantQuestion && (attachedFiles.length > 0 || references.length > 0))) && !mutation.isPending;
 
   const question = calculation ? null : composer.question;
   const runFix = async (optionId: string) => {
@@ -850,15 +871,40 @@ export function MagicBox({
             : motionHovered ? "hover" : "idle";
 
   return (
+    <div className="magic-box-scene relative isolate w-full" data-active={motionFocused} data-reduced-motion={reduceMotion}>
+      {/* Keep mounted so both dimming and dismissal can fade, including an empty draft. */}
+      <div
+        data-testid="magic-box-backdrop"
+        aria-hidden="true"
+        className="magic-box-backdrop fixed inset-0 -z-10"
+        onPointerDown={(event) => {
+          event.preventDefault();
+          collapseMagicBox();
+        }}
+      />
     <div
+      ref={stageRef}
+      data-raised={desktop && motionFocused}
+      onKeyDownCapture={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          event.stopPropagation();
+          collapseMagicBox();
+        } else if (event.key === "Escape" && !trigger) {
+          collapseMagicBox();
+        }
+      }}
+      data-reduced-motion={reduceMotion}
+      onFocusCapture={() => setMotionFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMotionFocused(false);
+      }}
       className={cn(
-        "relative isolate w-full",
+        "magic-box-stage relative w-full",
+        assistantQuestion && "coey-conversation-active",
         !desktop && "mb-3",
       )}
     >
-      {((motionFocused && Boolean(value.trim() || attachedFiles.length || references.length)) || assistantQuestion || question) && (
-        <div data-testid="magic-box-backdrop" aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 bg-slate-950/30" />
-      )}
       {displayedCalculation && (
         <MagicBoxCalculation
           calculation={displayedCalculation.calculation}
@@ -884,6 +930,32 @@ export function MagicBox({
       </div>
       {assistantQuestion && !displayedCalculation && (
         <MagicBoxAssistant
+          key={`${discussionUser?.id}:${context}:${effectiveListId ?? ""}:${effectiveBucketId ?? ""}`}
+          files={attachedFiles}
+          sources={discussionSources.filter(s=>attachedFiles.some(f=>f.id===s.id))}
+          onReadFile={async(id)=>{
+            const file=fileObjects.current.get(id);
+            if(!file) throw new Error("Reattach this file to read it.");
+            const epoch=epochRef.current;
+            const identity=getIdentityEpoch(qc).epoch;
+            const source=await readTextAttachment(id,file);
+            if(epoch!==epochRef.current || !isEpochCurrent(qc,identity)) throw new Error("Context changed; the file was not added to this discussion.");
+            setDiscussionSources(prev=>[...prev.filter(s=>s.id!==id),source].slice(-3));
+            return source;
+          }}
+          onAttach={async (thingId, ids) => {
+            const capturedEpoch = epochRef.current;
+            const identity=getIdentityEpoch(qc).epoch;
+            const warnings: string[] = [];
+            const { uploadThingAttachment } = await import("@/features/things/attachments");
+            for (const id of ids) {
+              if (capturedEpoch !== epochRef.current || !isEpochCurrent(qc,identity)) { warnings.push("Context changed; remaining attachments were not uploaded."); break; }
+              const file = fileObjects.current.get(id);
+              if (!file) { warnings.push("An attachment needs to be reattached in the Thing."); continue; }
+              try { await uploadThingAttachment(thingId, file); } catch { warnings.push(`Could not confirm attachment: ${file.name}.`); }
+            }
+            return warnings;
+          }}
           question={assistantQuestion}
           requestKey={assistantRequestKey}
           listId={effectiveListId}
@@ -891,7 +963,7 @@ export function MagicBox({
           context={context}
           onOpenThing={openThing}
           query={assistantQuery}
-          onAsk={(next) => { setValue(next); setAssistantQuery(null); setAssistantQuestion(next); setAssistantRequestKey((key) => key + 1); }}
+          onAsk={(next) => { setValue(""); setAssistantQuery(null); setAssistantQuestion(next); setAssistantRequestKey((key) => key + 1); }}
           onClose={() => { setAssistantQuestion(""); setAssistantQuery(null); }}
         />
       )}
@@ -1191,10 +1263,6 @@ export function MagicBox({
         onMouseEnter={() => setMotionHovered(true)}
         onMouseLeave={() => setMotionHovered(false)}
         ref={boxRef}
-        onFocusCapture={() => setMotionFocused(true)}
-        onBlurCapture={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMotionFocused(false);
-        }}
       >
         <MagicBoxGlow />
         <div className="contents">
@@ -1402,7 +1470,9 @@ export function MagicBox({
           <div className={cn("relative z-[1] flex items-center gap-1.5 shrink-0", references.length > 0 && "magic-box-reference-actions w-full")}>
             <button
               type="button"
+              onPointerDown={(event) => event.preventDefault()}
               onClick={() => {
+                if (motionFocused) { collapseMagicBox(); return; }
                 inputRef.current?.focus();
                 inputRef.current?.select();
               }}
@@ -1441,11 +1511,11 @@ export function MagicBox({
               disabled={!canToss}
               onClick={startToss}
               className="magic-box-toss inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[#975ee2] px-4 text-[12px] font-medium text-white outline-none hover:brightness-95 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-              aria-label={calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
-              title={calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
+              aria-label={assistantQuestion ? "Send follow-up" : calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
+              title={assistantQuestion ? "Send follow-up" : calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
             >
               {readsAsQuestion ? <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> : <KatalistIcon name="send-toss" className="h-3.5 w-3.5" />}
-              {calculation ? "Calculate" : readsAsQuestion ? "Ask" : "Toss"}
+              {assistantQuestion ? "Send" : calculation ? "Calculate" : readsAsQuestion ? "Ask" : "Toss"}
             </button>
           </div>
         ) : (
@@ -1464,10 +1534,10 @@ export function MagicBox({
               disabled={!canToss}
               onClick={startToss}
               className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-3 text-[12px] font-semibold text-primary-foreground outline-none transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
-              title={calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
+              aria-label={assistantQuestion ? "Send follow-up" : calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
+              title={assistantQuestion ? "Send follow-up" : calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
             >
-              {calculation ? "Calculate" : readsAsQuestion ? "Ask" : "Toss"}
+              {assistantQuestion ? "Send" : calculation ? "Calculate" : readsAsQuestion ? "Ask" : "Toss"}
             </button>
           </div>
         )}
@@ -1509,6 +1579,7 @@ export function MagicBox({
         />
       ) : null}
 
+    </div>
     </div>
   );
 }

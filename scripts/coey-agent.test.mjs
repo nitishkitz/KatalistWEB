@@ -238,3 +238,21 @@ test("a received Thing can be proposed for personal Later without a promise or c
   assert.deepEqual(moved.action.params,{lane:"later"});
   assert.equal((await run(tools,"propose_action",{type:"move_lane",thing_id:"to-avani",args:{lane:"later"}})).result.proposed,false);
 });
+
+test('general replies cannot claim booking, sending or creation without a confirmed tool outcome',async()=>{
+ const {fetchImpl}=sarvam([{content:"I have booked your flight."},{content:"I have booked your flight."}]);
+ const answer=await runAgent({question:'Help me plan a trip',history:[],mode:'work'},{client:null,userId:'me',apiKey:'k',model:'m',fetchImpl,workspace:workspace()},()=>{},new AbortController().signal);
+ assert.equal(answer,null,'unsupported success claim must never be shown');
+});
+
+test('explicit reference-photo requests cannot produce contradictory model capability claims',async()=>{
+ let calls=0;
+ const answer=await runAgent({question:'Show me photos of Bengaluru',history:[],mode:'work'},{client:null,userId:'me',apiKey:'k',model:'m',fetchImpl:async()=>{calls++;throw new Error('No model call expected');},workspace:workspace()},()=>{},new AbortController().signal);
+ assert.equal(calls,0);assert.match(answer.answer_markdown,/image panel/);assert.doesNotMatch(answer.answer_markdown,/can't pull|cannot retrieve|images loaded/i);assert.deepEqual(answer.actions,[]);
+});
+
+test('implicit visual explanations cannot fall through to a contradictory no-image-tool answer',async()=>{
+ const {fetchImpl}=sarvam([{content:"I don't have a tool to fetch or display live images."},{content:"I cannot display photos."}]);
+ const answer=await runAgent({question:'show me plant photosynthesis',history:[],mode:'work'},{client:null,userId:'me',apiKey:'k',model:'m',fetchImpl,workspace:workspace()},()=>{},new AbortController().signal);
+ assert.ok(answer);assert.doesNotMatch(answer.answer_markdown,/don't have|cannot display|reference images control/i);
+});

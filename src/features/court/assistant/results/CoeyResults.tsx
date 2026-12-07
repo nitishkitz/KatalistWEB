@@ -37,16 +37,16 @@ export function CoeyResults({ presentation, onOpenThing }: { presentation: CoeyP
   const groups = list?.type === "thing_list" ? list.groups : [];
   const total = groups.reduce((n, g) => n + g.records.length, 0);
   return (
-    <div className="space-y-3">
+    <div className="coey-results space-y-3">
       <div>
-        <h3 className="text-[19px] font-bold leading-snug tracking-[-0.01em] text-slate-900">{presentation.summary.heading}</h3>
-        {presentation.summary.description ? <p className="mt-1 text-sm leading-relaxed text-slate-600">{presentation.summary.description}</p> : null}
+        <h3 className="text-[16px] font-semibold leading-snug tracking-[-0.01em] text-slate-900">{presentation.summary.heading}</h3>
+        {presentation.summary.description ? <details className="mt-1 text-xs text-slate-500"><summary className="cursor-pointer">About these results</summary><p className="mt-1 text-sm leading-relaxed text-slate-600">{presentation.summary.description}</p></details> : null}
       </div>
       {presentation.scope.filters?.length && total > 3 ? (
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Showing">
           <span className="text-xs text-slate-500">Showing</span>
           {presentation.scope.filters.map((f) => (
-            <span key={f} className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium text-violet-700">{f}</span>
+            <span key={f} className="text-xs text-slate-500">{f}</span>
           ))}
         </div>
       ) : null}
@@ -68,7 +68,7 @@ export function CoeyResults({ presentation, onOpenThing }: { presentation: CoeyP
         ) : block.type === "text" ? (
           <CoeyMarkdown key={i} text={block.markdown} />
         ) : block.type === "notice" ? (
-          <p key={i} role="status" className={cn("rounded-lg px-3 py-2 text-xs", block.tone === "warning" ? "bg-amber-50 text-amber-800" : "bg-slate-50 text-slate-600")}>{block.text}</p>
+          block.tone === "warning" ? <p key={i} role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{block.text}</p> : <details key={i} className="text-xs text-slate-500"><summary className="cursor-pointer">Sources</summary><p className="mt-1">{block.text}</p></details>
         ) : null,
       )}
       {groups.length === 1 && !groups[0]!.title ? (
@@ -89,7 +89,7 @@ function CalculationCard({ block }: { block: Extract<ResultBlock, { type: "calcu
   const total = split ? split.principal + split.interest : 0;
   const principalShare = split && total > 0 ? Math.max(2, Math.min(98, Math.round((split.principal / total) * 100))) : 0;
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={block.title}>
+    <section className="bg-white" aria-label={block.title}>
       <div className="bg-gradient-to-br from-violet-50 to-white px-4 py-4">
         <p className="text-xs font-medium uppercase tracking-wide text-violet-700">{block.headline.label}</p>
         <p className="mt-0.5 text-[32px] font-bold leading-tight tracking-[-0.02em] text-slate-900">{block.headline.value}</p>
@@ -132,7 +132,7 @@ const stamp = (iso: string) => format(new Date(iso), isToday(new Date(iso)) ? "'
 function ThingDetail({ block, actions, onOpenThing }: { block: Extract<ResultBlock, { type: "thing_detail" }>; actions: Actions; onOpenThing: (id: string) => void }) {
   const record = actions.current(block.record);
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={`About ${record.title}`}>
+    <section className="bg-white" aria-label={`About ${record.title}`}>
       <ul><RecordRow record={record} row={actions.rows[record.id] ?? {}} onRun={(kind) => void actions.run(record, kind)} onOpenThing={onOpenThing} /></ul>
       <div className="space-y-3 border-t border-slate-100 bg-slate-50/60 px-3 py-2.5 text-xs text-slate-700">
         {block.notes ? <p className="whitespace-pre-line leading-relaxed"><span className="font-semibold text-slate-800">Notes. </span>{block.notes}</p> : null}
@@ -159,7 +159,7 @@ function ThingDetail({ block, actions, onOpenThing }: { block: Extract<ResultBlo
 
 function Entries({ title, entries, quote, onOpenThing }: { title: string; entries: ResultEntry[]; quote: boolean; onOpenThing: (id: string) => void }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={title}>
+    <section className="bg-white" aria-label={title}>
       <p className="border-b border-slate-100 px-3 py-2 text-[13px] font-semibold text-slate-800">{title} <span className="font-normal text-slate-500">· {entries.length}</span></p>
       <ol className="divide-y divide-slate-100">
         {entries.map((e, i) => (
@@ -181,7 +181,7 @@ function Group({ group, defaultOpen, actions, onOpenThing }: { group: RecordGrou
   const meta = GROUP_ICON[group.key];
   const Icon = meta?.icon;
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={`${group.title} · ${group.total}`}>
+    <section className="border-t border-slate-100 bg-white" aria-label={`${group.title} · ${group.total}`}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500">
         {Icon ? <Icon className={cn("h-4 w-4", meta.tone)} aria-hidden="true" /> : null}
         <span className="flex-1">{group.title} <span className="font-normal text-slate-500">· {group.total}</span></span>
@@ -194,7 +194,7 @@ function Group({ group, defaultOpen, actions, onOpenThing }: { group: RecordGrou
 
 function RecordList({ records, actions, onOpenThing, bordered }: { records: CoeyRecord[]; actions: Actions; onOpenThing: (id: string) => void; bordered?: boolean }) {
   return (
-    <ul className={cn("divide-y divide-slate-100", bordered ? "border-t border-slate-100" : "overflow-hidden rounded-xl border border-slate-200 bg-white")}>
+    <ul className={cn("divide-y divide-slate-100", bordered ? "border-t border-slate-100" : "bg-white")}>
       {records.map((r) => (
         <RecordRow key={r.id} record={actions.current(r)} row={actions.rows[r.id] ?? {}} onRun={(kind) => void actions.run(actions.current(r), kind)} onOpenThing={onOpenThing} />
       ))}
@@ -209,13 +209,13 @@ export function RecordRow({ record, row, onRun, onOpenThing }: { record: CoeyRec
   const overdue = record.due_at && new Date(record.due_at).getTime() < Date.now() && record.lifecycle !== "sorted";
   const dueSoon = record.due_at && (isToday(new Date(record.due_at)) || overdue);
   return (
-    <li className="px-3 py-2.5">
+    <li className="px-1 py-2.5">
       <div className="flex items-start gap-2.5">
-        <span aria-hidden="true" className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white", person === "You" ? "bg-pink-600" : "bg-teal-600")}>
+        <span aria-hidden="true" className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white", person === "You" ? "bg-slate-100 text-slate-500" : "bg-teal-600")}>
           {(person === "You" ? "Y" : person.trim()[0] ?? "?").toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => onOpenThing(record.id)} className="block max-w-full truncate text-left text-[13.5px] font-semibold text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" title={record.title}>
+          <button type="button" onClick={() => onOpenThing(record.id)} className="block max-w-full break-words text-left text-[13.5px] font-semibold text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" title={record.title}>
             {record.title}
           </button>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
@@ -230,7 +230,7 @@ export function RecordRow({ record, row, onRun, onOpenThing }: { record: CoeyRec
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <button type="button" onClick={() => onOpenThing(record.id)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-violet-500">Open Thing</button>
+
           {primary ? (
             <button
               type="button"
@@ -240,7 +240,7 @@ export function RecordRow({ record, row, onRun, onOpenThing }: { record: CoeyRec
               title={primary.reason}
               className={cn(
                 "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-violet-500",
-                primary.status === "available" ? "bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-70" : "cursor-not-allowed border border-slate-200 bg-slate-50 text-slate-400",
+                primary.status === "available" ? "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-70" : "cursor-not-allowed border border-slate-200 bg-slate-50 text-slate-400",
               )}
             >
               {row.pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : primary.kind === "nudge" ? <Send className="h-3.5 w-3.5" aria-hidden="true" /> : null}

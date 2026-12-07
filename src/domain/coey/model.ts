@@ -78,6 +78,8 @@ export type DraftThing = {
   kind: ThingKind;
   action: string;
   textRaw: string;
+  /** Split items share a whole capture; never merge other items into their title. */
+  captureScope?: "single" | "split";
   mode: Mode;
   participants: ResolvedParticipant[];
   shape: AssignShape;

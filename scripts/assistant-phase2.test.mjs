@@ -25,11 +25,15 @@ test("Phase 2 includes only bounded follow-up history in the model prompt", asyn
     return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ answer_markdown: "The payment is still active.", confidence: "high", citations: [] }) } }] }), { status: 200, headers: { "content-type": "application/json" } });
   };
   try {
-    const history = Array.from({ length: 10 }, (_, index) => ({ role: index % 2 ? "assistant" : "user", content: `turn-${index}` }));
+    // Up to 32 turns pass through whole; beyond that the history keeps the first user decisions plus the latest 24 turns.
+    const history = Array.from({ length: 40 }, (_, index) => ({ role: index % 2 ? "assistant" : "user", content: `turn-${index}` }));
     const answer = await answerAssistantQuestion(facts, "What is still active?", history);
     assert.equal(answer.answer_markdown, "The payment is still active.");
-    assert.match(prompt, /turn-9/);
-    assert.doesNotMatch(prompt, /turn-0/);
+    assert.match(prompt, /turn-39/, "the newest turn is kept");
+    assert.match(prompt, /turn-16/, "the oldest of the latest 24 turns is kept");
+    assert.match(prompt, /turn-0\b/, "an early user decision is kept");
+    assert.doesNotMatch(prompt, /turn-1\b/, "early assistant text is dropped, never relabelled as a user fact");
+    assert.doesNotMatch(prompt, /turn-15\b/, "the middle of a long conversation is dropped");
     assert.match(prompt, /LATEST QUESTION: What is still active\?/);
   } finally {
     globalThis.fetch = oldFetch;
