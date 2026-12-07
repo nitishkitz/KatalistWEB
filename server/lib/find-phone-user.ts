@@ -4,43 +4,65 @@ import { withAuthNetworkRetry } from "./supabase-admin.ts";
 const USERS_PER_PAGE = 1_000;
 const MAX_USER_PAGES = 100;
 
-/** Prefer the indexed profile phone field. Paginated auth lookup remains as a
- * fallback for older accounts whose profile metadata was not normalized. */
+/** E.164 for comparison. Spaces, dashes and brackets are dropped and a leading "+" is kept.
+ * A bare ten-digit number is an Indian mobile (+91). Anything else is treated as a number that
+ * already carries its country code, which is how Supabase Auth stores `phone` (no "+"). */
+function normalizeForLookup(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const digits = value.replace(/\D/g, "");
+  if (!digits) return null;
+  if (value.trim().startsWith("+")) return `+${digits}`;
+  if (digits.length === 10) return `+91${digits}`;
+  return `+${digits}`;
+}
+
+/** Exact match on the normalised E.164 number, never a suffix match. Returns null when no account
+ * has the number or when more than one account does, so a number is never guessed.
+ *
+ * The profile phone field is checked first, but a profile hit counts only when the Auth user's own
+ * (verified) phone is the same number: a profile row alone does not prove ownership. A legacy
+ * paginated Auth scan covers older accounts whose profile was never filled in. */
 export async function findAuthUserByPhone(admin: SupabaseClient, phone: string): Promise<User | null> {
-  const cleanDigits = phone.replace(/\D/g, "");
-  const canonicalPhone = `+${cleanDigits}`;
+  const target = normalizeForLookup(phone);
+  if (!target) return null;
+
   const profile = await withAuthNetworkRetry(async () => {
     const { data, error } = await admin
       .from("profiles")
       .select("id")
-      .eq("phone_e164", canonicalPhone)
+      .eq("phone_e164", target)
       .maybeSingle();
-    if (error) throw error;
-    return data;
+    // PGRST116: more than one row. Ambiguous means no match.
+    if (error && error.code !== "PGRST116") throw error;
+    return { id: data?.id ?? null, ambiguous: Boolean(error) };
   }, "lookup-profile");
+  if (profile.ambiguous) return null;
 
-  if (profile?.id) {
+  const profileId = profile.id;
+  if (profileId) {
     const user = await withAuthNetworkRetry(async () => {
-      const { data, error } = await admin.auth.admin.getUserById(profile.id);
+      const { data, error } = await admin.auth.admin.getUserById(profileId);
       if (error) throw error;
       return data.user;
     }, "lookup-user");
-    if (user) return user;
+    if (user && normalizeForLookup(user.phone) === target) return user;
   }
 
+  let found: User | null = null;
   for (let page = 1; page <= MAX_USER_PAGES; page += 1) {
     const data = await withAuthNetworkRetry(async () => {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: USERS_PER_PAGE });
       if (error) throw error;
       return data;
     }, "lookup-legacy-user");
-    const user = data.users.find((candidate) => {
-      const metaPhone = candidate.user_metadata?.phone?.replace(/\D/g, "");
-      const rawPhone = candidate.phone?.replace(/\D/g, "");
-      return (metaPhone && metaPhone.endsWith(cleanDigits)) || (rawPhone && rawPhone.endsWith(cleanDigits));
-    });
-    if (user) return user;
-    if (data.users.length < USERS_PER_PAGE) return null;
+    for (const candidate of data.users) {
+      const matches = normalizeForLookup(candidate.user_metadata?.phone) === target
+        || normalizeForLookup(candidate.phone) === target;
+      if (!matches) continue;
+      if (found && found.id !== candidate.id) return null;
+      found = candidate;
+    }
+    if (data.users.length < USERS_PER_PAGE) return found;
   }
 
   throw new Error("The account lookup reached its safety limit. Please try again.");
