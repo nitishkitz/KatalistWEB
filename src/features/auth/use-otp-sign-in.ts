@@ -481,7 +481,11 @@ export function useOtpSignIn(returnTo: string, { resumeUnlocked = false } = {}) 
       setNote(null);
       return true;
     } catch (err) {
-      setNote({ text: authErrorCopy(err, "We couldn’t save your profile. Please try again."), error: true });
+      // 42501: the server keeps the phone number that was verified at sign-in.
+      const text = (err as { code?: string } | null)?.code === "42501"
+        ? "Your phone number comes from sign-in and can’t be changed here."
+        : authErrorCopy(err, "We couldn’t save your profile. Please try again.");
+      setNote({ text, error: true });
       return false;
     } finally {
       setProfileSaving(false);

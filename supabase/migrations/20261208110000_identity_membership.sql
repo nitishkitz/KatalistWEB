@@ -224,7 +224,7 @@ BEGIN
     RAISE EXCEPTION 'a List''s context cannot change';
   END IF;
   IF NEW.kind IS DISTINCT FROM OLD.kind THEN
-    RAISE EXCEPTION 'A List''s kind cannot change.' USING ERRCODE = '42501';
+    RAISE EXCEPTION 'A List''s kind cannot change.' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
 END;

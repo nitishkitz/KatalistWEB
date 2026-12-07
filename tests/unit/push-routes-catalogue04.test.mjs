@@ -94,7 +94,7 @@ test("NUDGE-040: an owner who calls /api/nudges/notify with no nudge just record
 });
 
 test("NUDGE-041: a nudge push opens a real web route for the Court (/), not /court", async () => {
-  const recent = [{ id: "n1", thing_id: THING, from_actor_id: OWNER_ACTOR, to_actor_id: ASSIGNEE_ACTOR, created_at: new Date().toISOString() }];
+  const recent = [{ id: "n2", thing_id: THING, from_actor_id: OWNER_ACTOR, to_actor_id: ASSIGNEE_ACTOR, created_at: new Date().toISOString() }];
   admin = nudgeWorld({ recentNudges: recent });
   await post(nudgeNotify, { thingId: THING });
   assert.equal(pushes.length, 1);

@@ -56,8 +56,13 @@ export async function findAuthUserByPhone(admin: SupabaseClient, phone: string):
       return data;
     }, "lookup-legacy-user");
     for (const candidate of data.users) {
-      const matches = normalizeForLookup(candidate.user_metadata?.phone) === target
-        || normalizeForLookup(candidate.phone) === target;
+      // The Auth phone is authoritative. user_metadata is writable by the account holder, so it
+      // counts only for a legacy account that has no Auth phone at all. Every account made by phone
+      // sign-in has an Auth phone, so nobody can claim another person's number through metadata.
+      const authPhone = normalizeForLookup(candidate.phone);
+      const matches = authPhone
+        ? authPhone === target
+        : normalizeForLookup(candidate.user_metadata?.phone) === target;
       if (!matches) continue;
       if (found && found.id !== candidate.id) return null;
       found = candidate;
