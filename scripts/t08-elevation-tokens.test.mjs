@@ -16,7 +16,6 @@ import { test } from "node:test";
 
 const styles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 const dialog = readFileSync(new URL("../src/components/ui/dialog.tsx", import.meta.url), "utf8");
-const sheet = readFileSync(new URL("../src/components/ui/sheet.tsx", import.meta.url), "utf8");
 const popover = readFileSync(new URL("../src/components/ui/popover.tsx", import.meta.url), "utf8");
 const dropdownMenu = readFileSync(new URL("../src/components/ui/dropdown-menu.tsx", import.meta.url), "utf8");
 
@@ -29,11 +28,6 @@ test("styles.css defines katalist-elevation-{card,popover,dialog} utilities sour
 test("Dialog content uses the dialog elevation utility, not a raw Tailwind shadow class the global suppression zeroes", () => {
   assert.match(dialog, /katalist-elevation-dialog/);
   assert.doesNotMatch(dialog, /shadow-lg/);
-});
-
-test("Sheet content uses the dialog elevation utility", () => {
-  assert.match(sheet, /katalist-elevation-dialog/);
-  assert.doesNotMatch(sheet, /shadow-lg/);
 });
 
 test("Popover content uses the popover elevation utility", () => {

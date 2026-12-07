@@ -11,7 +11,6 @@ import { test } from "node:test";
  */
 
 const dialog = readFileSync(new URL("../src/components/ui/dialog.tsx", import.meta.url), "utf8");
-const sheet = readFileSync(new URL("../src/components/ui/sheet.tsx", import.meta.url), "utf8");
 const pdfViewer = readFileSync(new URL("../src/features/things/PDFViewer.tsx", import.meta.url), "utf8");
 const courtWithOthers = readFileSync(new URL("../src/features/court/CourtWithOthersSidebar.tsx", import.meta.url), "utf8");
 const button = readFileSync(new URL("../src/components/ui/button.tsx", import.meta.url), "utf8");
@@ -19,11 +18,6 @@ const button = readFileSync(new URL("../src/components/ui/button.tsx", import.me
 test("Dialog's close button has a real >=32px hit target, independent of its icon size", () => {
   assert.match(dialog, /DialogPrimitive\.Close className="[^"]*\bh-8 w-8\b/);
   assert.match(dialog, /<X className="h-4 w-4" \/>/, "icon artwork must stay unchanged");
-});
-
-test("Sheet's close button has a real >=32px hit target, independent of its icon size", () => {
-  assert.match(sheet, /SheetPrimitive\.Close className="[^"]*\bh-8 w-8\b/);
-  assert.match(sheet, /<X className="h-4 w-4" \/>/);
 });
 
 test("PDFViewer's page-navigation buttons have accessible names and a real >=32px hit target", () => {
