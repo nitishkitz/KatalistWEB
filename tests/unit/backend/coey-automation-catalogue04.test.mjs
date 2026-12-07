@@ -131,12 +131,13 @@ test("QUIET-002: in_quiet_hours is false with no prefs row or start = end, and u
   await clearPrefs(asha);
 });
 
-test("QUIET-002: with no profile time zone, in_quiet_hours uses UTC", async () => {
+test("QUIET-002: with no profile time zone, in_quiet_hours uses Asia/Kolkata", async () => {
   const nullable = await h.asAdmin((s) => s.value("SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'profiles' AND column_name = 'timezone'"));
-  if (nullable !== "YES") return; // a default zone always exists, so the UTC fallback is unreachable
+  if (nullable !== "YES") return; // a default zone always exists, so the Asia/Kolkata fallback is unreachable
   await h.asAdmin((s) => s.query("UPDATE public.profiles SET timezone = NULL WHERE id = $1", [chitra.id]));
-  const utc = await hourIn("UTC");
-  await setPrefs(chitra, utc, (utc + 1) % 24);
+  // A missing or invalid zone falls back to Asia/Kolkata everywhere (decisions T-5 and T-11).
+  const kolkata = await hourIn("Asia/Kolkata");
+  await setPrefs(chitra, kolkata, (kolkata + 1) % 24);
   assert.equal(await quiet(chitra), true);
   await clearPrefs(chitra);
   await setTz(chitra, "Asia/Kolkata");

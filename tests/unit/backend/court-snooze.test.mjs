@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createHarness } from "../../support/supabase-rls-harness.mjs";
+import { openWorkingCalendar } from "./_fixtures.mjs";
 
 /**
  * Catalogue 02, personal Snooze: snooze_thing (latest body 20260918120000_catchup.sql), unsnooze_thing
@@ -37,6 +38,8 @@ before(async () => {
   holder = await h.createUser("Holder");
   outsider = await h.createUser("Outsider");
   await connect(owner, holder);
+  // A first tap is sent whatever the time of day (decision T-20).
+  await openWorkingCalendar(h, holder);
 });
 after(async () => { await h?.close(); });
 

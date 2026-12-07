@@ -71,10 +71,17 @@ test("step 2 batches one message per holder with neutral copy, never blame", asy
 
 test("the daily budget defers rather than drops; sorted, blocked and disconnected Things are skipped at delivery", async () => {
   const t = await send(SENDER, "fu-key-0004", RAVI, "Budget test");
-  const full = await apply(RAVI, [{ thing_id: t, step: 1 }], "2026-10-15", 0);
-  assert.equal(full.deferred, true);
+  // The budget counts pushes only (decision T-10): a step 1 (in-app) item is delivered even at budget 0 ...
+  const first = await apply(RAVI, [{ thing_id: t, step: 1 }], "2026-10-15", 0);
+  assert.equal(first.delivered, 1);
   await db.exec("RESET ROLE");
-  assert.equal((await db.query("SELECT nudge_count_cycle FROM thing_schedules WHERE thing_id = $1", [t])).rows[0].nudge_count_cycle, 0, "nothing consumed while deferred");
+  assert.equal((await db.query("SELECT nudge_count_cycle FROM thing_schedules WHERE thing_id = $1", [t])).rows[0].nudge_count_cycle, 1);
+  // ... and only step 2 or later is deferred.
+  const full = await apply(RAVI, [{ thing_id: t, step: 2 }], "2026-10-15", 0);
+  assert.equal(full.deferred, true);
+  assert.equal(full.delivered, 0);
+  await db.exec("RESET ROLE");
+  assert.equal((await db.query("SELECT nudge_count_cycle FROM thing_schedules WHERE thing_id = $1", [t])).rows[0].nudge_count_cycle, 1, "nothing consumed while deferred");
 
   const sorted = await send(SENDER, "fu-key-0005", RAVI, "Sorted one");
   await actAs(db, RAVI);

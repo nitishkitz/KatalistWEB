@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createHarness } from "../../support/supabase-rls-harness.mjs";
+import { openWorkingCalendar } from "./_fixtures.mjs";
 
 /**
  * Catalogue 04 · nudge_thing and list_nudgeable_things (20260820133000,
@@ -23,6 +24,9 @@ const toss = (by, title, assignee = null) =>
     s.value("SELECT (public.create_thing($1, $2, NULL, 'work', NULL, NULL, NULL, false, NULL)).id", [title, assignee?.actorId ?? null]));
 const nudge = (user, id, reason = "quiet", message = null) =>
   h.asUser(user.id, (s) => s.one("SELECT * FROM public.nudge_thing($1, $2::public.nudge_reason, $3)", [id, reason, message]));
+/** The D25 answer: { status: 'sent' | 'queued', reason?, nudge_id?, holder_first_name }. */
+const tap = (user, id, reason = "quiet", message = null) =>
+  h.asUser(user.id, (s) => s.value("SELECT public.nudge_thing_v2($1, $2::public.nudge_reason, $3)", [id, reason, message]));
 const refused = async (user, sql, params, pattern) => {
   const r = await h.probe(user === "anon" ? "anon" : { user: user.id }, (s) => s.query(sql, params));
   assert.equal(r.ok, false, `expected a refusal matching ${pattern}, but the call succeeded`);
@@ -44,6 +48,10 @@ before(async () => {
   outsider = await h.createUser("Nudge Outsider");
   await connect(owner, holder);
   await connect(owner, other);
+  // Every day is a working day for the whole day and there are no quiet hours, so a first tap is sent whatever the
+  // time of day (decision T-20).
+  await openWorkingCalendar(h, holder);
+  await openWorkingCalendar(h, other);
 });
 after(async () => { await h?.close(); });
 
@@ -85,25 +93,33 @@ test("NUDGE-005: an invisible or unknown Thing is 'Thing not found'; an anonymou
   await refused("anon", "SELECT public.nudge_thing($1)", [id], /permission denied|not authenticated/);
 });
 
-test("NUDGE-006: a second nudge inside the 120-minute cooldown is refused; after 120 minutes it is allowed", async () => {
-  const id = await toss(owner, "Cooldown", holder);
-  await nudge(owner, id);
-  await refused(owner, "SELECT public.nudge_thing($1)", [id], /you nudged recently — try again later/);
-  await backdate("UPDATE public.nudges SET created_at = now() - interval '119 minutes' WHERE thing_id = $1", [id]);
-  await refused(owner, "SELECT public.nudge_thing($1)", [id], /you nudged recently/);
-  await backdate("UPDATE public.nudges SET created_at = now() - interval '121 minutes' WHERE thing_id = $1", [id]);
-  const again = await nudge(owner, id);
-  assert.ok(again.id);
+test("NUDGE-006: the first tap is sent, the second is queued for the holder's next working start, the third is refused (D25)", async () => {
+  const id = await toss(owner, "Daily taps", holder);
+  const first = await tap(owner, id);
+  assert.equal(first.status, "sent");
+  assert.ok(first.nudge_id);
+  const second = await tap(owner, id);
+  assert.equal(second.status, "queued");
+  assert.equal(second.reason, "second_tap");
+  await refused(owner, "SELECT public.nudge_thing_v2($1)", [id], /Coey already has a tap lined up for tomorrow\./);
+  const queued = await h.asAdmin((s) => s.value("SELECT count(*)::int FROM public.nudge_queue WHERE thing_id = $1 AND delivered_at IS NULL AND cancelled_at IS NULL", [id]));
+  assert.equal(queued, 1);
+  // A new holder-local day starts the count again: move the sent tap and the queued tap into the past.
+  await backdate("UPDATE public.nudges SET created_at = now() - interval '2 days' WHERE thing_id = $1", [id]);
+  await h.asAdmin((s) => s.query("UPDATE public.nudge_queue SET cancelled_at = now() WHERE thing_id = $1", [id]));
+  assert.equal((await tap(owner, id)).status, "sent");
 });
 
-test("NUDGE-006: the cooldown length comes from app_config nudge_cooldown_minutes", async () => {
-  const id = await toss(owner, "Configured cooldown", holder);
-  await nudge(owner, id);
+test("NUDGE-006: app_config nudge_cooldown_minutes no longer changes anything (D25)", async () => {
+  const id = await toss(owner, "Configured cooldown retired", holder);
+  assert.equal((await tap(owner, id)).status, "sent");
   await backdate("UPDATE public.nudges SET created_at = now() - interval '31 minutes' WHERE thing_id = $1", [id]);
   const previous = await h.asAdmin((s) => s.value("SELECT value::text FROM public.app_config WHERE key = 'nudge_cooldown_minutes'"));
   await h.asAdmin((s) => s.query("INSERT INTO public.app_config (key, value) VALUES ('nudge_cooldown_minutes', '30'::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"));
   try {
-    assert.ok((await nudge(owner, id)).id, "a 30-minute cooldown allows a nudge after 31 minutes");
+    const again = await tap(owner, id);
+    assert.equal(again.status, "queued", "31 minutes later is still the same day: a 30-minute cooldown no longer lets a second tap through");
+    assert.equal(again.reason, "second_tap");
   } finally {
     await h.asAdmin((s) => (previous == null
       ? s.query("DELETE FROM public.app_config WHERE key = 'nudge_cooldown_minutes'")
@@ -111,12 +127,14 @@ test("NUDGE-006: the cooldown length comes from app_config nudge_cooldown_minute
   }
 });
 
-test("NUDGE-007: after a reassignment the new assignee can be nudged at once (cooldown is per Thing and recipient)", async () => {
-  const id = await toss(owner, "Reassigned cooldown", holder);
-  await nudge(owner, id);
+test("NUDGE-007: after a reassignment the new assignee can be tapped at once (the daily count is per Thing and recipient)", async () => {
+  const id = await toss(owner, "Reassigned tap", holder);
+  assert.equal((await tap(owner, id)).status, "sent");
   await h.asUser(owner.id, (s) => s.query("SELECT public.reassign_thing($1, $2)", [id, other.actorId]));
   const row = await nudge(owner, id);
   assert.equal(row.to_actor_id, other.actorId);
+  const toOther = await h.asAdmin((s) => s.value("SELECT count(*)::int FROM public.nudges WHERE thing_id = $1 AND to_actor_id = $2", [id, other.actorId]));
+  assert.equal(toOther, 1);
 });
 
 test("NUDGE-008: two nudge_thing calls racing for one Thing serialise on a row lock", async () => {
@@ -174,7 +192,7 @@ test("NUDGE-011: list_nudgeable_things gives waiting_for_catch after 4 h, stale 
   assert.deepEqual(order, [stale, quiet, waiting], "oldest first");
 });
 
-test("NUDGE-011: due within 3 h gives due_soon, two reassignments give repeated_handoff, and a cooled-down Thing is excluded", async () => {
+test("NUDGE-011: due within 3 h gives due_soon, two reassignments give repeated_handoff, and a Thing with a tap already queued is excluded (D25)", async () => {
   const due = await h.asUser(owner.id, (s) =>
     s.value("SELECT (public.create_thing('Due soon', $1, NULL, 'work', NULL, NULL, now() + interval '2 hours', true, NULL)).id", [holder.actorId]));
   const handoff = await toss(owner, "Handed off", holder);
@@ -182,7 +200,9 @@ test("NUDGE-011: due within 3 h gives due_soon, two reassignments give repeated_
   await h.asUser(owner.id, (s) => s.query("SELECT public.reassign_thing($1, $2)", [handoff, holder.actorId]));
   const cooled = await toss(owner, "Recently nudged", holder);
   await backdate("UPDATE public.things SET updated_at = now() - interval '5 hours' WHERE id = $1", [cooled]);
-  await nudge(owner, cooled);
+  assert.equal((await tap(owner, cooled)).status, "sent");
+  assert.equal((await nudgeable(owner)).find((r) => r.thing_id === cooled)?.reason, "waiting_for_catch", "one tap today leaves room for a queued second tap");
+  assert.equal((await tap(owner, cooled)).status, "queued");
   const rows = await nudgeable(owner);
   assert.equal(rows.find((r) => r.thing_id === due)?.reason, "due_soon");
   assert.equal(rows.find((r) => r.thing_id === handoff)?.reason, "repeated_handoff");
@@ -199,14 +219,28 @@ test("PRIV-010: list_nudgeable_things offers only the caller's own Things, never
   assert.ok((await nudgeable(owner)).some((r) => r.thing_id === mine));
 });
 
-test("QUIET-006: a manual nudge is never blocked by the sender's or holder's quiet hours", async () => {
+test("QUIET-006: a manual tap is never refused for quiet hours: the holder's quiet hours queue it, the sender's have no effect (D25)", async () => {
   const id = await toss(owner, "Quiet-hours manual", holder);
-  // A 23-hour quiet window covers every hour but one; set it so the current hour is inside it.
   const hour = await h.asAdmin((s) => s.value("SELECT EXTRACT(hour FROM now() AT TIME ZONE 'UTC')::int"));
-  for (const p of [owner, holder]) {
+  const setQuiet = async (p, start, end) => {
     await h.asAdmin((s) => s.query("UPDATE public.profiles SET timezone = 'UTC' WHERE id = $1", [p.id]));
-    await h.asAdmin((s) => s.query("INSERT INTO public.notification_prefs (profile_id, quiet_start, quiet_end) VALUES ($1, $2, $3) ON CONFLICT (profile_id) DO UPDATE SET quiet_start = EXCLUDED.quiet_start, quiet_end = EXCLUDED.quiet_end", [p.id, hour, (hour + 23) % 24]));
+    await h.asAdmin((s) => s.query("INSERT INTO public.notification_prefs (profile_id, quiet_start, quiet_end) VALUES ($1, $2, $3) ON CONFLICT (profile_id) DO UPDATE SET quiet_start = EXCLUDED.quiet_start, quiet_end = EXCLUDED.quiet_end", [p.id, start, end]));
+  };
+  try {
+    // A 23-hour quiet window covers every hour but one; set it so the current hour is inside it.
+    await setQuiet(owner, hour, (hour + 23) % 24);
+    assert.equal(await h.asService((s) => s.value("SELECT katalist_priv.in_quiet_hours($1)", [owner.id])), true);
+    assert.equal(await h.asService((s) => s.value("SELECT katalist_priv.in_quiet_hours($1)", [holder.id])), false);
+    assert.equal((await tap(owner, id)).status, "sent", "the sender's own quiet hours do not hold a tap");
+
+    const second = await toss(owner, "Quiet-hours holder", holder);
+    await setQuiet(holder, hour, (hour + 23) % 24);
+    assert.equal(await h.asService((s) => s.value("SELECT katalist_priv.in_quiet_hours($1)", [holder.id])), true);
+    const queued = await tap(owner, second);
+    assert.equal(queued.status, "queued", "inside the holder's quiet hours the tap waits instead of being refused");
+    assert.equal(queued.reason, "outside_hours");
+  } finally {
+    await openWorkingCalendar(h, owner);
+    await openWorkingCalendar(h, holder);
   }
-  assert.equal(await h.asService((s) => s.value("SELECT katalist_priv.in_quiet_hours($1)", [holder.id])), true);
-  assert.ok((await nudge(owner, id)).id);
 });

@@ -1,7 +1,7 @@
 // Catalogue 05, sections A6/A7 and A13 (notifications, nudges, push tables, List chat, Hub files, call rooms).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { connect, createHarness, errorOf, makeList, makeThing } from "./_fixtures.mjs";
+import { connect, createHarness, errorOf, makeList, makeThing, openWorkingCalendar } from "./_fixtures.mjs";
 import { randomUuid } from "../../support/supabase-rls-harness.mjs";
 
 let h;
@@ -30,6 +30,7 @@ test("RLS-080: a non-viewer sees no nudges or thing_nudge_state rows for a Thing
   const a = await h.createUser("N80 Assignee");
   const x = await h.createUser("N80 Outsider");
   await connect(h, o, a);
+  await openWorkingCalendar(h, a); // a first tap is sent whatever the time of day (decision T-20)
   const t = await makeThing(h, o, { assignee: a });
   await h.asUser(o.id, (s) => s.query("SELECT nudge_thing($1)", [t]));
   await h.asAdmin((s) => s.query("INSERT INTO public.thing_nudge_state (thing_id, to_actor_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [t, a.actorId]));
@@ -125,16 +126,22 @@ test("RPC-069: surface_catchup_moment twice keeps exactly one receipt", async ()
   assert.equal(await count("SELECT count(*)::int FROM public.catchup_receipts WHERE profile_id = $1 AND moment_key = 'ghost:n69'", [a.id]), 1);
 });
 
-test("RPC-072: nudge_thing refuses a non-owner, a self-held Thing, and a repeat inside the cooldown", async () => {
+test("RPC-072: nudge_thing refuses a non-owner, a self-held Thing, and a third tap on the same day (D25)", async () => {
   const o = await h.createUser("N72 Owner");
   const a = await h.createUser("N72 Assignee");
   await connect(h, o, a);
+  await openWorkingCalendar(h, a); // a first tap is sent whatever the time of day (decision T-20)
   const t = await makeThing(h, o, { assignee: a });
   assert.match(errorOf(await h.probe({ user: a.id }, (s) => s.query("SELECT nudge_thing($1)", [t]))) ?? "", /permission to nudge/);
   const own = await makeThing(h, o, { title: "self held" });
   assert.match(errorOf(await h.probe({ user: o.id }, (s) => s.query("SELECT nudge_thing($1)", [own]))) ?? "", /cannot nudge yourself/);
+  // D25: the first tap is sent, the second is queued for the holder's next working start (an answer, not an error),
+  // and the third is refused.
   await h.asUser(o.id, (s) => s.query("SELECT nudge_thing($1)", [t]));
-  assert.match(errorOf(await h.probe({ user: o.id }, (s) => s.query("SELECT nudge_thing($1)", [t]))) ?? "", /nudged recently/);
+  assert.equal(await count("SELECT count(*)::int FROM public.nudges WHERE thing_id = $1", [t]), 1);
+  await h.asUser(o.id, (s) => s.query("SELECT nudge_thing($1)", [t])); // queued: an answer, not an error
+  assert.equal(await count("SELECT count(*)::int FROM public.nudge_queue WHERE thing_id = $1 AND delivered_at IS NULL", [t]), 1);
+  assert.match(errorOf(await h.probe({ user: o.id }, (s) => s.query("SELECT nudge_thing($1)", [t]))) ?? "", /Coey already has a tap lined up for tomorrow\./);
 });
 
 test("RPC-073: list_nudgeable_things lists only the caller's open, handed-off Things", async () => {

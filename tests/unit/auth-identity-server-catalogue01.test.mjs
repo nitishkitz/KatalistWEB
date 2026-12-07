@@ -85,7 +85,7 @@ test("AUTH-011: a limiter RPC error returns 503 unavailable 'Sign-in is temporar
   assert.equal(world.log.filter((e) => e.kind === "createUser" || e.kind === "generateLink").length, 0);
 });
 
-test("AUTH-025: the limiter IP key comes from x-real-ip first, then the first x-forwarded-for hop, then 'unknown'", async () => {
+test("AUTH-025: the limiter IP key comes from x-real-ip first, then the right-most x-forwarded-for hop (the one our own proxy adds), then 'unknown'", async () => {
   world.rpc = allow;
   const ipKeys = [];
   const seen = () => ipKeys.push(world.log.filter((e) => e.kind === "rpc").at(-1).args.p_ip_key);
@@ -95,7 +95,7 @@ test("AUTH-025: the limiter IP key comes from x-real-ip first, then the first x-
   seen();
   await postLogin({ phone: "+919876543210", otp: "000000" });
   seen();
-  assert.deepEqual(ipKeys, [limiterKey("ip", "198.51.100.7"), limiterKey("ip", "203.0.113.9"), limiterKey("ip", "unknown")]);
+  assert.deepEqual(ipKeys, [limiterKey("ip", "198.51.100.7"), limiterKey("ip", "10.0.0.1"), limiterKey("ip", "unknown")]);
 });
 
 // ── staticPhoneLogin with a scripted admin ──────────────────────────────────────────────────────

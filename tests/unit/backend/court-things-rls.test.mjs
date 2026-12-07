@@ -52,6 +52,9 @@ before(async () => {
   creatorOnly = await h.createUser("Creator");
   outsider = await h.createUser("Outsider");
   await connect(owner, holder);
+  // add_list_member needs a connection between the owner and each new member (decision T-12).
+  await connect(owner, collaborator);
+  await connect(owner, viewer);
   listId = await h.asUser(owner.id, (s) => s.value("SELECT (public.create_list('RLS list', 'work', NULL, NULL)).id"));
   await h.asUser(owner.id, async (s) => {
     await s.query("SELECT public.add_list_member($1, $2, 'collaborator')", [listId, collaborator.id]);
