@@ -91,28 +91,27 @@ Paths are relative to `KatalistWeb_dev/` unless they start with `katalist_mobile
 | FILE-006 | test/features/thing/thing_catalogue_more_test.dart : "FILE-006: a hung staging step ends the upload without starting later stages" | The upload is still pending after 3 minutes of fake time. | `lib/features/thing/data/thing_detail_repository.dart:457`: `storage.upload` has no timeout. |
 | TOSS-031 | test/features/toss/toss_catalogue_more_test.dart : "TOSS-031: a Toss that makes several Things uploads each file once, not to every Thing" | The uploads are `['invoice.pdf', 'invoice.pdf']`. | `lib/features/toss/state/toss_controller.dart:894` (B-18) |
 | TOSS-020 | test/features/toss/toss_sheet_catalogue_test.dart : "TOSS-020: a draft typed for Work does not follow me into a List destination" | The List box opens with the Work draft. | `lib/features/toss/magic_box_sheet.dart:183`: drafts are keyed by mode only (new, B-33). |
+| CUP-019 | test/features/court/court_catalogue_round3_test.dart : "CUP-019: a real swipe Sort on the deck calls the moments engine sorted()" | The Sort write is sent (`sort t2`), but `MomentController.sorted()` is never called, so no Sorted moment can fire. | `lib/features/moments/state/moment_controller.dart:209`, `:231`: nothing in the Court calls it (B-12). |
+| CUP-021 | test/features/notifications/catchup_two_devices_test.dart : "CUP-021: the second device sees the moment as unavailable and no second receipt is written" | The second device, whose brief was loaded before the first device acted, catches the Thing again and writes a second receipt. It never shows "This moment is no longer available." | `lib/features/notifications/screens/brief_moment_screen.dart:147-179`: `_run` writes the action and the receipt without first checking that the moment is still open. |
 
 ### Mobile integration (`katalist_mobile/integration_test/`, checked with `flutter analyze` only, never run on a device)
 
 | ID | test file : test name | what fails | likely cause file:line |
 |---|---|---|---|
 | CUP-019 | integration_test/court_catalogue_flows_test.dart : "CUP-019: a real swipe Sort in Court tells the moments engine, so Sorted moments can fire" | Not run. It is expected to fail because no production code calls `MomentController.sorted()`. | `lib/features/moments/state/moment_controller.dart:209`, `:231` (B-12) |
+| CUP-021 | integration_test/catchup_two_devices_catalogue02_test.dart : "CUP-021: on a device, a moment handled on the other phone reads unavailable and receipts stay single" | Not run. Expected to fail for the same reason as the widget test. | `lib/features/notifications/screens/brief_moment_screen.dart:147-179` |
 
 ## 2. Untestable without a seam, or needs a real backend
 
 | ID | status | change needed |
 |---|---|---|
-| DECK-012 (mobile) | untestable without seam | `test/features/court/court_harness.dart` `FakeCourtActions` cannot hold a write open. It needs a delay or completer option. |
-| CUP-019 (widget form) | untestable without seam | `CourtHarness.pump` needs an extra-overrides parameter to inject a recording `MomentController`. |
-| CUP-021 | untestable without seam | Needs a shared fake for Catch Up receipts used by both the web and mobile harnesses, or a backend-only test. |
 | CMT-004 (full web retry) | untestable without seam | `rpcComment` needs a `clientToken` parameter that is kept in the comment draft. Until then only the missing token is asserted. |
 | DUE-006 (profile time zone) | untestable without seam | `src/features/court/court-view-model.ts` formats in the browser zone. The due label and filter functions need a time-zone parameter. The SQL also uses a fixed `due_at + interval '1 day'`. |
 | ACT-013 (mobile) | untestable without seam | `lib/app/router.dart:107-134` drops `?thing=`, and `MagicBoxSheet` has no reference input. Needs a `thingRef` parameter plus router wiring (B-14). Treat as failing. |
 | TOSS-026 (mobile) | untestable without seam | Needs an identity input or a provider seam on `MagicBoxView`. |
 | CATCH-019 (mobile) | untestable without seam | Nothing maps `SessionExpiredException` to sign-out or a redirect. Needs that wiring, or an AuthGate seam in `CourtHarness`. |
-| TOSS-010 (mobile) | untestable without seam | Needs an interpretation fixture with an `action_time` anchor in `test/.../fake_toss_backend.dart`. |
 | FILE-002 (mobile thread picker) | untestable without seam | `FilePicker.pickFiles` is called statically (`lib/features/thing/thing_thread_screen.dart:748`). The limits are covered one layer down. |
-| ASSIGN-008, COURT-048, CATCH-002, CATCH-014, SNOOZE-014, TOSS-002, DUE-010 (live) | needs real backend | They need two live accounts (and a device for the mobile half). All except ASSIGN-008 are written as integration tests. All are listed in `docs/testing/manual/02-court-things.md`. |
+| ASSIGN-008, COURT-048, CATCH-002, CATCH-014, SNOOZE-014, TOSS-002, DUE-010, CUP-021 (live) | needs real backend | They need two live accounts (and a device for the mobile half). All except ASSIGN-008 are written as integration tests. All are listed in `docs/testing/manual/02-court-things.md`. |
 
 ## 3. Notes on catalogue rows
 
@@ -121,3 +120,4 @@ Paths are relative to `KatalistWeb_dev/` unless they start with `katalist_mobile
 - **CMT-013 (web):** the send buttons are named "Send" and "Post".
 - **DUE-003:** the mobile wording differs from the web wording. This is a parity gap, not a test failure.
 - **CATCH-020, ACT-003 and SQL-001** seed rows directly as postgres, because no RPC can create those states.
+- **SNOOZE-006 (observation, no test yet):** in the preview Court, after Priya snoozed "Approve the final release checklist" in an earlier run, the lane card went away, but the Catch Up capsule still listed the snoozed Thing as "Overdue". The live SQL excludes active snoozes (`20260922140000_catchup_excludes_active_snooze.sql`); the preview Catch Up source may not. Please confirm before treating it as a bug.
