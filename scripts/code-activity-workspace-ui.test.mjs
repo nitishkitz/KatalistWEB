@@ -69,6 +69,7 @@ mock.module(new URL("../src/lib/authed-fetch.ts", import.meta.url).href, {
       if (p === "/deployments") {
         if (world.deploymentDelay) await new Promise((r) => setTimeout(r, world.deploymentDelay));
         const cursor = u.searchParams.get("cursor");
+        if (!cursor && world.deploymentGate) await world.deploymentGate;
         if (cursor && world.deploymentPageGate) await world.deploymentPageGate;
         if (cursor && world.deploymentPageFails) return json({ error: "source_unavailable" }, 502);
         if (cursor && world.deploymentPages?.[cursor]) return json(world.deploymentPages[cursor]);
@@ -284,12 +285,16 @@ test("workspace: progressive commit arrival transfers a selected push to the sam
 
 test("workspace: available rows render while optional deployments are still loading; feed arrival does not restart branches", async () => {
   setup();
-  world.deploymentDelay = 600;
+  // Hold the first deployments page open with a gate, not a timer: under a
+  // loaded full-suite run a 600 ms delay could finish before the assertions.
+  let release;
+  world.deploymentGate = new Promise((resolve) => { release = resolve; });
   mount();
   await waitFor(() => assert.equal(rows().length, 3));
   assert.ok(screen.getByText("Loading remaining activity…"));
   assert.equal(Boolean(screen.queryByText("No activity on this branch")), false);
   assert.equal(calls("/branches").length, 1);
+  release();
   await waitFor(() => assert.equal(Boolean(screen.queryByText("Loading remaining activity…")), false));
   assert.equal(rows().length, 3);
 });
@@ -419,7 +424,7 @@ test("workspace: Create Thing and Ctrl/Cmd+K share one handler; the composer ope
   fireEvent.keyDown(box, { key: "Escape" });
   await waitFor(() => assert.ok(document.activeElement === create));
   cleanup();
-  assert.equal(await entry.tryHandleMagicBoxCapture(), false, "with the workspace gone, the shortcut falls back to Court");
+  assert.equal(await entry.tryHandleMagicBoxCapture(), false, "with the workspace gone, the shortcut falls back to the global host");
 });
 
 test("workspace: View Only members read but cannot create", async () => {

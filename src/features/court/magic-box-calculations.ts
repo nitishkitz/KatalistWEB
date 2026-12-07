@@ -173,7 +173,7 @@ export function calculateMagicBox(input: string, previous?: number, now = new Da
 
   // Pure expressions only. A lone number/date/phone number is never intercepted.
   const expression = text.replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\b(?:times|multiplied by)\b/g, "*").replace(/\bdivided by\b/g, "/").replace(/(\d)\s*x\s*(?=\d)/g, "$1*");
-  if (!/^[\d.\s()+*/^%\-]+$/.test(expression) || !/[+*/^%\-]/.test(expression)) return null;
+  if (!/^[\d.\s()+*/^%-]+$/.test(expression) || !/[+*/^%-]/.test(expression)) return null;
   if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(expression) || /^\+?\d{8,15}$/.test(expression) || /^\d{1,2}-\d{1,2}-\d{2,4}$/.test(expression)) return null;
   try {
     return answer("Calculation", arithmetic(expression), /%/.test(expression) ? "% means divide by 100. Use “8500 minus 15%” for a discount." : "Calculated locally · Standard operator precedence", currency);
