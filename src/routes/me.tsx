@@ -4,6 +4,7 @@ import { CoeyPresenceSettings } from "@/features/me/CoeyPresenceSettings";
 import { coverFileProblem, useProfileCover, useRemoveCover, useUploadCover } from "@/features/me/use-profile-cover";
 import { TourSettings } from "@/features/me/TourSettings";
 import { QuietHoursSettings } from "@/features/me/QuietHoursSettings";
+import { BlockedPeopleSettings } from "@/features/me/BlockedPeopleSettings";
 import { useRef, useState } from "react";
 import {
   Bell,
@@ -178,7 +179,7 @@ const settingsRows = [
   {
     id: "privacy" as const,
     title: "Privacy",
-    body: "Manage what others can see",
+    body: "What others can see, and people you blocked",
     icon: LockKeyhole,
   },
   {
@@ -1229,6 +1230,8 @@ function MePage() {
                       </div>
                     </div>
                   </div>
+
+                  <BlockedPeopleSettings />
                 </div>
               )}
 
