@@ -1,5 +1,5 @@
 import { getApps, initializeApp, cert, type App, type ServiceAccount } from "firebase-admin/app";
-import { getMessaging } from "firebase-admin/messaging";
+import { getMessaging, type AndroidConfig, type ApnsConfig } from "firebase-admin/messaging";
 import { outboundDeliveryEnabled } from "./reset-controls.server";
 
 /**
@@ -29,6 +29,42 @@ function getAdminApp(): App | null {
   }
 }
 
+/** A ringing call is useless after this long, so devices may drop it. */
+export const CALL_PUSH_TTL_MS = 30_000;
+
+/**
+ * Native delivery options for the mobile app. Calls ring at the highest
+ * priority and expire quickly; everything else is a normal alert. These blocks
+ * are ignored by web push tokens and stay inactive until the mobile Firebase
+ * config files are added to the app.
+ */
+export function nativePushOptions(
+  data: Record<string, string> | undefined,
+  now: number = Date.now(),
+): { android: AndroidConfig; apns: ApnsConfig } {
+  const isCall = data?.kind === "incoming_call";
+  if (isCall) {
+    return {
+      android: { priority: "high", ttl: CALL_PUSH_TTL_MS },
+      apns: {
+        headers: {
+          "apns-push-type": "alert",
+          "apns-priority": "10",
+          "apns-expiration": String(Math.floor((now + CALL_PUSH_TTL_MS) / 1000)),
+        },
+        payload: { aps: { sound: "default", "interruption-level": "time-sensitive" } },
+      },
+    };
+  }
+  return {
+    android: { priority: "high" },
+    apns: {
+      headers: { "apns-push-type": "alert", "apns-priority": "10" },
+      payload: { aps: { sound: "default" } },
+    },
+  };
+}
+
 export type PushSendResult = {
   sent: number;
   attempted: number;
@@ -51,6 +87,7 @@ export async function sendPushDetailed(
       notification,
       data,
       webpush: { fcmOptions: { link: data?.url || "/" } },
+      ...nativePushOptions(data),
     });
     if (res.failureCount) {
       console.error("[push] FCM rejected notifications", res.responses
