@@ -7,6 +7,7 @@ import { canDemoActorViewThing, projectDemoList, roleForDemoList } from "@/featu
 import { listFixtures, type ListRow } from "@/features/lists/fixtures";
 import { bucketFixtures, type BucketCard } from "@/features/buckets/fixtures";
 import { SEED_LIST_MESSAGES, SEED_NOTIFICATIONS } from "@/features/demo/seed";
+import { SEED_MEETINGS, SEED_THING_ACTIVITY, SEED_THING_COMMENTS } from "@/features/demo/arjun-workspace";
 import type { ChatAttachment } from "@/features/lists/use-list-messages";
 
 export type LocalComment = {
@@ -486,12 +487,12 @@ export function addCommentLocal(
 
 export function getComments(thingId: string): LocalComment[] {
   if (!getThing(thingId)) return [];
-  return comments.get(thingId) ?? [];
+  return [...(comments.get(thingId) ?? []), ...(SEED_THING_COMMENTS[thingId] ?? [])];
 }
 
 export function getActivity(thingId: string): LocalActivity[] {
   if (!getThing(thingId)) return [];
-  return activity.get(thingId) ?? [];
+  return [...(activity.get(thingId) ?? []), ...(SEED_THING_ACTIVITY[thingId] ?? [])];
 }
 
 function getListsRaw(): ListRow[] {
@@ -643,7 +644,7 @@ export function cancelMeetingLocal(meetingId: string) {
 /** Upcoming (non-cancelled) meetings for a List, soonest first. */
 export function getMeetingsLocal(listId: string): LocalMeeting[] {
   if (!getListById(listId)) return [];
-  return (listMeetings.get(listId) ?? [])
+  return [...(listMeetings.get(listId) ?? []), ...SEED_MEETINGS.filter((m) => m.listId === listId)]
     .filter((m) => !m.cancelledAt)
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
 }
@@ -891,7 +892,7 @@ export function pushNotification(input: {
 export function getNotifications(): LocalNotification[] {
   const me = currentDemoActorId();
   const reads = readSetFor(me);
-  const seeded: LocalNotification[] = SEED_NOTIFICATIONS.map((n) => ({ ...n, read: false }));
+  const seeded: LocalNotification[] = SEED_NOTIFICATIONS.map((n) => ({ ...n, read: n.read ?? false }));
   return [...extraNotifications, ...seeded]
     .filter((n) => n.recipientActorId === me)
     .map((n) => ({ ...n, read: n.read || reads.has(n.id) }));

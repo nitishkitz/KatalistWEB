@@ -1,3 +1,5 @@
+import { ARJUN_LISTS, EXISTING_LIST_COVERS } from "@/features/demo/arjun-workspace";
+
 export type ListRole = "owner" | "collaborator" | "view_only";
 export type ListContext = "work" | "home";
 
@@ -32,7 +34,7 @@ export type ListRow = {
   color: string;
 };
 
-export const listFixtures: ListRow[] = [
+const baseListFixtures: ListRow[] = [
   {
     id: "l1",
     name: "Android Release",
@@ -122,4 +124,10 @@ export const listFixtures: ListRow[] = [
     memberCount: 2, thingCount: 6, doneCount: 3, inProgressCount: 1, unread: 0,
     latestActivity: "Mike sorted the tile order", updatedAt: "5h ago", updatedAtIso: "2026-10-05T13:00:00.000Z", color: "bg-orange-500",
   },
+];
+
+/** Base demo Lists (now with covers) plus Arjun's Lists. */
+export const listFixtures: ListRow[] = [
+  ...baseListFixtures.map((l) => (EXISTING_LIST_COVERS[l.id] ? { ...l, coverUrl: l.coverUrl ?? EXISTING_LIST_COVERS[l.id] } : l)),
+  ...ARJUN_LISTS,
 ];

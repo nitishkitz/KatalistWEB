@@ -10,7 +10,7 @@ export const DEMO_ACTOR_BY_KEY: Record<string, { id: string; name: string; initi
   rahul: { id: "p-rahul", name: "Rahul Mehta", initials: "RM", avatarUrl: "/avatars/rahul.jpg" },
   sai: { id: "p-sai", name: "Sai", initials: "SA", avatarUrl: "/avatars/sai.jpg" },
   nithesh: { id: "p-nithesh", name: "Nithesh", initials: "NI", avatarUrl: null },
-  sudheer: { id: "p-sudheer", name: "Sudheer", initials: "SU", avatarUrl: null },
+  sudheer: { id: "p-sudheer", name: "Sudheer", initials: "SU", avatarUrl: "/avatars/sudheer.jpg" },
   rohit: { id: "p-rohit", name: "Rohit", initials: "RO", avatarUrl: null },
 };
 

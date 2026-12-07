@@ -8,6 +8,7 @@
  */
 import type { TeamMember } from "@/features/people/use-team";
 import type { ChatAttachment } from "@/features/lists/use-list-messages";
+import { ARJUN_LIST_MESSAGES, ARJUN_NOTIFICATIONS } from "@/features/demo/arjun-workspace";
 
 const demoUuid = (n: number) => `00000000-de00-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -16,7 +17,7 @@ type RosterSeed = { key: string; name: string; role: string; online?: boolean };
 const ROSTER: RosterSeed[] = [
   { key: "priya", name: "Priya Sharma", role: "Operations Manager", online: true },
   { key: "rahul", name: "Rahul Mehta", role: "Launch Lead", online: true },
-  { key: "arjun", name: "Arjun Mehta", role: "Quality Lead" },
+  { key: "arjun", name: "Arjun Mehta", role: "Product Designer" },
   { key: "sarah", name: "Sarah Kapoor", role: "Marketing Director", online: true },
   { key: "mike", name: "Mike Fernandes", role: "Event Producer" },
   { key: "neha", name: "Neha Rao", role: "Customer Success", online: true },
@@ -76,7 +77,7 @@ const image = (key: string, name: string, size: number): ChatAttachment => ({
 });
 
 /** Seeded list chat, keyed by list id. Lists without an entry start empty. */
-export const SEED_LIST_MESSAGES: Record<string, SeedMessage[]> = {
+const BASE_LIST_MESSAGES: Record<string, SeedMessage[]> = {
   l1: [
     { id: "seed-l1-1", author: "Rahul Mehta", at: minutesAgo(52), body: "Morning! Release checklist is up. @Priya can you take the final pass?" },
     { id: "seed-l1-2", author: "Arjun Mehta", at: minutesAgo(47), body: "QA evidence is attached to the Thing. Two fixes left." },
@@ -109,10 +110,11 @@ export type SeedNotification = {
   at: string;
   thingId?: string;
   type?: string;
+  read?: boolean;
 };
 
 /** Seeded notifications per demo recipient. */
-export const SEED_NOTIFICATIONS: SeedNotification[] = [
+const BASE_NOTIFICATIONS: SeedNotification[] = [
   { id: "seed-n0", recipientActorId: "p-priya", title: "Your morning brief is ready", body: "3 Things need you today, 2 are waiting on others.", at: minutesAgo(3), type: "morning_brief" },
   { id: "seed-n1", recipientActorId: "p-priya", title: "Rahul tossed you a Thing", body: "Approve the final release checklist", at: minutesAgo(6), thingId: "now-more-0", type: "thing_assigned" },
   { id: "seed-n2", recipientActorId: "p-priya", title: "Rahul nudged you", body: "Resolve the checkout analytics gap", at: minutesAgo(18), thingId: "now-more-1", type: "nudged" },
@@ -120,3 +122,7 @@ export const SEED_NOTIFICATIONS: SeedNotification[] = [
   { id: "seed-n4", recipientActorId: "p-priya", title: "New message in Family Trip to Goa", body: "Neha: Flights look cheapest on the 19th", at: minutesAgo(95), type: "list_message" },
   { id: "seed-n5", recipientActorId: "p-priya", title: "Mike sorted a Thing", body: "Pick tiles for the bathroom", at: minutesAgo(240), type: "thing_sorted" },
 ];
+
+export const SEED_LIST_MESSAGES: Record<string, SeedMessage[]> = { ...BASE_LIST_MESSAGES, ...ARJUN_LIST_MESSAGES };
+
+export const SEED_NOTIFICATIONS: SeedNotification[] = [...BASE_NOTIFICATIONS, ...ARJUN_NOTIFICATIONS];

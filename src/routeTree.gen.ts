@@ -49,7 +49,11 @@ import { Route as ApiCodeActivityFeedRouteImport } from './routes/api/code-activ
 import { Route as ApiCodeActivityRefreshRouteImport } from './routes/api/code-activity/refresh'
 import { Route as ApiCodeActivityWorkspaceConfirmRouteImport } from './routes/api/code-activity/workspace-confirm'
 import { Route as ApiCodeActivityWorkspaceSourceRouteImport } from './routes/api/code-activity/workspace-source'
+import { Route as ApiCoeyCapabilitiesRouteImport } from './routes/api/coey/capabilities'
+import { Route as ApiCoeyConversationRouteImport } from './routes/api/coey/conversation'
 import { Route as ApiCoeyInterpretRouteImport } from './routes/api/coey/interpret'
+import { Route as ApiCoeyPrepareThoughtRouteImport } from './routes/api/coey/prepare-thought'
+import { Route as ApiCoeyReferenceImagesRouteImport } from './routes/api/coey/reference-images'
 import { Route as ApiHubNotifyMessageRouteImport } from './routes/api/hub/notify-message'
 import { Route as ApiJobsCodeActivityDrainRouteImport } from './routes/api/jobs/code-activity-drain'
 import { Route as ApiJobsCoeyFollowupsRouteImport } from './routes/api/jobs/coey-followups'
@@ -282,9 +286,29 @@ const ApiCodeActivityWorkspaceSourceRoute =
     path: '/api/code-activity/workspace-source',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCoeyCapabilitiesRoute = ApiCoeyCapabilitiesRouteImport.update({
+  id: '/api/coey/capabilities',
+  path: '/api/coey/capabilities',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCoeyConversationRoute = ApiCoeyConversationRouteImport.update({
+  id: '/api/coey/conversation',
+  path: '/api/coey/conversation',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCoeyInterpretRoute = ApiCoeyInterpretRouteImport.update({
   id: '/api/coey/interpret',
   path: '/api/coey/interpret',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCoeyPrepareThoughtRoute = ApiCoeyPrepareThoughtRouteImport.update({
+  id: '/api/coey/prepare-thought',
+  path: '/api/coey/prepare-thought',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCoeyReferenceImagesRoute = ApiCoeyReferenceImagesRouteImport.update({
+  id: '/api/coey/reference-images',
+  path: '/api/coey/reference-images',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHubNotifyMessageRoute = ApiHubNotifyMessageRouteImport.update({
@@ -456,7 +480,11 @@ export interface FileRoutesByFullPath {
   '/api/code-activity/refresh': typeof ApiCodeActivityRefreshRoute
   '/api/code-activity/workspace-confirm': typeof ApiCodeActivityWorkspaceConfirmRoute
   '/api/code-activity/workspace-source': typeof ApiCodeActivityWorkspaceSourceRoute
+  '/api/coey/capabilities': typeof ApiCoeyCapabilitiesRoute
+  '/api/coey/conversation': typeof ApiCoeyConversationRoute
   '/api/coey/interpret': typeof ApiCoeyInterpretRoute
+  '/api/coey/prepare-thought': typeof ApiCoeyPrepareThoughtRoute
+  '/api/coey/reference-images': typeof ApiCoeyReferenceImagesRoute
   '/api/hub/notify-message': typeof ApiHubNotifyMessageRoute
   '/api/jobs/code-activity-drain': typeof ApiJobsCodeActivityDrainRoute
   '/api/jobs/coey-followups': typeof ApiJobsCoeyFollowupsRoute
@@ -519,7 +547,11 @@ export interface FileRoutesByTo {
   '/api/code-activity/refresh': typeof ApiCodeActivityRefreshRoute
   '/api/code-activity/workspace-confirm': typeof ApiCodeActivityWorkspaceConfirmRoute
   '/api/code-activity/workspace-source': typeof ApiCodeActivityWorkspaceSourceRoute
+  '/api/coey/capabilities': typeof ApiCoeyCapabilitiesRoute
+  '/api/coey/conversation': typeof ApiCoeyConversationRoute
   '/api/coey/interpret': typeof ApiCoeyInterpretRoute
+  '/api/coey/prepare-thought': typeof ApiCoeyPrepareThoughtRoute
+  '/api/coey/reference-images': typeof ApiCoeyReferenceImagesRoute
   '/api/hub/notify-message': typeof ApiHubNotifyMessageRoute
   '/api/jobs/code-activity-drain': typeof ApiJobsCodeActivityDrainRoute
   '/api/jobs/coey-followups': typeof ApiJobsCoeyFollowupsRoute
@@ -586,7 +618,11 @@ export interface FileRoutesById {
   '/api/code-activity/refresh': typeof ApiCodeActivityRefreshRoute
   '/api/code-activity/workspace-confirm': typeof ApiCodeActivityWorkspaceConfirmRoute
   '/api/code-activity/workspace-source': typeof ApiCodeActivityWorkspaceSourceRoute
+  '/api/coey/capabilities': typeof ApiCoeyCapabilitiesRoute
+  '/api/coey/conversation': typeof ApiCoeyConversationRoute
   '/api/coey/interpret': typeof ApiCoeyInterpretRoute
+  '/api/coey/prepare-thought': typeof ApiCoeyPrepareThoughtRoute
+  '/api/coey/reference-images': typeof ApiCoeyReferenceImagesRoute
   '/api/hub/notify-message': typeof ApiHubNotifyMessageRoute
   '/api/jobs/code-activity-drain': typeof ApiJobsCodeActivityDrainRoute
   '/api/jobs/coey-followups': typeof ApiJobsCoeyFollowupsRoute
@@ -654,7 +690,11 @@ export interface FileRouteTypes {
     | '/api/code-activity/refresh'
     | '/api/code-activity/workspace-confirm'
     | '/api/code-activity/workspace-source'
+    | '/api/coey/capabilities'
+    | '/api/coey/conversation'
     | '/api/coey/interpret'
+    | '/api/coey/prepare-thought'
+    | '/api/coey/reference-images'
     | '/api/hub/notify-message'
     | '/api/jobs/code-activity-drain'
     | '/api/jobs/coey-followups'
@@ -717,7 +757,11 @@ export interface FileRouteTypes {
     | '/api/code-activity/refresh'
     | '/api/code-activity/workspace-confirm'
     | '/api/code-activity/workspace-source'
+    | '/api/coey/capabilities'
+    | '/api/coey/conversation'
     | '/api/coey/interpret'
+    | '/api/coey/prepare-thought'
+    | '/api/coey/reference-images'
     | '/api/hub/notify-message'
     | '/api/jobs/code-activity-drain'
     | '/api/jobs/coey-followups'
@@ -783,7 +827,11 @@ export interface FileRouteTypes {
     | '/api/code-activity/refresh'
     | '/api/code-activity/workspace-confirm'
     | '/api/code-activity/workspace-source'
+    | '/api/coey/capabilities'
+    | '/api/coey/conversation'
     | '/api/coey/interpret'
+    | '/api/coey/prepare-thought'
+    | '/api/coey/reference-images'
     | '/api/hub/notify-message'
     | '/api/jobs/code-activity-drain'
     | '/api/jobs/coey-followups'
@@ -844,7 +892,11 @@ export interface RootRouteChildren {
   ApiCodeActivityRefreshRoute: typeof ApiCodeActivityRefreshRoute
   ApiCodeActivityWorkspaceConfirmRoute: typeof ApiCodeActivityWorkspaceConfirmRoute
   ApiCodeActivityWorkspaceSourceRoute: typeof ApiCodeActivityWorkspaceSourceRoute
+  ApiCoeyCapabilitiesRoute: typeof ApiCoeyCapabilitiesRoute
+  ApiCoeyConversationRoute: typeof ApiCoeyConversationRoute
   ApiCoeyInterpretRoute: typeof ApiCoeyInterpretRoute
+  ApiCoeyPrepareThoughtRoute: typeof ApiCoeyPrepareThoughtRoute
+  ApiCoeyReferenceImagesRoute: typeof ApiCoeyReferenceImagesRoute
   ApiHubNotifyMessageRoute: typeof ApiHubNotifyMessageRoute
   ApiJobsCodeActivityDrainRoute: typeof ApiJobsCodeActivityDrainRoute
   ApiJobsCoeyFollowupsRoute: typeof ApiJobsCoeyFollowupsRoute
@@ -1152,11 +1204,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCodeActivityWorkspaceSourceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/coey/capabilities': {
+      id: '/api/coey/capabilities'
+      path: '/api/coey/capabilities'
+      fullPath: '/api/coey/capabilities'
+      preLoaderRoute: typeof ApiCoeyCapabilitiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/coey/conversation': {
+      id: '/api/coey/conversation'
+      path: '/api/coey/conversation'
+      fullPath: '/api/coey/conversation'
+      preLoaderRoute: typeof ApiCoeyConversationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/coey/interpret': {
       id: '/api/coey/interpret'
       path: '/api/coey/interpret'
       fullPath: '/api/coey/interpret'
       preLoaderRoute: typeof ApiCoeyInterpretRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/coey/prepare-thought': {
+      id: '/api/coey/prepare-thought'
+      path: '/api/coey/prepare-thought'
+      fullPath: '/api/coey/prepare-thought'
+      preLoaderRoute: typeof ApiCoeyPrepareThoughtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/coey/reference-images': {
+      id: '/api/coey/reference-images'
+      path: '/api/coey/reference-images'
+      fullPath: '/api/coey/reference-images'
+      preLoaderRoute: typeof ApiCoeyReferenceImagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/hub/notify-message': {
@@ -1396,7 +1476,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCodeActivityRefreshRoute: ApiCodeActivityRefreshRoute,
   ApiCodeActivityWorkspaceConfirmRoute: ApiCodeActivityWorkspaceConfirmRoute,
   ApiCodeActivityWorkspaceSourceRoute: ApiCodeActivityWorkspaceSourceRoute,
+  ApiCoeyCapabilitiesRoute: ApiCoeyCapabilitiesRoute,
+  ApiCoeyConversationRoute: ApiCoeyConversationRoute,
   ApiCoeyInterpretRoute: ApiCoeyInterpretRoute,
+  ApiCoeyPrepareThoughtRoute: ApiCoeyPrepareThoughtRoute,
+  ApiCoeyReferenceImagesRoute: ApiCoeyReferenceImagesRoute,
   ApiHubNotifyMessageRoute: ApiHubNotifyMessageRoute,
   ApiJobsCodeActivityDrainRoute: ApiJobsCodeActivityDrainRoute,
   ApiJobsCoeyFollowupsRoute: ApiJobsCoeyFollowupsRoute,

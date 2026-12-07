@@ -1,3 +1,5 @@
+import { ARJUN_BUCKETS } from "@/features/demo/arjun-workspace";
+
 export type BucketCard = {
   id: string;
   name: string;
@@ -28,7 +30,7 @@ export type BucketCard = {
   }[];
 };
 
-export const bucketFixtures: BucketCard[] = [
+const baseBucketFixtures: BucketCard[] = [
   {
     id: "b1",
     name: "Android Ship Week",
@@ -139,3 +141,6 @@ export const bucketFixtures: BucketCard[] = [
     previews: [],
   },
 ];
+
+/** Base demo Buckets plus Arjun's own. */
+export const bucketFixtures: BucketCard[] = [...baseBucketFixtures, ...ARJUN_BUCKETS];
