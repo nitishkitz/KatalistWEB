@@ -6,8 +6,7 @@ import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rpcSrc = readFileSync(path.join(root, "src/features/things/rpc.ts"), "utf8");
-const sheetSrc = readFileSync(path.join(root, "src/features/things/ThingDetailSheet.tsx"), "utf8");
-const detailSrc = `${sheetSrc}\n${readFileSync(path.join(root, "src/features/things/ThingDetailContent.tsx"), "utf8")}`;
+const detailSrc = readFileSync(path.join(root, "src/features/things/ThingDetailContent.tsx"), "utf8");
 
 function extractExport(name) {
   const start = rpcSrc.indexOf(`export async function ${name}`);

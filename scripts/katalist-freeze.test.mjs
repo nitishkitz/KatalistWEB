@@ -311,9 +311,7 @@ test("Nudge projection uses Court THEIRS and skips unmatched recent history", ()
 });
 
 test("Shred UX awaits mutation and omits holder action", () => {
-  const sheet = readFileSync(new URL("../src/features/things/ThingDetailSheet.tsx", import.meta.url), "utf8");
-  const content = readFileSync(new URL("../src/features/things/ThingDetailContent.tsx", import.meta.url), "utf8");
-  const detail = `${sheet}\n${content}`;
+  const detail = readFileSync(new URL("../src/features/things/ThingDetailContent.tsx", import.meta.url), "utf8");
   assert.match(detail, /caps\?\.canShred/);
   assert.match(detail, /await rpcShred\(thing\.id\)/);
   assert.equal(detail.includes("void rpcShred"), false);

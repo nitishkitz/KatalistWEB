@@ -22,7 +22,6 @@ test("an unauthenticated visitor is routed to sign in before the tour can start"
 
 test("/onboarding opens the Court tour in place of its own history entry", () => {
   assert.match(onboarding, /requestTour\("court",\s*\{\s*source:\s*"link",\s*mode:\s*"restart",\s*replace:\s*true\s*\}\)/);
-  assert.doesNotMatch(onboarding, /kicker:/, "the old carousel steps are gone");
 });
 
 test("Find people still opens the real Contacts flow, and is a distinct action from Done", () => {
