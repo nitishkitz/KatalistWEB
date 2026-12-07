@@ -3,6 +3,7 @@ import {useSession} from "@/hooks/useSession";
 import { readTextAttachment, type FileSource } from "@/domain/coey/file-sources";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { Suspense, lazy, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AtSign, Hash, Layers, List, Paperclip, RotateCw, Sparkles, X } from "lucide-react";
 import { format } from "date-fns";
 import { gsap } from "gsap";
@@ -93,6 +94,7 @@ export function MagicBox({
   listName,
   bucketId: bucketIdProp,
   desktop = false,
+  floatingHost = false,
   extraPeople,
   onThingCreated,
   onCaptureCommitted,
@@ -102,6 +104,9 @@ export function MagicBox({
   /** When set (e.g. global Cmd+K on a Bucket screen), new Things are linked into this bucket after create. */
   bucketId?: string;
   desktop?: boolean;
+  /** Rendered inside a fixed, transformed dock (GlobalMagicBoxHost): the transform would make the
+   *  backdrop's `fixed inset-0` cover only the dock, so it is portaled to the page instead. */
+  floatingHost?: boolean;
   /** Extra @-mention candidates (e.g. the current list's members) merged with
    *  the globally assignable people so mentions like @Rohit resolve. */
   extraPeople?: Person[];
@@ -227,7 +232,8 @@ export function MagicBox({
   const displayedCalculation = calculation ? { input: value, calculation } : !value.trim() && !attachedFiles.length && !references.length && !processingFiles && !failedAttachments.length ? calculationHistory : null;
   // Calculations stay local; all other drafts keep the existing semantic path.
   // There is no Toss/Ask switch: each Send asks when Coey reads a question and tosses otherwise.
-  const composer = useCoeyComposer({ text: value, mode: context, enabled: !isPreviewMode() && !calculation });
+  // While a Coey discussion is open the input is a follow-up, not a Toss: no interpretation calls.
+  const composer = useCoeyComposer({ text: value, mode: context, enabled: !isPreviewMode() && !calculation && !assistantQuestion });
   const plan = composer.plan;
   // An instruction about a Thing the person already has goes to Coey, not into a new Thing.
   const commandToCoey = !isPreviewMode() && isCoeyCommand(value, courtTitles(qc));
@@ -540,6 +546,15 @@ export function MagicBox({
     return (buckets.find((b) => b.name.toLowerCase() === tag) ?? buckets.find((b) => b.name.toLowerCase().includes(tag)))?.id;
   }, [bucketIdProp, bucketTag, buckets]);
 
+  // A discussion keeps the List/Bucket it started in. Typing a #tag or /tag mid-discussion must not
+  // remount the assistant (cancelling the turn and re-asking); it offers a new discussion instead.
+  const [discussionScope, setDiscussionScope] = useState<{ listId?: string; bucketId?: string } | null>(null);
+  useEffect(() => { if (!assistantQuestion) setDiscussionScope(null); }, [assistantQuestion]);
+  const assistantListId = discussionScope ? discussionScope.listId : effectiveListId;
+  const assistantBucketId = discussionScope ? discussionScope.bucketId : effectiveBucketId;
+  const scopeChanged = Boolean(assistantQuestion && discussionScope && (listTag || bucketTag) &&
+    (effectiveListId !== discussionScope.listId || effectiveBucketId !== discussionScope.bucketId));
+
   const checkMentionTrigger = (text: string, cursor: number) => {
     if (calculateMagicBox(text, calculationHistory?.calculation.value)) { setTrigger(null); return; }
     const textBefore = text.slice(0, cursor);
@@ -643,7 +658,7 @@ export function MagicBox({
 
   const mutation = useMutation({
     mutationFn: async (input: { privateCapture?: boolean; selections?: ComposerSelections; calculationNote?: string } = {}): Promise<SendResult> => {
-      if ((assistantQuestion || researchRequest) && !input.privateCapture && !input.calculationNote) return { kind: "ask", question: value.trim(), query: null };
+      if ((assistantQuestion && !input.calculationNote) || (researchRequest && !input.privateCapture && !input.calculationNote)) return { kind: "ask", question: value.trim(), query: null };
       const files = attachedFiles.length > 0 ? attachedFiles : undefined;
       // Live saves upload real attachments after the Thing exists; only files whose
       // original is gone (a restored draft) fall back to the inline file list.
@@ -691,17 +706,26 @@ export function MagicBox({
       const result = await commitCoeyItems(key, items, references.length ? references : undefined);
       const createdIds = result.things.map((t) => t.thing_id);
       const uploadFailed: string[] = [];
-      if (!result.replayed && uploadable.length) {
-        const { uploadThingAttachment } = await import("@/features/things/attachments");
+      if (uploadable.length) {
+        const { fetchRealAttachments, uploadThingAttachment } = await import("@/features/things/attachments");
+        // A replayed commit (the first response was lost) may have uploaded some files already;
+        // uploads are not idempotent, so only send the ones the Thing does not have yet.
+        const existing = result.replayed
+          ? await fetchRealAttachments(createdIds).catch(() => null)
+          : new Map<string, { name: string }[]>();
         for (const thingId of createdIds) {
+          const have = new Set((existing?.get(thingId) ?? []).map((a) => a.name));
           for (const f of uploadable) {
+            if (existing === null) { uploadFailed.push(f.name); continue; }
+            if (have.has(f.name)) continue;
             try { await uploadThingAttachment(thingId, fileObjects.current.get(f.id)!); }
             catch { uploadFailed.push(f.name); }
           }
         }
       }
       const bucketFailedIds: string[] = [];
-      if (effectiveBucketId && !result.replayed && !input.privateCapture) {
+      // add_to_bucket returns the existing link, so a replayed commit still completes the link.
+      if (effectiveBucketId && !input.privateCapture) {
         const links = await Promise.allSettled(createdIds.map((id) => rpcAddToBucket(effectiveBucketId, id)));
         links.forEach((link, index) => { if (link.status === "rejected") bucketFailedIds.push(createdIds[index]!); });
       }
@@ -712,6 +736,7 @@ export function MagicBox({
       if (!isEpochCurrent(qc, mutationContext.epoch)) return;
       if (result.kind === "ask") {
         // Opens the answer, or continues it as a follow-up when it is already open.
+        setDiscussionScope((current) => current ?? { listId: effectiveListId, bucketId: effectiveBucketId });
         setAssistantQuery(result.query ?? null);
         setAssistantQuestion(result.question);
         setAssistantRequestKey((k) => k + 1);
@@ -876,15 +901,21 @@ export function MagicBox({
   return (
     <div className="magic-box-scene relative isolate w-full" data-active={motionFocused} data-reduced-motion={reduceMotion}>
       {/* Keep mounted so both dimming and dismissal can fade, including an empty draft. */}
-      <div
-        data-testid="magic-box-backdrop"
-        aria-hidden="true"
-        className="magic-box-backdrop fixed inset-0 -z-10"
-        onPointerDown={(event) => {
-          event.preventDefault();
-          collapseMagicBox();
-        }}
-      />
+      {(() => {
+        const backdrop = (
+          <div
+            data-testid="magic-box-backdrop"
+            aria-hidden="true"
+            data-active={motionFocused}
+            className={floatingHost ? "magic-box-backdrop fixed inset-0 z-[44]" : "magic-box-backdrop fixed inset-0 -z-10"}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              collapseMagicBox();
+            }}
+          />
+        );
+        return floatingHost && typeof document !== "undefined" ? createPortal(backdrop, document.body) : backdrop;
+      })()}
     <div
       ref={stageRef}
       data-raised={desktop && motionFocused}
@@ -917,7 +948,7 @@ export function MagicBox({
           onClose={() => { setCalculationHistory(null); if (calculation) { setValue(""); composer.reset(); setTrigger(null); } }}
         />
       )}
-      {question && !trigger ? (
+      {question && !trigger && !assistantQuestion ? (
         <MagicBoxClarification
           id={`${suggestionId}-clarification`}
           questionKey={`${draftEntityId}:${value}:${question.check.id}`}
@@ -933,7 +964,7 @@ export function MagicBox({
       </div>
       {assistantQuestion && !displayedCalculation && (
         <MagicBoxAssistant
-          key={`${discussionUser?.id}:${context}:${effectiveListId ?? ""}:${effectiveBucketId ?? ""}`}
+          key={`${discussionUser?.id}:${context}:${assistantListId ?? ""}:${assistantBucketId ?? ""}`}
           files={attachedFiles}
           sources={discussionSources.filter(s=>attachedFiles.some(f=>f.id===s.id))}
           onReadFile={async(id)=>{
@@ -961,8 +992,8 @@ export function MagicBox({
           }}
           question={assistantQuestion}
           requestKey={assistantRequestKey}
-          listId={effectiveListId}
-          bucketId={effectiveBucketId}
+          listId={assistantListId}
+          bucketId={assistantBucketId}
           context={context}
           onOpenThing={openThing}
           query={assistantQuery}
@@ -1548,7 +1579,18 @@ export function MagicBox({
         )}
       </div>
 
-      {value.trim() && !calculation && !isPreviewMode() ? (
+      {scopeChanged ? (
+        <div className="mb-1.5 px-1">
+          <button
+            type="button"
+            className="coey-text-action text-xs"
+            onClick={() => { setAssistantQuestion(""); setAssistantQuery(null); }}
+          >
+            Start a new discussion in {listTag ? `#${listTag}` : `/${bucketTag}`}
+          </button>
+        </div>
+      ) : null}
+      {value.trim() && !calculation && !isPreviewMode() && !assistantQuestion ? (
         <CoeyChips
           plan={commandToCoey && plan ? { ...plan, court: { kind: "answer", rule: "C0a" } } : plan}
           status={interpretationStatus}

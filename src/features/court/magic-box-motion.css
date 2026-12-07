@@ -269,7 +269,8 @@
   pointer-events: none;
   transition: opacity 240ms var(--magic-focus-ease);
 }
-.magic-box-scene[data-active="true"] .magic-box-backdrop {
+.magic-box-scene[data-active="true"] .magic-box-backdrop,
+.magic-box-backdrop[data-active="true"] {
   opacity: 1;
   pointer-events: auto;
 }

@@ -136,3 +136,23 @@ test('Magic Box supports multiline drafts and Shift+Enter never submits', async 
     assert.equal(next.getByLabelText('Magic Box').value, 'Finish the release notes\nInclude the migration checklist');
   } finally { cleanup(); qc.clear(); }
 });
+
+test("inside the global dock the backdrop is portaled to the page, so dimming and click-outside cover the whole screen (review 7 Dec)", async () => {
+  const qc = newClient();
+  const ui = render(h(QueryClientProvider, { client: qc }, h(InteractionBlockerProvider, null,
+    h("section", { style: { transform: "translateX(-50%)" } }, h(MagicBox, { desktop: true, floatingHost: true })))));
+  try {
+    await act(async () => {});
+    const backdrop = document.querySelector('[data-testid="magic-box-backdrop"]');
+    assert.ok(backdrop);
+    assert.equal(backdrop.parentElement, document.body, "not inside the transformed dock");
+    assert.equal(backdrop.closest("section"), null);
+    ui.rerender(h(QueryClientProvider, { client: qc }, h(InteractionBlockerProvider, null,
+      h("section", null, h(MagicBox, { desktop: true })))));
+    await act(async () => {});
+    assert.notEqual(document.querySelector('[data-testid="magic-box-backdrop"]').parentElement, document.body, "without the host it stays in place");
+  } finally {
+    cleanup();
+    qc.clear();
+  }
+});

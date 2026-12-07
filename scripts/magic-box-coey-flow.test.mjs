@@ -1,7 +1,10 @@
 import "./dom-test-setup.mjs";
 import assert from "node:assert/strict";
 import { test, mock } from "node:test";
-import { createElement as h, act } from "react";
+import { createElement as h, act, useEffect } from "react";
+
+let assistantMounts = 0;
+const interpretCalls = [];
 import { render, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { InteractionBlockerProvider } from "@/components/katalist/InteractionBlockerProvider";
@@ -27,7 +30,8 @@ mock.module("@/hooks/useSession", {
   },
 });
 mock.module("@/features/context/use-app-context", { namedExports: { useAppContext: () => ({ context: "work", setContext: async () => {} }) } });
-mock.module("@/features/lists/use-lists", { namedExports: { useLists: () => ({ lists: [] }) } });
+let testLists = [];
+mock.module("@/features/lists/use-lists", { namedExports: { useLists: () => ({ lists: testLists }) } });
 mock.module("@/features/buckets/use-buckets", { namedExports: { useBuckets: () => ({ buckets: [] }) } });
 mock.module("@/lib/session-mode", { namedExports: { isPreviewMode: () => false, isPreviewSession: () => false } });
 mock.module("@/features/court/coey/use-coey-context", {
@@ -52,7 +56,12 @@ mock.module("@/integrations/supabase/client", {
 mock.module("@/features/things/rpc", { namedExports: { rpcCreateThing: async () => ({ id: "x" }), rpcAddToBucket: async () => {}, isUuid: () => true } });
 mock.module("@/features/thing-references/rpc", { namedExports: { rpcAddThingReferences: async () => {} } });
 mock.module("@/features/court/MagicBoxAssistant", {
-  namedExports: { MagicBoxAssistant: ({ question, onClose }) => h("section", { "aria-label": "Magic Box assistant" }, question, h("button", { onClick: onClose }, "Close assistant answer")) },
+  namedExports: {
+    MagicBoxAssistant: function MockAssistant({ question, onClose, listId }) {
+      useEffect(() => { assistantMounts++; }, []);
+      return h("section", { "aria-label": "Magic Box assistant", "data-list": listId ?? "" }, question, h("button", { onClick: onClose }, "Close assistant answer"));
+    },
+  },
 });
 
 const thing = (over) => ({ kind: "task", action: "", participants: [], assign_shape: "none", action_time: null, event_time: null, recurrence: null, pace: null, pace_phrase: null, activity_type: null, mode: "work", waits_on: null, tone_harsh: false, addresses_group: false, question: null, confidence: 0.9, ...over });
@@ -70,8 +79,9 @@ let failNext = false;
 let failuresRemaining = 0;
 mock.module("@/lib/authed-fetch", {
   namedExports: {
-    authedFetch: async (_url, init) => {
+    authedFetch: async (url, init) => {
       const body = JSON.parse(init.body);
+      if (String(url).includes("/api/coey/interpret")) interpretCalls.push(body.text);
       if (failuresRemaining > 0) { failuresRemaining--; throw new TypeError("Temporary network failure"); }
       if (failNext) return new Response(JSON.stringify({ ok: false, schema_version: body.schema_version, request_id: body.request_id, draft_revision: body.draft_revision, reason: "timeout", latency_ms: 1200 }), { status: 200 });
       const things = READINGS[body.text];
@@ -266,4 +276,27 @@ test("one Toss recovers from a transient interpretation failure and creates exac
     assert.equal(ui.getByLabelText("Magic Box").value, "");
     assert.equal(ui.queryByRole("button", { name: "Try again" }), null);
   } finally { failuresRemaining = 0; cleanup(); qc.clear(); }
+});
+
+test("during a Coey discussion the box is a follow-up: no interpretation, no Toss chips, and a #tag never remounts the answer (review 7 Dec, findings 7-8)", async () => {
+  testLists = [{ id: "list-marketing", name: "Marketing" }];
+  const { ui, qc } = mount();
+  rpcCalls.length = 0;
+  try {
+    await type(ui, "Whos on stale other than me");
+    await settle();
+    await act(async () => fireEvent.keyDown(ui.getByLabelText("Magic Box"), { key: "Enter" }));
+    await settle();
+    assert.ok(ui.getByRole("region", { name: "Magic Box assistant" }));
+    const mounts = assistantMounts;
+    interpretCalls.length = 0;
+    await type(ui, "and the #mar");
+    await settle();
+    assert.deepEqual(interpretCalls, [], "follow-up keystrokes do not call /api/coey/interpret");
+    assert.equal(ui.queryByRole("button", { name: /Keep it to myself/i }), null, "no private-capture chip over the conversation");
+    assert.equal(assistantMounts, mounts, "typing a #tag does not remount (cancel and re-ask) the discussion");
+    assert.equal(ui.getByRole("region", { name: "Magic Box assistant" }).dataset.list, "", "the discussion keeps the scope it started in");
+    assert.ok(ui.getByRole("button", { name: "Start a new discussion in #mar" }), "a scope change is offered, not applied");
+    assert.equal(created().length, 0);
+  } finally { testLists = []; cleanup(); qc.clear(); }
 });

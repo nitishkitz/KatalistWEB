@@ -117,7 +117,8 @@ export async function commitCoeyItems(idempotencyKey: string, items: Array<Recor
   });
   if (error) throw new CoeyCommitError(error.message, error.code === "42501", /^(22|23|P0001)/.test(error.code ?? ""));
   const result = data as { things: Array<{ index: number; thing_id: string; group_id: string | null }>; replayed?: boolean };
-  if (references?.length && !result.replayed) {
+  // add_thing_references is ON CONFLICT DO NOTHING, so a replayed commit still completes them.
+  if (references?.length) {
     for (const t of result.things) {
       try {
         await rpcAddThingReferences(t.thing_id, references);

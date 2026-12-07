@@ -54,7 +54,7 @@ export function validateThoughtProposal(
       throw new Error("The suggested assignee could not be verified.");
     const person = people.find((v) => v.id === p.assigneeProfileId)!;
     if (
-      userSource.toLocaleLowerCase().includes(person.name.toLocaleLowerCase()) &&
+      namesPersonExactly(userSource, person.name) &&
       people.filter((v) => v.name.toLocaleLowerCase() === person.name.toLocaleLowerCase())
         .length === 1
     )
@@ -134,4 +134,15 @@ export async function prepareThought(
   const content = body.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error("The draft response was incomplete.");
   return validateThoughtProposal(JSON.parse(content), safe, options.people);
+}
+
+/**
+ * The user must have written the person's name as a whole word ("Raj" does not match "Rajesh").
+ * A generic self label ("Me", "You") never verifies an assignee: it appears in almost any text.
+ */
+function namesPersonExactly(source: string, name: string): boolean {
+  const n = name.trim().toLocaleLowerCase();
+  if (n.length < 2 || n === "me" || n === "you") return false;
+  const escaped = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "u").test(source.toLocaleLowerCase());
 }

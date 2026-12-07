@@ -66,3 +66,13 @@ test("recipient and deadline suggestions require explicit user evidence", () => 
   assert.equal(grounded.assigneeProfileId, "s");
   assert.equal(grounded.dueDate, "2026-12-04");
 });
+
+test("the suggested assignee must be named as a whole word; a self label never verifies (review 7 Dec, finding 12)", () => {
+  const people = [{ id: "raj", name: "Raj" }, { id: "rajesh", name: "Rajesh" }, { id: "me", name: "Me" }];
+  const proposal = (assigneeProfileId) => ({ title: "Send the deck", description: "", assigneeProfileId });
+  const wroteRajesh = [{ role: "user", content: "Rajesh should send the deck" }];
+  assert.equal(validateThoughtProposal(proposal("raj"), wroteRajesh, people).assigneeProfileId, undefined, "Raj is not Rajesh");
+  assert.equal(validateThoughtProposal(proposal("rajesh"), wroteRajesh, people).assigneeProfileId, "rajesh");
+  assert.equal(validateThoughtProposal(proposal("raj"), [{ role: "user", content: "Ask Raj, please." }], people).assigneeProfileId, "raj");
+  assert.equal(validateThoughtProposal(proposal("me"), [{ role: "user", content: "remind me to send the deck" }], people).assigneeProfileId, undefined);
+});

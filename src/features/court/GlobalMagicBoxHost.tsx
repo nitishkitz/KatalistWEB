@@ -143,6 +143,9 @@ export function GlobalMagicBoxHost() {
         listName={listName}
         bucketId={route.bucketId}
         desktop
+        // Only while open: a hidden dock keeps the backdrop inside its hidden section, so it can
+        // never dim or block the page.
+        floatingHost={open}
       />
     </section>,
     document.body,
