@@ -10,8 +10,9 @@ const MAX_PROXIED_BODY_BYTES = 4_000_000;
 
 export function supabaseProxyBase(): string | null {
   if (typeof window === "undefined") return null;
-  const env = import.meta.env as Record<string, string | boolean | undefined>;
-  if (env.VITE_SUPABASE_PROXY === "false") return null;
+  // Read the one public key by name. Reading `import.meta.env` as a whole object makes Vite inline every VITE_ value
+  // into the browser bundle (decision T-29).
+  if (String(import.meta.env.VITE_SUPABASE_PROXY) === "false") return null;
   return `${window.location.origin}/supabase`;
 }
 

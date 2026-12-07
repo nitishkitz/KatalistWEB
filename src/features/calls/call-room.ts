@@ -126,11 +126,14 @@ type PeerSlot = {
   raisedSince: number;
 };
 
-function envStr(key: string): string | undefined {
-  const env = (import.meta.env ?? {}) as Record<string, unknown>;
-  const v = env[key];
+/** A trimmed, non-empty string, or undefined. */
+function cleanEnv(v: unknown): string | undefined {
   return typeof v === "string" && v.trim() ? v.trim() : undefined;
 }
+// Each public key is read by name. Reading `import.meta.env` as a whole object would make Vite inline every VITE_
+// value into the browser bundle (decision T-29).
+const stunUrlsEnv = (): string | undefined => cleanEnv(import.meta.env.VITE_STUN_URLS);
+const forceTurnEnv = (): string | undefined => cleanEnv(import.meta.env.VITE_FORCE_TURN);
 
 /**
  * STUN-only fallback from public, non-secret env. TURN credentials are never read
@@ -138,13 +141,13 @@ function envStr(key: string): string | undefined {
  *   VITE_STUN_URLS  optional, comma-separated (defaults to Google STUN)
  */
 function stunOnlyServers(): RTCIceServer[] {
-  const stun = envStr("VITE_STUN_URLS")?.split(",").map((s) => s.trim()).filter(Boolean);
+  const stun = stunUrlsEnv()?.split(",").map((s) => s.trim()).filter(Boolean);
   return [{ urls: stun && stun.length ? stun : ["stun:stun.l.google.com:19302"] }];
 }
 
 /** Set VITE_FORCE_TURN=1 to force relay-only ICE (useful to verify TURN works). */
 function forceRelay(): boolean {
-  const v = envStr("VITE_FORCE_TURN");
+  const v = forceTurnEnv();
   return v === "1" || v === "true";
 }
 
