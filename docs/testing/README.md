@@ -27,10 +27,23 @@ Started 7 December 2026 on branch `test/full-coverage-20261207` in both reposito
 | web-unit | `tests/unit/**/*.test.mjs` | `npm test` |
 | build gates | `tests/build/**` (typecheck, lint, a production client build checked for leaked secrets; slow, 2–3 min) | `npm run test:build` |
 | backend-sql | `tests/unit/backend/**` (in-memory PGLite with all migrations; no Docker, no network) | `npm test` |
-| web-e2e | `tests/e2e/preview/*.spec.ts` | `KATALIST_INCLUDE_PHONE_VIEWPORT=true npx playwright test` |
+| web-e2e | `tests/e2e/preview/*.spec.ts` (demo personas; Supabase pointed at an unreachable fixture address) | See "Running the browser tests" below |
 | mob-widget | `katalist_mobile/test/**` | `flutter test` |
 | mob-integration | `katalist_mobile/integration_test/**` | `flutter test integration_test -d emulator-5554` (Android emulator `katalist_test_api36`) |
 | manual-device | `docs/testing/manual/*.md` | By hand on a phone |
+
+## Running the browser tests
+
+Demo mode alone is not enough: List chat uploads still go to the Supabase project in `.env.local`.
+Always point Supabase at the unreachable fixture address:
+
+```sh
+VITE_KATALIST_DEMO_MODE=true \
+VITE_SUPABASE_URL=http://127.0.0.1:9 VITE_SUPABASE_PUBLISHABLE_KEY=e2e-fixture-key VITE_SUPABASE_PROJECT_ID=e2e-fixture \
+SUPABASE_URL=http://127.0.0.1:9 SUPABASE_PUBLISHABLE_KEY=e2e-fixture-key SUPABASE_SERVICE_ROLE_KEY=e2e-fixture-key \
+KATALIST_INCLUDE_PHONE_VIEWPORT=true KATALIST_E2E_SERVER_TIMEOUT_MS=300000 \
+npx playwright test tests/e2e/preview
+```
 
 ## Safety rules
 
