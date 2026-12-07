@@ -6,20 +6,20 @@ This ledger tracks migrations that exist in the repository but have not been app
 
 ## Status
 
-The "UAT status" column is based on project notes. Check it with a read-only query before applying anything.
+All ten files are now on UAT (`Katalist_uat`, `jrdsmmiggezrhiakncwc`). #4 to #6 were applied earlier; the other seven were applied on 7 December one at a time with `supabase db query --linked --file`, then checked with a read-only catalog query and an anonymous API call (permission denied, not "function not found"). Production still needs its own approval.
 
 | # | File | Purpose | UAT status | Production |
 |---|---|---|---|---|
-| 1 | `20261016120000_coey_conversation_drafts.sql` | Durable Coey discussions. Its code is still off behind `KATALIST_COEY_CONVERSATION_ENABLED` and `KATALIST_COEY_RETENTION_READY`. | Not applied | Not applied |
-| 2 | `20261021120000_catchup_personal_dues.sql` | Catch Up lists my own due or overdue Things. | Unknown (mobile reads the `overdue` reason) | Not applied |
-| 3 | `20261205120000_profile_tour_state.sql` | Product tour state. The web falls back to localStorage. | Not applied | Not applied |
+| 1 | `20261016120000_coey_conversation_drafts.sql` | Durable Coey discussions. Its code is still off behind `KATALIST_COEY_CONVERSATION_ENABLED` and `KATALIST_COEY_RETENTION_READY`. | Applied (7 Dec) | Not applied |
+| 2 | `20261021120000_catchup_personal_dues.sql` | Catch Up lists my own due or overdue Things. | Applied (7 Dec), then replaced by #9 | Not applied |
+| 3 | `20261205120000_profile_tour_state.sql` | Product tour state. The web falls back to localStorage. | Applied (7 Dec) | Not applied |
 | 4 | `20261206120000_profile_cover_upload.sql` | Profile cover photos. | Applied manually (6 Dec) | Not applied |
 | 5 | `20261207100000_comment_notification_preview.sql` | Comment notification `comment_id` and preview in `payload`. | Applied manually (7 Dec) | Not applied |
 | 6 | `20261207110000_chat_replies_reactions.sql` | Chat replies (`reply_to_message_id`) and `list_message_reactions`. | Applied manually (7 Dec) | Not applied |
-| 7 | `20261207120000_catch_and_start.sql` | Atomic Catch and start, with the owner's importance as the default pace. | Not applied | Not applied |
-| 8 | `20261207120100_device_tokens_delete_own.sql` | Lets sign-out remove the device's push token. | Not applied | Not applied |
-| 9 | `20261207120200_catchup_date_only_dues.sql` | A date-only due is not overdue during its own day. Replaces `list_catchup_moments`, so it requires #2. | Not applied | Not applied |
-| 10 | `20261207120300_list_read_state.sql` | Server-side List and chat read state. | Not applied | Not applied |
+| 7 | `20261207120000_catch_and_start.sql` | Atomic Catch and start, with the owner's importance as the default pace. | Applied (7 Dec) | Not applied |
+| 8 | `20261207120100_device_tokens_delete_own.sql` | Lets sign-out remove the device's push token. | Applied (7 Dec) | Not applied |
+| 9 | `20261207120200_catchup_date_only_dues.sql` | A date-only due is not overdue during its own day. Replaces `list_catchup_moments`, so it requires #2. | Applied (7 Dec) | Not applied |
+| 10 | `20261207120300_list_read_state.sql` | Server-side List and chat read state. | Applied (7 Dec) | Not applied |
 
 ## Apply order
 
