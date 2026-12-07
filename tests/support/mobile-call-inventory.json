@@ -1,0 +1,1256 @@
+{
+ "generated_from": "katalist_mobile/lib via tests/support/mobile-call-inventory.py; regenerate when the mobile data layer changes",
+ "rpcs": {
+  "abandon_pending_attachment": {
+   "params": [
+    "p_client_id",
+    "p_staging_key",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/thing/data/thing_detail_repository.dart:475",
+    "lib/features/toss/data/toss_backend.dart:278"
+   ]
+  },
+  "assign_thing": {
+   "params": [
+    "p_assignee_actor_id",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:390"
+   ]
+  },
+  "block_contact": {
+   "params": [
+    "p_other_profile_id"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:248"
+   ]
+  },
+  "cancel_contact_request": {
+   "params": [
+    "p_request_id"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:242"
+   ]
+  },
+  "cancel_list_meeting": {
+   "params": [
+    "p_meeting_id"
+   ],
+   "sites": [
+    "lib/features/lists/data/lists_feature_repository.dart:304"
+   ]
+  },
+  "cancel_thing": {
+   "params": [
+    "p_reason",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:348"
+   ]
+  },
+  "catch_and_start": {
+   "params": [
+    "p_personal_pace",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:336"
+   ]
+  },
+  "catch_thing": {
+   "params": [
+    "p_personal_pace",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:341"
+   ]
+  },
+  "claim_morning_brief": {
+   "params": [
+    "p_client_timezone",
+    "p_context"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:191"
+   ]
+  },
+  "coey_create_things": {
+   "params": [
+    "p_idempotency_key",
+    "p_items"
+   ],
+   "sites": [
+    "lib/data/repositories/coey_repository.dart:53"
+   ]
+  },
+  "coey_flag_blocker": {
+   "params": [
+    "p_kind",
+    "p_note",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/thing/data/thing_detail_repository.dart:519"
+   ]
+  },
+  "coey_promise": {
+   "params": [
+    "p_promise_at",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/thing/data/thing_detail_repository.dart:516"
+   ]
+  },
+  "coey_resolve_holder": {
+   "params": [
+    "p_holder_profile_id",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/coey/data/coey_gateway.dart:245"
+   ]
+  },
+  "coey_serve_back": {
+   "params": [
+    "p_question",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/thing/data/thing_detail_repository.dart:524"
+   ]
+  },
+  "coey_set_pace": {
+   "params": [
+    "p_pace",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/thing/data/thing_detail_repository.dart:529"
+   ]
+  },
+  "coey_unblock": {
+   "params": [
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/coey/data/coey_gateway.dart:251",
+    "lib/features/thing/data/thing_detail_repository.dart:521"
+   ]
+  },
+  "coey_wrong_person": {
+   "params": [
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/thing/data/thing_detail_repository.dart:526"
+   ]
+  },
+  "create_bucket": {
+   "params": [
+    "p_context",
+    "p_name"
+   ],
+   "sites": [
+    "lib/data/repositories/buckets_repository.dart:58",
+    "lib/features/buckets/data/bucket_work_repository.dart:43"
+   ]
+  },
+  "create_group": {
+   "params": [
+    "p_context",
+    "p_member_ids",
+    "p_name"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:126",
+    "lib/features/team/data/team_hub_repository.dart:183"
+   ]
+  },
+  "create_invitation": {
+   "params": [
+    "p_email"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:282"
+   ]
+  },
+  "create_list": {
+   "params": [
+    "p_context",
+    "p_cover_storage_path",
+    "p_description",
+    "p_name"
+   ],
+   "sites": [
+    "lib/data/repositories/lists_repository.dart:77"
+   ]
+  },
+  "create_list_meeting": {
+   "params": [
+    "p_ends_at",
+    "p_list_id",
+    "p_starts_at",
+    "p_title"
+   ],
+   "sites": [
+    "lib/features/lists/data/lists_feature_repository.dart:296"
+   ]
+  },
+  "create_thing": {
+   "params": [
+    "p_assignee_actor_id",
+    "p_context",
+    "p_due_at",
+    "p_due_has_time",
+    "p_list_id",
+    "p_owner_importance",
+    "p_title"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:416"
+   ]
+  },
+  "delete_bucket": {
+   "params": [
+    "p_bucket_id"
+   ],
+   "sites": [
+    "lib/data/repositories/buckets_repository.dart:63"
+   ]
+  },
+  "disconnect_contact": {
+   "params": [
+    "p_other_profile_id"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:246"
+   ]
+  },
+  "dismiss_breakthrough": {
+   "params": [
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/notifications/data/notification_writes.dart:100"
+   ]
+  },
+  "dismiss_morning_brief": {
+   "params": [
+    "p_client_timezone",
+    "p_context",
+    "p_local_date"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:195"
+   ]
+  },
+  "doorman_mark_presented": {
+   "params": [
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/court/data/doorman_data.dart:85"
+   ]
+  },
+  "find_person_for_connect": {
+   "params": [
+    "p_query"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:139",
+    "lib/features/team/data/team_hub_repository.dart:268"
+   ]
+  },
+  "get_bucket_progress": {
+   "params": [
+    "p_bucket_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/buckets_repository.dart:36",
+    "lib/features/thing/data/thing_detail_repository.dart:410"
+   ]
+  },
+  "get_calendars": {
+   "params": [
+    "p_profile_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:322",
+    "lib/features/thing/data/thing_detail_repository.dart:118",
+    "lib/features/toss/data/toss_backend.dart:175",
+    "lib/features/you/data/you_repository.dart:254"
+   ]
+  },
+  "get_hub_conversation_page": {
+   "params": [
+    "p_context",
+    "p_cursor_at",
+    "p_cursor_id",
+    "p_limit"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:85",
+    "lib/features/lists/data/lists_feature_repository.dart:69",
+    "lib/features/team/data/team_hub_repository.dart:81"
+   ]
+  },
+  "get_hub_unread_counts": {
+   "params": [
+    "p_last_reads",
+    "p_list_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:98",
+    "lib/features/lists/data/lists_feature_repository.dart:79",
+    "lib/features/lists/data/lists_feature_repository.dart:193",
+    "lib/features/team/data/team_hub_repository.dart:127"
+   ]
+  },
+  "get_list_overview_counts": {
+   "params": [
+    "p_list_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/lists_repository.dart:48",
+    "lib/features/lists/data/lists_feature_repository.dart:185",
+    "lib/features/thing/data/thing_detail_repository.dart:359"
+   ]
+  },
+  "get_my_upcoming_meetings": {
+   "params": [
+    "p_within_hours"
+   ],
+   "sites": [
+    "lib/features/calls/data/calls_backend.dart:210"
+   ]
+  },
+  "get_or_create_dm": {
+   "params": [
+    "p_context",
+    "p_other_profile_id"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:118",
+    "lib/features/team/data/team_hub_repository.dart:171"
+   ]
+  },
+  "get_thing_overview_stats": {
+   "params": [
+    "p_context",
+    "p_last_reads",
+    "p_thing_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:302",
+    "lib/features/thing/data/thing_detail_repository.dart:141"
+   ]
+  },
+  "get_thing_references": {
+   "params": [
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/thing/data/thing_detail_repository.dart:316"
+   ]
+  },
+  "get_trophy_activity_stats": {
+   "params": [
+    "p_timezone"
+   ],
+   "sites": [
+    "lib/features/moments/state/moment_data.dart:101",
+    "lib/features/you/data/you_repository.dart:129"
+   ]
+  },
+  "list_assignable_people": {
+   "params": [],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:59",
+    "lib/features/notifications/data/notification_targets.dart:134",
+    "lib/features/thing/data/thing_detail_repository.dart:429"
+   ]
+  },
+  "list_catchup_moments": {
+   "params": [],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:184"
+   ]
+  },
+  "list_list_roster": {
+   "params": [
+    "p_list_id"
+   ],
+   "sites": [
+    "lib/data/repositories/lists_repository.dart:72"
+   ]
+  },
+  "list_my_blocks": {
+   "params": [],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:258"
+   ]
+  },
+  "list_my_sessions": {
+   "params": [],
+   "sites": [
+    "lib/features/you/data/you_repository.dart:242"
+   ]
+  },
+  "list_nudgeable_things": {
+   "params": [],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:402"
+   ]
+  },
+  "list_visible_identities": {
+   "params": [],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:54",
+    "lib/features/coey/data/coey_gateway.dart:227",
+    "lib/features/notifications/data/notification_targets.dart:121",
+    "lib/features/toss/data/toss_backend.dart:152"
+   ]
+  },
+  "mark_all_notifications_read": {
+   "params": [],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:167"
+   ]
+  },
+  "mark_list_read": {
+   "params": [
+    "p_list_id"
+   ],
+   "sites": [
+    "lib/features/lists/data/lists_feature_repository.dart:432"
+   ]
+  },
+  "mark_notification_read": {
+   "params": [
+    "p_notification_id"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:165"
+   ]
+  },
+  "my_connect_handle": {
+   "params": [],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:274"
+   ]
+  },
+  "my_list_read_state": {
+   "params": [],
+   "sites": [
+    "lib/features/lists/data/lists_feature_repository.dart:420"
+   ]
+  },
+  "nudge_thing": {
+   "params": [
+    "p_reason",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:397"
+   ]
+  },
+  "pin_list_message": {
+   "params": [
+    "p_message_id",
+    "p_pinned"
+   ],
+   "sites": [
+    "lib/data/repositories/lists_repository.dart:234"
+   ]
+  },
+  "reassign_thing": {
+   "params": [
+    "p_new_assignee_actor_id",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:393"
+   ]
+  },
+  "record_check_dismissal": {
+   "params": [
+    "p_check_id"
+   ],
+   "sites": [
+    "lib/features/toss/data/toss_backend.dart:194"
+   ]
+  },
+  "remove_from_bucket": {
+   "params": [
+    "p_bucket_id",
+    "p_list_id",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/buckets_repository.dart:75"
+   ]
+  },
+  "rename_bucket": {
+   "params": [
+    "p_bucket_id",
+    "p_name"
+   ],
+   "sites": [
+    "lib/data/repositories/buckets_repository.dart:61"
+   ]
+  },
+  "reopen_thing": {
+   "params": [
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:358"
+   ]
+  },
+  "reserve_thing_attachment": {
+   "params": [
+    "p_client_id",
+    "p_file_name",
+    "p_staging_key",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/thing/data/thing_detail_repository.dart:459",
+    "lib/features/toss/data/toss_backend.dart:257"
+   ]
+  },
+  "resolve_actor_identities": {
+   "params": [
+    "p_actor_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:281",
+    "lib/features/buckets/data/bucket_work_repository.dart:109",
+    "lib/features/thing/data/thing_detail_repository.dart:69",
+    "lib/features/thing/data/thing_detail_repository.dart:167",
+    "lib/features/you/data/you_repository.dart:217"
+   ]
+  },
+  "resolve_list_names": {
+   "params": [
+    "p_list_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:287",
+    "lib/features/thing/data/thing_detail_repository.dart:75"
+   ]
+  },
+  "resolve_profile_identities": {
+   "params": [
+    "p_profile_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:71"
+   ]
+  },
+  "respond_contact_request": {
+   "params": [
+    "p_accept",
+    "p_request_id"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:136",
+    "lib/features/team/data/team_hub_repository.dart:240"
+   ]
+  },
+  "restore_for_me": {
+   "params": [
+    "p_object_id",
+    "p_object_type"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:387",
+    "lib/features/you/data/you_repository.dart:186"
+   ]
+  },
+  "revoke_invitation": {
+   "params": [
+    "p_id"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:293"
+   ]
+  },
+  "revoke_my_session": {
+   "params": [
+    "p_session_id"
+   ],
+   "sites": [
+    "lib/features/you/data/you_repository.dart:247"
+   ]
+  },
+  "send_contact_request": {
+   "params": [
+    "p_addressee_profile_id"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:133",
+    "lib/features/team/data/team_hub_repository.dart:237"
+   ]
+  },
+  "set_bucket_pinned": {
+   "params": [
+    "p_bucket_id",
+    "p_pinned"
+   ],
+   "sites": [
+    "lib/data/repositories/buckets_repository.dart:66"
+   ]
+  },
+  "set_due": {
+   "params": [
+    "p_due_at",
+    "p_due_has_time",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:368"
+   ]
+  },
+  "set_list_cover": {
+   "params": [
+    "p_cover_storage_path",
+    "p_list_id"
+   ],
+   "sites": [
+    "lib/features/lists/data/lists_feature_repository.dart:249"
+   ]
+  },
+  "set_list_description": {
+   "params": [
+    "p_description",
+    "p_list_id"
+   ],
+   "sites": [
+    "lib/data/repositories/lists_repository.dart:89"
+   ]
+  },
+  "set_my_calendar": {
+   "params": [
+    "p_calendar"
+   ],
+   "sites": [
+    "lib/features/you/data/you_repository.dart:262"
+   ]
+  },
+  "set_my_court_lane": {
+   "params": [
+    "p_lane",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:376"
+   ]
+  },
+  "set_owner_importance": {
+   "params": [
+    "p_owner_importance",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:366"
+   ]
+  },
+  "set_personal_pace": {
+   "params": [
+    "p_personal_pace",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:363"
+   ]
+  },
+  "set_thing_description": {
+   "params": [
+    "p_document",
+    "p_expected_revision",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/coey/data/coey_gateway.dart:211",
+    "lib/features/thing/data/thing_detail_repository.dart:492"
+   ]
+  },
+  "set_work_status": {
+   "params": [
+    "p_thing_id",
+    "p_work_status"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:342"
+   ]
+  },
+  "shred_for_me": {
+   "params": [
+    "p_object_id",
+    "p_object_type"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:384"
+   ]
+  },
+  "snooze_breakthrough": {
+   "params": [
+    "p_snoozed_until",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/features/court/data/doorman_data.dart:97"
+   ]
+  },
+  "snooze_thing": {
+   "params": [
+    "p_snoozed_until",
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:379"
+   ]
+  },
+  "sort_thing": {
+   "params": [
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:345"
+   ]
+  },
+  "surface_catchup_moment": {
+   "params": [
+    "p_moment_key"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:187"
+   ]
+  },
+  "unblock_contact": {
+   "params": [
+    "p_other_profile_id"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:252"
+   ]
+  },
+  "unread_notification_count": {
+   "params": [],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:161"
+   ]
+  },
+  "unsnooze_thing": {
+   "params": [
+    "p_thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:381"
+   ]
+  }
+ },
+ "tables": {
+  "actors": {
+   "columns": [
+    "id",
+    "profile_id"
+   ],
+   "sites": [
+    "lib/data/repositories/session_scope.dart:17"
+   ]
+  },
+  "bucket_items": {
+   "columns": [
+    "bucket_id",
+    "list_id",
+    "position",
+    "thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/buckets_repository.dart:29",
+    "lib/features/buckets/data/bucket_work_repository.dart:52",
+    "lib/features/thing/data/thing_detail_repository.dart:390"
+   ]
+  },
+  "bucket_note_attachments": {
+   "columns": [
+    "byte_size",
+    "created_at",
+    "deleted_at",
+    "file_name",
+    "id",
+    "mime_type",
+    "note_id",
+    "owner_profile_id",
+    "storage_path"
+   ],
+   "sites": [
+    "lib/features/buckets/data/bucket_work_repository.dart:214",
+    "lib/features/buckets/data/bucket_work_repository.dart:315",
+    "lib/features/buckets/data/bucket_work_repository.dart:337"
+   ]
+  },
+  "bucket_note_links": {
+   "columns": [
+    "id",
+    "list_id",
+    "note_id",
+    "relation",
+    "target_id",
+    "target_kind",
+    "thing_id"
+   ],
+   "sites": [
+    "lib/features/buckets/data/bucket_work_repository.dart:207",
+    "lib/features/buckets/data/bucket_work_repository.dart:293",
+    "lib/features/buckets/data/bucket_work_repository.dart:301",
+    "lib/features/buckets/data/bucket_work_repository.dart:311"
+   ]
+  },
+  "bucket_notes": {
+   "columns": [
+    "author_profile_id",
+    "body",
+    "bucket_id",
+    "content_json",
+    "created_at",
+    "deleted_at",
+    "id",
+    "pinned_at",
+    "plain_text",
+    "revision",
+    "title",
+    "updated_at"
+   ],
+   "sites": [
+    "lib/features/buckets/data/bucket_work_repository.dart:164",
+    "lib/features/buckets/data/bucket_work_repository.dart:174",
+    "lib/features/buckets/data/bucket_work_repository.dart:277",
+    "lib/features/buckets/data/bucket_work_repository.dart:240",
+    "lib/features/buckets/data/bucket_work_repository.dart:265",
+    "lib/features/buckets/data/bucket_work_repository.dart:287",
+    "lib/features/buckets/data/bucket_work_repository.dart:289"
+   ]
+  },
+  "buckets": {
+   "columns": [
+    "archived_at",
+    "context",
+    "id",
+    "name",
+    "owner_profile_id",
+    "pinned_at"
+   ],
+   "sites": [
+    "lib/data/repositories/buckets_repository.dart:18",
+    "lib/features/thing/data/thing_detail_repository.dart:397"
+   ]
+  },
+  "call_rings": {
+   "columns": [
+    "created_at",
+    "expires_at",
+    "recipient_profile_id"
+   ],
+   "sites": [
+    "lib/features/calls/data/calls_backend.dart:217"
+   ]
+  },
+  "coey_check_dismissals": {
+   "columns": [
+    "check_id",
+    "count"
+   ],
+   "sites": [
+    "lib/features/toss/data/toss_backend.dart:182"
+   ]
+  },
+  "contact_requests": {
+   "columns": [
+    "addressee_profile_id",
+    "created_at",
+    "id",
+    "requester_profile_id",
+    "status"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:192"
+   ]
+  },
+  "device_tokens": {
+   "columns": [
+    "profile_id",
+    "token"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:171",
+    "lib/data/repositories/people_repository.dart:174"
+   ]
+  },
+  "doorman_state": {
+   "columns": [
+    "breakthrough_reason",
+    "dismissed_at",
+    "id",
+    "snoozed_until",
+    "thing_id"
+   ],
+   "sites": [
+    "lib/features/court/data/doorman_data.dart:54"
+   ]
+  },
+  "hub_files": {
+   "columns": [
+    "created_at",
+    "created_by",
+    "deleted_at",
+    "id",
+    "is_folder",
+    "list_id",
+    "mime",
+    "name",
+    "parent_id",
+    "pinned_at",
+    "size",
+    "storage_path"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:299",
+    "lib/features/team/data/team_hub_repository.dart:343",
+    "lib/features/team/data/team_hub_repository.dart:364",
+    "lib/features/team/data/team_hub_repository.dart:382",
+    "lib/features/team/data/team_hub_repository.dart:387",
+    "lib/features/team/data/team_hub_repository.dart:391",
+    "lib/features/team/data/team_hub_repository.dart:395"
+   ]
+  },
+  "invitations": {
+   "columns": [
+    "created_at",
+    "email",
+    "id",
+    "status",
+    "token"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:202"
+   ]
+  },
+  "list_meetings": {
+   "columns": [
+    "cancelled_at",
+    "created_by",
+    "ends_at",
+    "id",
+    "list_id",
+    "starts_at",
+    "title"
+   ],
+   "sites": [
+    "lib/features/lists/data/lists_feature_repository.dart:281"
+   ]
+  },
+  "list_members": {
+   "columns": [
+    "list_id",
+    "profile_id",
+    "role"
+   ],
+   "sites": [
+    "lib/features/lists/data/lists_feature_repository.dart:63",
+    "lib/features/team/data/team_hub_repository.dart:92",
+    "lib/features/team/data/team_hub_repository.dart:152",
+    "lib/features/thing/data/thing_detail_repository.dart:366"
+   ]
+  },
+  "list_message_reactions": {
+   "columns": [
+    "emoji",
+    "list_id",
+    "message_id",
+    "profile_id"
+   ],
+   "sites": [
+    "lib/data/repositories/lists_repository.dart:208",
+    "lib/data/repositories/lists_repository.dart:223",
+    "lib/data/repositories/lists_repository.dart:226"
+   ]
+  },
+  "list_messages": {
+   "columns": [
+    "attachment",
+    "author_profile_id",
+    "body",
+    "created_at",
+    "deleted_at",
+    "id",
+    "kind",
+    "list_id",
+    "mentioned_profile_ids",
+    "pinned_at",
+    "reply_to_message_id",
+    "thing_reference_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/lists_repository.dart:112",
+    "lib/data/repositories/lists_repository.dart:169",
+    "lib/data/repositories/lists_repository.dart:195",
+    "lib/data/repositories/lists_repository.dart:157",
+    "lib/features/calls/data/calls_backend.dart:233",
+    "lib/features/calls/data/calls_backend.dart:179",
+    "lib/features/lists/data/lists_feature_repository.dart:316",
+    "lib/features/lists/data/lists_feature_repository.dart:342",
+    "lib/features/team/data/team_hub_repository.dart:306"
+   ]
+  },
+  "lists": {
+   "columns": [
+    "archived_at",
+    "context",
+    "cover_storage_path",
+    "description",
+    "id",
+    "kind",
+    "name",
+    "owner_profile_id",
+    "updated_at"
+   ],
+   "sites": [
+    "lib/data/repositories/lists_repository.dart:30",
+    "lib/features/buckets/data/bucket_work_repository.dart:61",
+    "lib/features/calls/data/calls_backend.dart:196",
+    "lib/features/lists/data/lists_feature_repository.dart:175",
+    "lib/features/notifications/data/notification_targets.dart:88",
+    "lib/features/team/data/team_hub_repository.dart:148",
+    "lib/features/thing/data/thing_detail_repository.dart:355"
+   ]
+  },
+  "notification_prefs": {
+   "columns": [
+    "profile_id",
+    "quiet_end",
+    "quiet_start",
+    "updated_at"
+   ],
+   "sites": [
+    "lib/features/moments/state/moment_data.dart:68",
+    "lib/features/moments/state/moment_data.dart:80"
+   ]
+  },
+  "notifications": {
+   "columns": [
+    "actor_id",
+    "body",
+    "created_at",
+    "id",
+    "kind",
+    "list_id",
+    "payload",
+    "read_at",
+    "thing_id",
+    "title"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:150"
+   ]
+  },
+  "nudges": {
+   "columns": [
+    "created_at",
+    "id",
+    "reason",
+    "thing_id",
+    "to_actor_id"
+   ],
+   "sites": [
+    "lib/features/court/data/nudges_data.dart:67",
+    "lib/features/notifications/data/brief_data.dart:154"
+   ]
+  },
+  "profile_object_state": {
+   "columns": [
+    "object_id",
+    "object_type",
+    "shredded_at"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:229",
+    "lib/features/court/data/doorman_data.dart:62",
+    "lib/features/thing/data/thing_detail_repository.dart:102",
+    "lib/features/you/data/you_repository.dart:142"
+   ]
+  },
+  "profiles": {
+   "columns": [
+    "active_context",
+    "avatar_url",
+    "coey_presence",
+    "cover_theme",
+    "cover_url",
+    "created_at",
+    "display_name",
+    "email",
+    "id",
+    "occupation",
+    "phone_e164",
+    "timezone"
+   ],
+   "sites": [
+    "lib/data/repositories/people_repository.dart:21",
+    "lib/data/repositories/people_repository.dart:30",
+    "lib/data/repositories/people_repository.dart:38",
+    "lib/features/moments/state/moment_data.dart:33",
+    "lib/features/moments/state/moment_data.dart:47",
+    "lib/features/you/data/you_repository.dart:278",
+    "lib/features/you/data/you_repository.dart:303",
+    "lib/features/you/data/you_repository.dart:284",
+    "lib/features/you/data/you_repository.dart:294",
+    "lib/features/you/data/you_repository.dart:319",
+    "lib/features/you/data/you_repository.dart:324"
+   ]
+  },
+  "public_identities": {
+   "columns": [
+    "avatar_url",
+    "display_name",
+    "id",
+    "occupation"
+   ],
+   "sites": [
+    "lib/features/team/data/team_hub_repository.dart:40",
+    "lib/features/team/data/team_hub_repository.dart:57"
+   ]
+  },
+  "thing_attachments": {
+   "columns": [
+    "byte_size",
+    "created_at",
+    "file_name",
+    "id",
+    "mime_type",
+    "storage_key",
+    "thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/thing_repository.dart:114"
+   ]
+  },
+  "thing_comments": {
+   "columns": [
+    "author_actor_id",
+    "body",
+    "client_token",
+    "created_at",
+    "deleted_at",
+    "id",
+    "thing_id",
+    "thing_reference_ids"
+   ],
+   "sites": [
+    "lib/data/repositories/thing_repository.dart:88",
+    "lib/features/notifications/data/brief_data.dart:134",
+    "lib/features/thing/data/thing_detail_repository.dart:188"
+   ]
+  },
+  "thing_court_placement": {
+   "columns": [
+    "assignee_actor_id",
+    "lane",
+    "thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:210",
+    "lib/features/buckets/data/bucket_work_repository.dart:97",
+    "lib/features/thing/data/thing_detail_repository.dart:82"
+   ]
+  },
+  "thing_schedules": {
+   "columns": [
+    "thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:220",
+    "lib/features/thing/data/thing_detail_repository.dart:90"
+   ]
+  },
+  "thing_snooze": {
+   "columns": [
+    "snoozed_until",
+    "thing_id"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:224",
+    "lib/features/thing/data/thing_detail_repository.dart:93"
+   ]
+  },
+  "things": {
+   "columns": [
+    "acknowledgement",
+    "assignee_personal_pace",
+    "cancelled_at",
+    "caught_at",
+    "context",
+    "created_at",
+    "creator_actor_id",
+    "current_assignee_actor_id",
+    "description_document",
+    "description_revision",
+    "description_updated_at",
+    "description_updated_by",
+    "due_at",
+    "due_has_time",
+    "id",
+    "list_id",
+    "notes",
+    "owner_actor_id",
+    "owner_importance",
+    "reference_number",
+    "sorted_at",
+    "title",
+    "updated_at",
+    "work_status"
+   ],
+   "sites": [
+    "lib/data/repositories/court_repository.dart:186",
+    "lib/data/repositories/thing_repository.dart:35",
+    "lib/features/buckets/data/bucket_work_repository.dart:84",
+    "lib/features/court/data/doorman_data.dart:78",
+    "lib/features/notifications/data/notification_targets.dart:85",
+    "lib/features/thing/data/thing_detail_repository.dart:55",
+    "lib/features/thing/data/thing_detail_repository.dart:292",
+    "lib/features/you/data/you_repository.dart:202"
+   ]
+  }
+ },
+ "realtime_tables": [
+  "things",
+  "thing_court_placement",
+  "thing_attachments",
+  "thing_comments",
+  "thing_activity",
+  "nudges",
+  "notifications",
+  "list_messages",
+  "list_message_reactions",
+  "lists",
+  "buckets",
+  "bucket_items",
+  "bucket_notes",
+  "list_members",
+  "list_meetings",
+  "profile_object_state"
+ ],
+ "unresolved": [
+  "lib/data/db/supabase_db.dart:57 rpc 'function, params: params'"
+ ]
+}
