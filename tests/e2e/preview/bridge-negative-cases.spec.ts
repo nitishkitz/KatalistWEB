@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
  * expired/revoked/wrong-recipient/wrong-session/terminal/unrelated-Thing,
  * plus the new client_token idempotency migration) is already covered
  * against a real Postgres-compatible engine by T14's
- * `scripts/bridge-authorization-sql.test.mjs`. This complements that with
+ * `tests/unit/bridge-authorization-sql.test.mjs`. This complements that with
  * the CLIENT route's own error handling for a few more malformed/unknown
  * token shapes beyond `smoke.spec.ts`'s single too-short case -- proving
  * the SAME safe, generic message renders regardless of which invalid

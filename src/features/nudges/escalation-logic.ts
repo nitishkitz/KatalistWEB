@@ -1,7 +1,7 @@
 /**
  * Pure decision logic for the Coey escalation ladder, frequency caps, streaks
  * and quiet hours. Framework-free and side-effect-free so it can be unit-tested
- * (scripts/nudge-escalation.test.mjs) and reused client-side (staleness tint).
+ * (tests/unit/nudge-escalation.test.mjs) and reused client-side (staleness tint).
  *
  * The Supabase engine (supabase/migrations/…_nudge_escalation.sql and the daily
  * maintenance RPC) mirrors these exact thresholds — keep the two in lockstep.

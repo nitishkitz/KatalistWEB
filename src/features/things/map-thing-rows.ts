@@ -201,7 +201,7 @@ export async function mapDbThingRows(
   // serialized *latency* (they overlap instead of queuing one after
   // another); it does not reduce request *volume* — the same calls still
   // happen, and more of them can now be in flight at once. See
-  // scripts/map-thing-rows-concurrency.test.mjs for a deterministic
+  // tests/unit/map-thing-rows-concurrency.test.mjs for a deterministic
   // (event-order, not wall-clock) proof that all four start before any
   // of them resolves.
   const [people, listNames, commentCountsResult, attachmentResult, schedules, courtLanes] = await Promise.all([

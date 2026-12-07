@@ -31,7 +31,7 @@ async function fetchListsByIds(
 
 /**
  * Kept in its own module (no React/JSX imports) so it's importable from a
- * plain Node test — see scripts/fetch-bucket-items-concurrency.test.mjs —
+ * plain Node test — see tests/unit/fetch-bucket-items-concurrency.test.mjs —
  * without pulling in use-bucket-items.ts's transitive React-hook/JSX
  * dependency graph (useAppContext -> AppContextProvider.tsx breaks the
  * plain Node test runner; same reason fetchCourt/fetchBuckets moved out

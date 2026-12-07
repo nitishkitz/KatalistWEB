@@ -25,10 +25,10 @@ import { test, expect } from "@playwright/test";
  * from a rapid double-click -- and leaves the Catch/pace/comment/Sort
  * transition sequence itself to the many existing real-component/hook
  * tests that already exercise it directly and deterministically:
- * `scripts/run-thing-action.test.mjs` (Catch/Sort dedup, cross-surface
- * claim), `scripts/thing-detail-comment-draft-failure.test.mjs` (comment
- * send/draft), `scripts/magic-box-destination-race.test.mjs` and
- * `scripts/magic-box-capture-ux.test.mjs` (capture itself).
+ * `tests/unit/run-thing-action.test.mjs` (Catch/Sort dedup, cross-surface
+ * claim), `tests/unit/thing-detail-comment-draft-failure.test.mjs` (comment
+ * send/draft), `tests/unit/magic-box-destination-race.test.mjs` and
+ * `tests/unit/magic-box-capture-ux.test.mjs` (capture itself).
  */
 
 const signInAsFirstDemoPersona = signInPreview;

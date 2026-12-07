@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 /**
  * Manual QA workspace, end to end, against the isolated in-memory PREVIEW adapter only.
  * It proves UI wiring and workflow rules; it does NOT prove the database, RLS or the vault (see
- * scripts/qa-schema-sql.test.mjs, scripts/qa-vault.test.mjs and the staging gate for those).
+ * tests/unit/qa-schema-sql.test.mjs, tests/unit/qa-vault.test.mjs and the staging gate for those).
  * Set QA_CAPTURE_DIR to also write screenshots for the completion report.
  */
 const CAPTURE = process.env.QA_CAPTURE_DIR;

@@ -15,8 +15,8 @@ async function expectNoPageOverflow(page: Page, label: string) {
 }
 
 // Preview sessions must never read or write the shared design tables, so the tab shows an explicit
-// unavailable state. Real library behavior is covered by scripts/designs-ui.test.mjs (jsdom) and
-// scripts/design-resources-sql.test.mjs (database rules); it needs a signed-in staging account.
+// unavailable state. Real library behavior is covered by tests/unit/designs-ui.test.mjs (jsdom) and
+// tests/unit/design-resources-sql.test.mjs (database rules); it needs a signed-in staging account.
 test("Designs tab is reachable by keyboard, isolated in preview, and leaves other tabs working", async ({ page }) => {
   test.skip(!(await signInAsDemo(page)), "VITE_KATALIST_DEMO_MODE is not enabled");
   await page.goto("/lists");

@@ -53,5 +53,5 @@ supabase db query --linked --file supabase/migrations/20261207120000_catch_and_s
 Afterwards, run the database tests locally. They replay every migration into PGlite:
 
 ```sh
-node --experimental-strip-types --experimental-test-module-mocks --experimental-loader ./scripts/alias-loader.mjs --test scripts/review-2d-sql.test.mjs
+node --experimental-strip-types --experimental-test-module-mocks --experimental-loader ./scripts/alias-loader.mjs --test tests/unit/review-2d-sql.test.mjs
 ```

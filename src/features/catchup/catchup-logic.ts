@@ -1,6 +1,6 @@
 /**
  * Pure, framework-free decision logic for Catch Up. Kept side-effect-free so it
- * can be unit-tested (scripts/catchup-logic.test.mjs) and reused by both the
+ * can be unit-tested (tests/unit/catchup-logic.test.mjs) and reused by both the
  * live and demo/preview data paths.
  *
  * The Supabase RPC (supabase/migrations/…_catchup.sql, list_catchup_moments)

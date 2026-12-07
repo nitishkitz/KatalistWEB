@@ -14,7 +14,7 @@ export type SummaryResult =
 /**
  * The data boundary the Code Activity UI reads through. The app runtime has no adapter yet: the live
  * adapter arrives in a later, separately reviewed task. The fixture-backed "preview" adapter lives under
- * scripts/fixtures and is used by tests only, never imported from src.
+ * tests/support/fixtures and is used by tests only, never imported from src.
  */
 export interface CodeActivityAdapter {
   readonly source: "preview" | "live";

@@ -2,7 +2,7 @@
 
 Read-only GitHub activity for a List: pull requests, pushes, files, patches and checks, with optional Coey drafts and
 confirmed Thing creation. **Development-only in the UI and off in every database gate by default.** No mock data exists in
-the runtime; fixtures and the old preview harness live in `scripts/fixtures/code-activity/` and are used by tests only.
+the runtime; fixtures and the old preview harness live in `tests/support/fixtures/code-activity/` and are used by tests only.
 
 The plan, contracts, SQL drafts, tests and the release runbook are in `output/code-activity-execution/` (start with
 `runbook.md`, which also lists what has never been run). The SQL there is **not applied** and is not in `supabase/migrations/`.

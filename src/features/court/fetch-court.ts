@@ -7,7 +7,7 @@ import { withReadDeadline, READ_DEADLINE_MS } from "@/lib/read-request";
 
 /**
  * Kept in its own module (no React/JSX imports) so it's importable from a
- * plain Node test — see scripts/use-court-concurrency.test.mjs — without
+ * plain Node test — see tests/unit/use-court-concurrency.test.mjs — without
  * pulling in use-court.ts's transitive React-hook/JSX dependency graph.
  */
 export async function fetchCourt(

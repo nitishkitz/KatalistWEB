@@ -64,7 +64,7 @@ test.describe("Morning Brief: real backend isolation", () => {
 // called exactly once in the shared `CourtPage` ancestor (not once per
 // breakpoint branch, which would have raced two independent auto-claim
 // attempts against the same daily scope -- see the DOM-level mount-count
-// proof in `scripts/court-mobile-morning-brief.test.mjs`) and threaded down
+// proof in `tests/unit/court-mobile-morning-brief.test.mjs`) and threaded down
 // to both `CourtDesktop` and this mobile block, which now renders its own
 // `CatchUpBanner` + `CatchUpOverlay`.
 const LG_BREAKPOINT_PX = 1024;

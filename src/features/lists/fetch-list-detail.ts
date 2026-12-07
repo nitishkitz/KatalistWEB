@@ -8,7 +8,7 @@ const COLUMNS = "id,name,context,owner_profile_id,updated_at,description,cover_s
 
 /**
  * Kept in its own module (no React/JSX imports) so it's importable from
- * a plain Node test — see scripts/fetch-list-detail.test.mjs — without
+ * a plain Node test — see tests/unit/fetch-list-detail.test.mjs — without
  * pulling in use-lists.ts's transitive React-hook/JSX dependency graph
  * (useAppContext -> AppContextProvider.tsx breaks the plain Node test
  * runner; same reason fetchCourt/fetchBuckets moved out of their hook

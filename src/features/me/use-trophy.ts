@@ -40,7 +40,7 @@ export function resolveTrophyReadState(preview: boolean, hasData: boolean, hasEr
 
 /**
  * Exported (not just a queryFn closure) so it's directly callable from
- * scripts/fetch-trophy-stats-concurrency.test.mjs — no extraction to a
+ * tests/unit/fetch-trophy-stats-concurrency.test.mjs — no extraction to a
  * separate module needed here, unlike fetchCourt/fetchBuckets/
  * fetchBucketItems: this file has no useAppContext (.tsx) import, so it
  * already loads fine in the plain Node test runner.
