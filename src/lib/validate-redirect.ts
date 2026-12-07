@@ -10,5 +10,9 @@ export function sanitizeRedirectTarget(target: unknown, fallback = "/"): string 
   if (!target.startsWith("/")) return fallback;
   if (target.startsWith("//")) return fallback;
   if (target.includes("://")) return fallback;
+  // A backslash, a control character or any whitespace can be read as a different address by a
+  // browser (for example "/\\evil.example"), so none of them is allowed.
+  if (target.includes("\\")) return fallback;
+  if (/[\u0000-\u001f\u007f\s]/.test(target)) return fallback;
   return target;
 }

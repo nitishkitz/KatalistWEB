@@ -28,7 +28,8 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
   // For incoming calls, land on the list and auto-join the call.
-  const base = data.url || "/";
+  // Only a path inside this app is opened; anything else falls back to the home page.
+  const base = typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/";
   const url = data.kind === "incoming_call" ? `${base}?call=1` : base;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {

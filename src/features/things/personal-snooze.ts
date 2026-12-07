@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { keys } from "@/domain/query-keys";
 import { supabase } from "@/integrations/supabase/client";
@@ -78,7 +79,33 @@ export function usePersonalSnooze(): PersonalSnooze {
     queryFn: fetchPersonalSnooze,
     staleTime: 10_000,
   });
-  return query.data ?? EMPTY_PERSONAL_SNOOZE;
+  const data = query.data ?? EMPTY_PERSONAL_SNOOZE;
+
+  // The query only returns snoozes that were still running when it was read. Re-evaluate when
+  // the soonest one ends, so a Thing comes back to Court without a manual reload (SNOOZE-007).
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let soonest = Infinity;
+    const nowMs = Date.now();
+    for (const iso of data.until.values()) {
+      const at = new Date(iso).getTime();
+      if (at > nowMs && at < soonest) soonest = at;
+    }
+    if (soonest === Infinity) return;
+    // setTimeout cannot wait longer than a signed 32-bit number of milliseconds.
+    const delay = Math.min(Math.max(soonest - nowMs, 0) + 50, 2 ** 31 - 1);
+    const timer = setTimeout(() => setTick((n) => n + 1), delay);
+    return () => clearTimeout(timer);
+  }, [data, tick]);
+
+  return useMemo(() => {
+    if (!data.until.size) return data;
+    const nowMs = Date.now();
+    const still = new Map([...data.until].filter(([, iso]) => new Date(iso).getTime() > nowMs));
+    return still.size === data.until.size ? data : { until: still };
+    // tick is read only to re-run this when a snooze ends
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, tick]);
 }
 
 /**

@@ -8,11 +8,13 @@
  *
  * Limitations (DIY full-mesh, by design):
  *  - Practical for small groups (~4-6). Beyond that an SFU is needed.
- *  - STUN only by default. Strict/symmetric NATs need a TURN server — set
- *    VITE_STUN_URLS / VITE_TURN_URL to make cross-network calls reliable.
+ *  - STUN only by default. Strict/symmetric NATs need a TURN server, which the
+ *    server hands out through /api/calls/ice-servers (TURN settings live in the
+ *    server environment, never in the browser bundle).
  *  - No server-side recording.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { authedFetch } from "@/lib/authed-fetch";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 export type CallParticipant = {
@@ -131,31 +133,13 @@ function envStr(key: string): string | undefined {
 }
 
 /**
- * ICE servers from env (static-credential / Metered-style — no secrets in code).
- * Set in Vercel and redeploy:
- *   VITE_TURN_URL         one or more TURN URLs, comma-separated (Metered gives
- *                         several, e.g. "turn:host:80,turn:host:80?transport=tcp,turns:host:443?transport=tcp")
- *   VITE_TURN_USERNAME    TURN username
- *   VITE_TURN_CREDENTIAL  TURN credential
- *   VITE_STUN_URLS        optional, comma-separated (defaults to Google STUN)
+ * STUN-only fallback from public, non-secret env. TURN credentials are never read
+ * here: they come from the server route /api/calls/ice-servers.
+ *   VITE_STUN_URLS  optional, comma-separated (defaults to Google STUN)
  */
-function iceServers(): RTCIceServer[] {
-  const servers: RTCIceServer[] = [];
+function stunOnlyServers(): RTCIceServer[] {
   const stun = envStr("VITE_STUN_URLS")?.split(",").map((s) => s.trim()).filter(Boolean);
-  servers.push({ urls: stun && stun.length ? stun : ["stun:stun.l.google.com:19302"] });
-
-  const turnRaw = envStr("VITE_TURN_URL");
-  if (turnRaw) {
-    const urls = turnRaw.split(",").map((s) => s.trim()).filter(Boolean);
-    if (urls.length) {
-      servers.push({
-        urls,
-        username: envStr("VITE_TURN_USERNAME"),
-        credential: envStr("VITE_TURN_CREDENTIAL"),
-      });
-    }
-  }
-  return servers;
+  return [{ urls: stun && stun.length ? stun : ["stun:stun.l.google.com:19302"] }];
 }
 
 /** Set VITE_FORCE_TURN=1 to force relay-only ICE (useful to verify TURN works). */
@@ -165,27 +149,20 @@ function forceRelay(): boolean {
 }
 
 /**
- * Resolve ICE servers. If Metered is configured (VITE_METERED_DOMAIN +
- * VITE_METERED_API_KEY), fetch STUN+TURN credentials from its API at call time;
- * otherwise fall back to the static env config (VITE_TURN_*) / Google STUN.
+ * Resolve ICE servers from the signed-in server route; fall back to STUN only
+ * when it cannot be reached.
  */
 async function loadIceServers(): Promise<RTCIceServer[]> {
-  const domain = envStr("VITE_METERED_DOMAIN");
-  const apiKey = envStr("VITE_METERED_API_KEY");
-  if (domain && apiKey) {
-    try {
-      const res = await fetch(
-        `https://${domain}/api/v1/turn/credentials?apiKey=${encodeURIComponent(apiKey)}`,
-      );
-      if (res.ok) {
-        const list = (await res.json()) as RTCIceServer[];
-        if (Array.isArray(list) && list.length) return list;
-      }
-    } catch {
-      // fall through to static/STUN
+  try {
+    const res = await authedFetch("/api/calls/ice-servers");
+    if (res.ok) {
+      const body = (await res.json()) as { iceServers?: RTCIceServer[] };
+      if (Array.isArray(body.iceServers) && body.iceServers.length) return body.iceServers;
     }
+  } catch {
+    // fall through to STUN only
   }
-  return iceServers();
+  return stunOnlyServers();
 }
 
 /**
@@ -540,7 +517,7 @@ export class CallRoom {
       raisedSince = 0,
     } = meta;
     const pc = new RTCPeerConnection({
-      iceServers: this.resolvedIce ?? iceServers(),
+      iceServers: this.resolvedIce ?? stunOnlyServers(),
       ...(forceRelay() ? { iceTransportPolicy: "relay" as RTCIceTransportPolicy } : {}),
     });
     const slot: PeerSlot = {

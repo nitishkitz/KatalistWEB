@@ -1,9 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { ThingFile } from "@/domain/thing";
-import { detectFileType, formatFileSize, MAX_THING_ATTACHMENT_BYTES } from "@/lib/file-utils";
+import { detectFileType, formatFileSize } from "@/lib/file-utils";
 import { authedFetch } from "@/lib/authed-fetch";
 
 const BUCKET = "thing-attachments";
+/** Matches the thing-attachments bucket limit (20 MiB). A larger file is refused before it uploads. */
+const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 const SIGNED_URL_TTL_SECONDS = 3600;
 
 type AttachmentRow = {
@@ -145,11 +147,10 @@ export async function uploadThingAttachment(thingId: string, file: File): Promis
     signal.addEventListener("abort", timeout, { once: true });
     Promise.resolve(operation).then(resolve, reject).finally(() => signal.removeEventListener("abort", timeout));
   });
-  // H01: same 50MB cap as processFileForUpload (file-utils.ts) -- checked
-  // here too since this is a separate upload path (real storage + the
-  // reserve_thing_attachment RPC), not a caller of that function.
-  if (file.size > MAX_THING_ATTACHMENT_BYTES) {
-    throw new Error(`${file.name} is larger than 50 MB.`);
+  // The storage bucket refuses anything over 20 MiB after a full upload, so refuse it first.
+  // This is a separate upload path from processFileForUpload (file-utils.ts).
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    throw new Error(`${file.name} is larger than 20 MB.`);
   }
   const { data: authData, error: authErr } = await wait(supabase.auth.getUser());
   if (authErr || !authData.user) throw new Error("Sign in to attach files.");

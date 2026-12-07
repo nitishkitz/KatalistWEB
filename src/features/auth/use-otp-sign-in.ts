@@ -193,7 +193,10 @@ export function useOtpSignIn(returnTo: string, { resumeUnlocked = false } = {}) 
           const userEmail = user.email && !PLACEHOLDER_EMAIL.test(user.email) ? user.email : "";
           profileSetupRequestedRef.current = true;
           setProfileUserId(user.id);
-          setProfilePhone(profile?.phone_e164 || user.phone || metadataPhone);
+          // Supabase Auth stores its phone without the leading "+". Put it back, so the saved number
+          // is E.164 and matches the verified Auth phone (the profile guard compares them).
+          const authPhone = user.phone ? `+${user.phone.replace(/\D/g, "")}` : "";
+          setProfilePhone(profile?.phone_e164 || authPhone || metadataPhone);
           setProfileEmail(hasRealEmail ? savedEmail : userEmail);
           setFullName(
             savedName && savedName.toLowerCase() !== "katalist user"

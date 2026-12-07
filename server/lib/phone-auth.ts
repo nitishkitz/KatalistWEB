@@ -22,11 +22,26 @@ export type PhoneAuthMode = "static" | "sms" | "off";
 
 type Env = Record<string, string | undefined>;
 
+let warnedFixedCodeInProduction = false;
+
+/** True for a production deployment. A fixed or test sign-in code is never accepted there. */
+function isProduction(env: Env): boolean {
+  return (env.KATALIST_ENV ?? env.VITE_KATALIST_ENV) === "production";
+}
+
 export function phoneAuthConfig(env: Env = process.env): { mode: PhoneAuthMode; staticCode: string | null } {
   const requested = (env.KATALIST_PHONE_AUTH_MODE ?? "").trim().toLowerCase();
   if (requested === "sms") return { mode: "sms", staticCode: null };
   const disabled = env.KATALIST_STATIC_LOGIN_DISABLED === "true";
   const code = env.KATALIST_STATIC_LOGIN_CODE?.trim() ?? "";
+  const devCodeConfigured = /^\d{6}$/.test(code) || /^\d{6}$/.test(env.VITE_KATALIST_FIXED_OTP?.trim() ?? "");
+  if (isProduction(env)) {
+    if (devCodeConfigured && !warnedFixedCodeInProduction) {
+      warnedFixedCodeInProduction = true;
+      console.error("[phone-auth] A fixed sign-in code is configured in production and is being ignored. Use KATALIST_PHONE_AUTH_MODE=sms.");
+    }
+    return { mode: "off", staticCode: null };
+  }
   if (requested === "static") {
     return !disabled && /^\d{6}$/.test(code) ? { mode: "static", staticCode: code } : { mode: "off", staticCode: null };
   }

@@ -35,6 +35,7 @@ import { Route as ApiAssistantVoiceConfigRouteImport } from './routes/api/assist
 import { Route as ApiAuthLoginConfigRouteImport } from './routes/api/auth/login-config'
 import { Route as ApiAuthPhoneLoginRouteImport } from './routes/api/auth/phone-login'
 import { Route as ApiBucketsAddItemRouteImport } from './routes/api/buckets/add-item'
+import { Route as ApiCallsIceServersRouteImport } from './routes/api/calls/ice-servers'
 import { Route as ApiCallsRingRouteImport } from './routes/api/calls/ring'
 import { Route as ApiCodeActivityAssigneeCandidatesRouteImport } from './routes/api/code-activity/assignee-candidates'
 import { Route as ApiCodeActivityBranchesRouteImport } from './routes/api/code-activity/branches'
@@ -224,6 +225,11 @@ const ApiAuthPhoneLoginRoute = ApiAuthPhoneLoginRouteImport.update({
 const ApiBucketsAddItemRoute = ApiBucketsAddItemRouteImport.update({
   id: '/api/buckets/add-item',
   path: '/api/buckets/add-item',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCallsIceServersRoute = ApiCallsIceServersRouteImport.update({
+  id: '/api/calls/ice-servers',
+  path: '/api/calls/ice-servers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCallsRingRoute = ApiCallsRingRouteImport.update({
@@ -576,6 +582,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/login-config': typeof ApiAuthLoginConfigRoute
   '/api/auth/phone-login': typeof ApiAuthPhoneLoginRoute
   '/api/buckets/add-item': typeof ApiBucketsAddItemRoute
+  '/api/calls/ice-servers': typeof ApiCallsIceServersRoute
   '/api/calls/ring': typeof ApiCallsRingRoute
   '/api/code-activity/assignee-candidates': typeof ApiCodeActivityAssigneeCandidatesRoute
   '/api/code-activity/branches': typeof ApiCodeActivityBranchesRoute
@@ -661,6 +668,7 @@ export interface FileRoutesByTo {
   '/api/auth/login-config': typeof ApiAuthLoginConfigRoute
   '/api/auth/phone-login': typeof ApiAuthPhoneLoginRoute
   '/api/buckets/add-item': typeof ApiBucketsAddItemRoute
+  '/api/calls/ice-servers': typeof ApiCallsIceServersRoute
   '/api/calls/ring': typeof ApiCallsRingRoute
   '/api/code-activity/assignee-candidates': typeof ApiCodeActivityAssigneeCandidatesRoute
   '/api/code-activity/branches': typeof ApiCodeActivityBranchesRoute
@@ -750,6 +758,7 @@ export interface FileRoutesById {
   '/api/auth/login-config': typeof ApiAuthLoginConfigRoute
   '/api/auth/phone-login': typeof ApiAuthPhoneLoginRoute
   '/api/buckets/add-item': typeof ApiBucketsAddItemRoute
+  '/api/calls/ice-servers': typeof ApiCallsIceServersRoute
   '/api/calls/ring': typeof ApiCallsRingRoute
   '/api/code-activity/assignee-candidates': typeof ApiCodeActivityAssigneeCandidatesRoute
   '/api/code-activity/branches': typeof ApiCodeActivityBranchesRoute
@@ -840,6 +849,7 @@ export interface FileRouteTypes {
     | '/api/auth/login-config'
     | '/api/auth/phone-login'
     | '/api/buckets/add-item'
+    | '/api/calls/ice-servers'
     | '/api/calls/ring'
     | '/api/code-activity/assignee-candidates'
     | '/api/code-activity/branches'
@@ -925,6 +935,7 @@ export interface FileRouteTypes {
     | '/api/auth/login-config'
     | '/api/auth/phone-login'
     | '/api/buckets/add-item'
+    | '/api/calls/ice-servers'
     | '/api/calls/ring'
     | '/api/code-activity/assignee-candidates'
     | '/api/code-activity/branches'
@@ -1013,6 +1024,7 @@ export interface FileRouteTypes {
     | '/api/auth/login-config'
     | '/api/auth/phone-login'
     | '/api/buckets/add-item'
+    | '/api/calls/ice-servers'
     | '/api/calls/ring'
     | '/api/code-activity/assignee-candidates'
     | '/api/code-activity/branches'
@@ -1096,6 +1108,7 @@ export interface RootRouteChildren {
   ApiAuthLoginConfigRoute: typeof ApiAuthLoginConfigRoute
   ApiAuthPhoneLoginRoute: typeof ApiAuthPhoneLoginRoute
   ApiBucketsAddItemRoute: typeof ApiBucketsAddItemRoute
+  ApiCallsIceServersRoute: typeof ApiCallsIceServersRoute
   ApiCallsRingRoute: typeof ApiCallsRingRoute
   ApiCodeActivityAssigneeCandidatesRoute: typeof ApiCodeActivityAssigneeCandidatesRoute
   ApiCodeActivityBranchesRoute: typeof ApiCodeActivityBranchesRoute
@@ -1340,6 +1353,13 @@ declare module '@tanstack/react-router' {
       path: '/api/buckets/add-item'
       fullPath: '/api/buckets/add-item'
       preLoaderRoute: typeof ApiBucketsAddItemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/calls/ice-servers': {
+      id: '/api/calls/ice-servers'
+      path: '/api/calls/ice-servers'
+      fullPath: '/api/calls/ice-servers'
+      preLoaderRoute: typeof ApiCallsIceServersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/calls/ring': {
@@ -1823,6 +1843,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthLoginConfigRoute: ApiAuthLoginConfigRoute,
   ApiAuthPhoneLoginRoute: ApiAuthPhoneLoginRoute,
   ApiBucketsAddItemRoute: ApiBucketsAddItemRoute,
+  ApiCallsIceServersRoute: ApiCallsIceServersRoute,
   ApiCallsRingRoute: ApiCallsRingRoute,
   ApiCodeActivityAssigneeCandidatesRoute:
     ApiCodeActivityAssigneeCandidatesRoute,

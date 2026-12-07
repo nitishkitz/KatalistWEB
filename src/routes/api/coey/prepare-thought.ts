@@ -4,6 +4,7 @@ import { requireAssistantUser, assistantJson } from "@/lib/assistant-route.serve
 import {
   readBoundedJson,
   checkRateLimit,
+  PayloadTooLargeError,
   ASSISTANT_QUERY_LIMIT,
 } from "../../../../server/lib/assistant-limits";
 import { conversationHistory } from "@/domain/coey/conversation-history";
@@ -22,7 +23,10 @@ export const Route = createFileRoute("/api/coey/prepare-thought")({
           const raw = (await readBoundedJson(request)) as { history?: unknown };
           const history = conversationHistory(raw?.history);
           if (!history.length)
-            return assistantJson({ message: "Add a message before preparing a thought." }, 400);
+            return assistantJson(
+              { error: "invalid_request", message: "Add a message before preparing a thought." },
+              400,
+            );
           const ws = new Workspace(client, userId);
           await ws.load();
           return assistantJson(
@@ -39,8 +43,17 @@ export const Route = createFileRoute("/api/coey/prepare-thought")({
           );
         } catch (e) {
           if (e instanceof Response) return e;
+          // Never return a provider or database message to the browser.
+          if (e instanceof PayloadTooLargeError)
+            return assistantJson({ error: "too_large", message: "That is too long." }, 413);
+          if (e instanceof SyntaxError)
+            return assistantJson(
+              { error: "invalid_request", message: "The request body must be valid JSON." },
+              400,
+            );
+          console.error("[coey/prepare-thought]", e);
           return assistantJson(
-            { message: e instanceof Error ? e.message : "The thought could not be prepared." },
+            { error: "interpretation_unavailable", message: "The thought could not be prepared." },
             502,
           );
         }

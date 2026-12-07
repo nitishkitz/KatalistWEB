@@ -32,7 +32,9 @@ export async function unregisterPushToken(): Promise<void> {
   foregroundListener = null;
 }
 export function disposePushForUser(uid: string) {
+  // Any registration still waiting for its token is now stale and must not write one (PUSH-004).
   registrationRevision += 1;
+  try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch { /* storage unavailable */ }
   if (foregroundListener?.uid !== uid) return;
   foregroundListener.dispose();
   foregroundListener = null;
@@ -54,7 +56,7 @@ export function getPushPermissionState(): PushPermissionState {
   return Notification.permission;
 }
 
-type RegisterResult = { ok: true } | { ok: false; reason: "unsupported" | "denied" | "error" };
+type RegisterResult = { ok: true } | { ok: false; reason: "unsupported" | "denied" | "error" | "superseded" };
 
 /**
  * The actual service-worker-register + permission-request + FCM-token +
@@ -94,6 +96,9 @@ export async function registerPushForUser(
     });
     if (!token) return { ok: false, reason: "error" };
 
+    // Sign-out (or a newer registration) arrived while the token was being fetched: write nothing.
+    if (revision !== registrationRevision) return { ok: false, reason: "superseded" };
+
     const { error: tokenError } = await supabase
       .from("device_tokens")
       .upsert({ profile_id: uid, token }, { onConflict: "token" });
@@ -103,7 +108,7 @@ export async function registerPushForUser(
     }
     rememberToken(token);
 
-    if (revision !== registrationRevision) return { ok: false, reason: "error" };
+    if (revision !== registrationRevision) return { ok: false, reason: "superseded" };
     foregroundListener?.dispose();
     const dispose = onMessage(messaging, (payload) => {
       const title = payload.notification?.title || payload.data?.title || "Katalist";

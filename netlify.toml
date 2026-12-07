@@ -6,7 +6,6 @@
   NODE_VERSION = "20"
   NITRO_PRESET = "netlify"
   VITE_KATALIST_DEMO_MODE = "false"
-  VITE_KATALIST_FIXED_OTP = "111111"
   VITE_SUPABASE_URL = "https://jrdsmmiggezrhiakncwc.supabase.co"
   VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_jD9vUdVbQIDownbsGm0Odw_24OkMHqm"
   VITE_SUPABASE_PROJECT_ID = "jrdsmmiggezrhiakncwc"

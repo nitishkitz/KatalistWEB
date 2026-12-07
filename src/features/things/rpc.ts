@@ -778,7 +778,15 @@ export async function rpcAddThingFile(thingId: string, file: ThingFile) {
   }
 }
 
-export async function rpcComment(thingId: string, body: string, attachments?: ThingFile[], mentionIds?: string[], thingReferenceIds?: string[]) {
+export async function rpcComment(
+  thingId: string,
+  body: string,
+  attachments?: ThingFile[],
+  mentionIds?: string[],
+  thingReferenceIds?: string[],
+  /** One token per send. A caller that retries the same send passes the same token back (CMT-004). */
+  clientToken: string = crypto.randomUUID(),
+) {
   if (isPreviewMode()) {
     addCommentLocal(thingId, body, undefined, attachments, thingReferenceIds);
     return;
@@ -820,11 +828,15 @@ export async function rpcComment(thingId: string, body: string, attachments?: Th
       thing_id: thingId,
       body: fullBody,
       author_actor_id: actorId,
+      // client_token is newer than the generated column types.
+      ...({ client_token: clientToken } as object),
       ...(mentionIds?.length ? { mention_ids: [...new Set(mentionIds)] } : {}),
       ...(thingReferenceIds?.length ? { thing_reference_ids: thingReferenceIds } : {}),
     })
     .select("id")
     .single();
+  // A unique violation on the token means an earlier try of this same send already landed.
+  if (error?.code === "23505") return;
   if (error) throw error;
   // The in-app notification is created by a database trigger in the same
   // transaction as the comment. This only asks the server to deliver the push

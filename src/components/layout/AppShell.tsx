@@ -6,6 +6,7 @@ import { AppSidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
 import { PageHeader } from "./PageHeader";
 import { useSession } from "@/hooks/useSession";
+import { sanitizeRedirectTarget } from "@/lib/validate-redirect";
 import katalistMark from "@/assets/katalist-mark.png.asset.json";
 import { GhostCard } from "@/features/doorman/GhostCard";
 import { MeetingReminderCard } from "@/features/lists/MeetingReminderCard";
@@ -60,7 +61,10 @@ export function AppShell({
 
   useEffect(() => {
     if (!loading && !session) {
-      navigate({ to: "/auth", replace: true });
+      // Keep the deep link so sign-in returns here. The auth route validates it again.
+      const here = sanitizeRedirectTarget(window.location.pathname + window.location.search, "/");
+      if (here === "/" || here.startsWith("/auth")) navigate({ to: "/auth", replace: true });
+      else navigate({ to: "/auth", search: { redirect: here }, replace: true });
     }
   }, [loading, session, navigate]);
 

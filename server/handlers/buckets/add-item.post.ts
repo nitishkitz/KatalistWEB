@@ -1,6 +1,13 @@
 import { defineEventHandler, readBody, createError } from "h3";
 import { requireUser } from "../../lib/require-user";
 
+const KNOWN_ERRORS: Record<string, number> = {
+  "Bucket not found": 404,
+  "Thing not found": 404,
+  "List not found": 404,
+  "add exactly one Thing or one List": 400,
+};
+
 export default defineEventHandler(async (event) => {
   const { client } = await requireUser(event);
 
@@ -25,7 +32,11 @@ export default defineEventHandler(async (event) => {
   });
 
   if (error) {
-    throw createError({ statusCode: 403, message: error.message || "Failed to add item to bucket." });
+    // Only the sentences the RPC raises on purpose reach the browser; anything else is generic.
+    const known = KNOWN_ERRORS[(error.message ?? "").trim()];
+    if (known) throw createError({ statusCode: known, message: error.message.trim() });
+    console.error("[buckets/add-item]", error);
+    throw createError({ statusCode: 403, message: "Could not add this. Try again." });
   }
 
   return { ok: true, data: inserted };

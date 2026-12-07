@@ -6,8 +6,15 @@ import { maintenanceActive } from "@/lib/reset-controls.server";
 const json = (data: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
 
+/**
+ * Address used only for rate limiting. The left-most X-Forwarded-For entry is whatever the caller
+ * sent, so it can be forged. The right-most entry is the hop our own proxy added.
+ */
 function clientAddress(request: Request): string {
-  return (request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "").trim();
+  const real = request.headers.get("x-real-ip")?.trim();
+  if (real) return real;
+  const hops = (request.headers.get("x-forwarded-for") ?? "").split(",").map((h) => h.trim()).filter(Boolean);
+  return hops.length ? hops[hops.length - 1]! : "";
 }
 
 /** Temporary static-code sign-in. The code is checked here, never in the browser. */
