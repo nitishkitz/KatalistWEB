@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { callUngeneratedRpc } from "@/integrations/supabase/rpcs";
+import { isPreviewMode } from "@/lib/session-mode";
 import type { Conversation } from "./use-conversations";
 
 /**
- * Device-local "last read" timestamp per conversation — same convention as
- * things/read-state.ts (Thing comments). Not synced across a user's devices;
- * that would need a server-side last_read_at per profile per conversation,
- * a larger follow-up if ever needed. Good enough to drive the chat-heads
- * dock's unread badges on the device where the app is actually open.
+ * "Last read" timestamp per conversation. localStorage stays the immediate
+ * source (and the fallback while the list_read_state migration is not
+ * applied); the server copy (mark_list_read / my_list_read_state) carries a
+ * read on one device to the user's other devices and to the mobile app. The
+ * later of the two values always wins, so neither copy can move a mark back.
  *
  * Scoped by profile id: this browser/device can be shared by more than one
  * signed-in account (a shared machine, or preview mode followed by a real
@@ -40,17 +42,67 @@ export function getConversationLastReadAt(listId: string, profileId: string | un
   }
 }
 
-export function markConversationAsRead(listId: string | null | undefined, profileId: string | undefined) {
-  if (!listId || !profileId || typeof window === "undefined") return;
+function writeLocalReadAt(listId: string, profileId: string, timestamp: number): boolean {
   try {
-    const now = Date.now();
-    localStorage.setItem(scopedKey(profileId, listId), String(now));
+    if (timestamp <= getConversationLastReadAt(listId, profileId)) return false;
+    localStorage.setItem(scopedKey(profileId, listId), String(timestamp));
     // Best-effort cleanup of the pre-scoping unscoped key -- never read, only removed.
     localStorage.removeItem(`${LEGACY_UNSCOPED_PREFIX}${listId}`);
-    window.dispatchEvent(new CustomEvent(READ_EVENT_NAME, { detail: { listId, profileId, timestamp: now } }));
+    window.dispatchEvent(new CustomEvent(READ_EVENT_NAME, { detail: { listId, profileId, timestamp } }));
+    return true;
   } catch {
-    // ignore local storage errors
+    return false; // ignore local storage errors
   }
+}
+
+/**
+ * Raises local marks to the server's where the server is later. Returns the
+ * number of conversations whose mark moved. Rows with an unreadable time are
+ * ignored.
+ */
+export function mergeServerReadState(
+  rows: ReadonlyArray<{ list_id?: unknown; last_read_at?: unknown }>,
+  profileId: string | undefined,
+): number {
+  if (!profileId || typeof window === "undefined") return 0;
+  let moved = 0;
+  for (const row of rows) {
+    if (typeof row.list_id !== "string" || typeof row.last_read_at !== "string") continue;
+    const stamp = Date.parse(row.last_read_at);
+    if (Number.isFinite(stamp) && writeLocalReadAt(row.list_id, profileId, stamp)) moved += 1;
+  }
+  return moved;
+}
+
+/**
+ * Pulls the signed-in user's server read marks into localStorage. Never
+ * throws: a missing function (migration not applied), a network error or
+ * preview mode simply leaves the local marks as they are.
+ */
+export async function syncConversationReadState(profileId: string | undefined, signal?: AbortSignal): Promise<number> {
+  if (!profileId || typeof window === "undefined" || isPreviewMode()) return 0;
+  try {
+    const request = callUngeneratedRpc("my_list_read_state");
+    const { data, error } = await (signal ? request.abortSignal(signal) : request);
+    if (error || !Array.isArray(data)) return 0;
+    return mergeServerReadState(data as Array<{ list_id?: unknown; last_read_at?: unknown }>, profileId);
+  } catch {
+    return 0;
+  }
+}
+
+export function markConversationAsRead(listId: string | null | undefined, profileId: string | undefined) {
+  if (!listId || !profileId || typeof window === "undefined") return;
+  writeLocalReadAt(listId, profileId, Date.now());
+  if (isPreviewMode()) return;
+  // Best effort: the server keeps the later mark, and the returned time is
+  // merged back so this device agrees with what other devices will read.
+  void Promise.resolve()
+    .then(() => callUngeneratedRpc("mark_list_read", { p_list_id: listId }))
+    .then(({ data, error }) => {
+      if (!error && typeof data === "string") mergeServerReadState([{ list_id: listId, last_read_at: data }], profileId);
+    })
+    .catch(() => undefined);
 }
 
 /** Re-renders callers whenever any conversation is marked read. */

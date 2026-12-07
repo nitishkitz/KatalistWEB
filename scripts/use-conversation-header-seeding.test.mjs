@@ -22,7 +22,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 mock.module("@/hooks/useSession", {
   namedExports: { useSession: () => ({ session: { user: { id: "profile-1" } }, user: { id: "profile-1" } }), getStoredDemoSession: () => null },
 });
-mock.module("@/lib/session-mode", { namedExports: { isPreviewSession: () => false } });
+mock.module("@/lib/session-mode", { namedExports: { isPreviewSession: () => false, isPreviewMode: () => false } });
 
 let detailResolvers = [];
 mock.module("@/integrations/supabase/client", {

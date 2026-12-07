@@ -48,7 +48,7 @@ mock.module("@/features/people/directory", {
   },
 });
 mock.module("@/hooks/useSession", { namedExports: { useSession: () => ({ user: { id: owner } }), getStoredDemoSession: () => null } });
-mock.module("@/lib/session-mode", { namedExports: { isPreviewSession: () => false } });
+mock.module("@/lib/session-mode", { namedExports: { isPreviewSession: () => false, isPreviewMode: () => false } });
 
 const { fetchConversations } = await import("@/features/hub/use-conversations");
 

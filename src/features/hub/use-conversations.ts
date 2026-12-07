@@ -9,7 +9,7 @@ import { fetchProfileIdentitiesByIds, matchAvatarByName } from "@/features/peopl
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
 import { withReadDeadline } from "@/lib/read-request";
 import { signCoverUrls } from "@/features/lists/map-list-rows";
-import { getConversationLastReadAt } from "./chat-read-state";
+import { getConversationLastReadAt, syncConversationReadState } from "./chat-read-state";
 import { getListMessages, getLists } from "@/features/things/local-state";
 import { currentDemoActorId } from "@/features/demo/identities";
 import { useLocalVersion } from "@/features/things/use-local-version";
@@ -103,6 +103,8 @@ export async function fetchConversations(
     if (lists.length === 0) return { lists, hasMore, memberRows: [], identities: [], unreadCounts: new Map<string, HubUnreadRow>(), readWatermarks: new Map<string, number>(), coverUrlsByList: new Map<string, string>() };
 
     const ids = lists.map((l) => l.id);
+    // Reads made on the user's other devices raise the local marks first.
+    await syncConversationReadState(myId, signal);
     const readWatermarks = new Map(ids.map((id) => [id, getConversationLastReadAt(id, myId)]));
 
     const [membersResult, countsResult, coverUrlsByList] = await Promise.all([
