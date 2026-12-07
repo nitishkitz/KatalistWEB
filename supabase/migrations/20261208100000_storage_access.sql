@@ -19,7 +19,7 @@
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types) VALUES
   ('avatars',           'avatars',           true,   5242880, ARRAY['image/png','image/jpeg','image/webp','image/gif']),
-  ('profile-covers',    'profile-covers',    true,   2097152, ARRAY['image/png','image/jpeg','image/webp']),
+  ('profile-covers',    'profile-covers',    true,   2097152, ARRAY['image/jpeg','image/png','image/webp']),
   ('list-covers',       'list-covers',       false,  5242880, ARRAY['image/png','image/jpeg','image/webp']),
   ('design-covers',     'design-covers',     false,  5242880, ARRAY['image/png','image/jpeg','image/webp']),
   ('list-chat',         'list-chat',         false, 52428800, NULL),
