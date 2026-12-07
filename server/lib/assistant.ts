@@ -469,7 +469,11 @@ export async function buildAssistantFacts(
   const waitingSince = new Map(
     (assignments.data ?? []).map((row) => [row.thing_id, new Date(row.assigned_at).getTime()]),
   );
+  // PRIV-006: workload is the viewer's own row only. Other people's counts of Things are never
+  // placed in the facts, so neither the prompt nor an answer can state them.
+  const viewerActorId = (viewerActor?.data as { id?: string } | null)?.id ?? null;
   const workload = [...byPerson.entries()]
+    .filter(([actorId]) => viewerActorId !== null && actorId === viewerActorId)
     .map(([actorId, row]) => {
       const waits = active
         .filter((thing) => thing.current_assignee_actor_id === actorId && thing.is_waiting)
@@ -929,12 +933,6 @@ export async function answerAssistantQuestion(
     if (facts.activity.nudges.length)
       sources.push({ kind: "nudges", label: "Nudge history", count: facts.activity.nudges.length });
   }
-  if (facts.workload?.length && /\b(who|overload\w*|respond\w*|most|workload)\b/i.test(question))
-    sources.push({
-      kind: "workload",
-      label: "Assigned Things by person",
-      count: facts.workload.length,
-    });
   const actions = [...answer.actions];
   if (
     (facts.scope.type === "list" || facts.scope.type === "bucket") &&

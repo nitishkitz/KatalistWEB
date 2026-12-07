@@ -79,6 +79,18 @@ function formatter(timezone: string): Intl.DateTimeFormat {
 
 export type LocalParts = { date: string; year: number; month: number; day: number; weekday: number; minutes: number };
 
+/** True when `now` falls inside the holder's quiet hours. Hours are 0–23; start === end means off. */
+export function inQuietHours(
+  quietStart: number | null | undefined,
+  quietEnd: number | null | undefined,
+  timeZone: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (quietStart == null || quietEnd == null || quietStart === quietEnd) return false;
+  const hour = Math.floor(localParts(now.getTime(), safeTimezone(timeZone)).minutes / 60);
+  return quietStart < quietEnd ? hour >= quietStart && hour < quietEnd : hour >= quietStart || hour < quietEnd;
+}
+
 /** Local calendar parts of an instant in `timezone`. */
 export function localParts(instant: number, timezone: string): LocalParts {
   const parts = Object.fromEntries(

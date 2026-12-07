@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
 import { backgroundJobsEnabled, outboundDeliveryEnabled, resetUnavailable } from "@/lib/reset-controls.server";
-import { localParts, defaultCalendar, safeTimezone, type HolderCalendar } from "@/domain/coey/calendar";
+import { localParts, defaultCalendar, safeTimezone, inQuietHours, type HolderCalendar } from "@/domain/coey/calendar";
 import { batchByHolder, planFollowUps } from "@/domain/coey/followup";
 import { COEY_CONFIG } from "@/domain/coey/config";
 
@@ -71,13 +71,27 @@ async function run(request: Request): Promise<Response> {
     }
   }
 
+  // Quiet hours: hold a holder's follow-ups while they are inside their own quiet window.
+  // A read error counts as "not quiet"; coey_apply_followups checks quiet hours again in SQL.
+  const quiet = new Set<string>();
+  if (holderIds.length) {
+    const { data: prefs, error: prefsError } = await admin.from("notification_prefs").select("profile_id, quiet_start, quiet_end").in("profile_id", holderIds);
+    if (!prefsError) {
+      for (const p of (prefs ?? []) as Array<{ profile_id: string; quiet_start: number | null; quiet_end: number | null }>) {
+        if (inQuietHours(p.quiet_start, p.quiet_end, cals.get(p.profile_id)?.timezone)) quiet.add(p.profile_id);
+      }
+    }
+  }
+
   const now = Date.now();
   const plan = planFollowUps(schedules.map((s) => ({ schedule: s, holderCal: cals.get(s.holderProfileId!) ?? defaultCalendar() })), now);
   let delivered = 0;
   let deferredByBudget = 0;
   const notificationIds: string[] = [];
   let carried = 0;
+  let held = 0;
   for (const [holder, allItems] of batchByHolder(plan.due)) {
+    if (quiet.has(holder)) { held += 1; continue; }
     // At most 50 per holder per tick, oldest due first; the rest are offered next tick.
     const items = [...allItems].sort((a, b) => a.dueAt - b.dueAt).slice(0, 50);
     carried += allItems.length - items.length;
@@ -124,8 +138,8 @@ async function run(request: Request): Promise<Response> {
     }
   }
   // Counts only: no names, numbers, titles or tokens.
-  console.info(JSON.stringify({ evt: "coey_followups_tick", schedules: schedules.length, planned: plan.due.length, delivered, deferredByBudget, carried, pushed, pushFailed, ms: Date.now() - startedAt }));
-  return json({ planned: plan.due.length, delivered, deferredByBudget, deferredByWindow: plan.deferredUntil.length, carried, pushed, pushFailed });
+  console.info(JSON.stringify({ evt: "coey_followups_tick", schedules: schedules.length, planned: plan.due.length, delivered, deferredByBudget, held, carried, pushed, pushFailed, ms: Date.now() - startedAt }));
+  return json({ planned: plan.due.length, delivered, deferredByBudget, deferredByWindow: plan.deferredUntil.length, ...(held > 0 ? { held } : {}), carried, pushed, pushFailed });
 }
 
 export const Route = createFileRoute("/api/jobs/coey-followups")({

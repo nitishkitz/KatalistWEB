@@ -123,6 +123,16 @@ export function claimsDone(answer: string): boolean {
   return /^\W*(done|all set)\b|\bI(?:'ve| have| just)? (moved|nudged|sorted|snoozed|caught|reassigned|sent|promised|commented|marked|booked|paid|created|assigned|uploaded|generated)\b/im.test(answer);
 }
 
+const OTHER_PERSON_LOAD = /\b\d+\s+(?:things?|tasks?|items?)\b|\b(?:average|usually takes|responds in|faster than|slower than)\b/i;
+
+/** True when the draft names someone other than the viewer and states their workload, speed or a comparison (PRIV-004). */
+export function revealsOtherPerson(answer: string, others: string[]): boolean {
+  if (!OTHER_PERSON_LOAD.test(answer)) return false;
+  const text = fold(answer);
+  const mentions = (word: string) => word.length > 2 && new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(text);
+  return others.some((n) => { const full = fold(n); return mentions(full) || mentions(full.split(" ")[0] ?? ""); });
+}
+
 export function blames(answer: string, names: string[]): boolean {
   return answer.split(/(?<=[.!?\n])/).some((s) => BLAME.test(s) && names.some((n) => n && new RegExp(`\\b${n.split(" ")[0]!.replace(/[^\p{L}]/gu, "")}\\b`, "iu").test(s)));
 }
@@ -191,6 +201,7 @@ export async function runAgent(
     { role: "user", content: input.question.slice(0, 800) },
   ];
   const toolTexts: string[] = [];
+  const personArgs: string[] = [];
   let lastList: string[] = [];
   let answer: string | null = null;
   const maxSteps = deps.maxSteps ?? 6;
@@ -210,6 +221,8 @@ export async function runAgent(
     for (const call of calls) {
       let parsed: unknown = {};
       try { parsed = JSON.parse(call.function.arguments || "{}"); } catch { parsed = {}; }
+      const personArg = (parsed as { person?: unknown } | null)?.person;
+      if (typeof personArg === "string" && personArg.trim()) personArgs.push(personArg.trim());
       const out = await tools.run(call.function.name, parsed);
       onStatus(out.status);
       if (call.function.name === "find_things" && out.thingIds.length) lastList = out.thingIds;
@@ -244,6 +257,7 @@ export async function runAgent(
     const out: string[] = [];
     if (extra.length) out.push(`These numbers were not in any tool result: ${extra.join(", ")}. Use only numbers from the tool results.`);
     if (blames(answer!, names)) out.push("Do not make a person the subject of a failure; speak about the Thing and whose court it is in.");
+    if (revealsOtherPerson(answer!, [...names, ...personArgs])) out.push("Do not state how many Things another person has, how long they take or how fast they respond, and do not compare people. Speak only about the Things the user shares with them.");
     // Any Thing a tool returned (rows, history, comments) or an earlier answer named.
     const readText = fold(`${toolTexts.join(" ")} ${earlier}`);
     const knownTitles = ws.things.map((t) => t.title).filter((title) => title.length > 2 && readText.includes(fold(title)));

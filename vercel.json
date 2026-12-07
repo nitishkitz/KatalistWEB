@@ -2,11 +2,11 @@
   "crons": [
     {
       "path": "/api/jobs/daily-maintenance",
-      "schedule": "15 3 * * *"
+      "schedule": "0 14 * * *"
     },
     {
       "path": "/api/jobs/escalate-nudges",
-      "schedule": "30 3 * * *"
+      "schedule": "30 14 * * *"
     }
   ]
 }
