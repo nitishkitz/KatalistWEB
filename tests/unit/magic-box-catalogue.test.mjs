@@ -128,6 +128,7 @@ mock.module("@/features/court/MagicBoxAssistant", {
 mock.module("@/lib/file-utils", {
   namedExports: {
     getClipboardFiles: () => [],
+    detectFileType: () => "other", // useCourt (mounted by the composer since B10.2) imports it; decision T-16
     formatFileSize: () => "2 KB",
     processFileForUpload: async (file) => ({ id: `f-${file.name}`, name: file.name, type: "pdf", sizeLabel: "2 KB" }),
   },
@@ -140,6 +141,7 @@ mock.module("@/features/things/attachments", {
       return { id: `att-${file.name}`, name: file.name, type: "pdf" };
     },
     fetchRealAttachments: async (ids) => new Map(ids.map((id) => [id, world.existing.get(id) ?? []])),
+    signThingAttachmentPaths: async () => [], // imported by the Court read path the composer now mounts (T-16)
   },
 });
 mock.module("@/lib/authed-fetch", {

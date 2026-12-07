@@ -38,6 +38,7 @@ mock.module("@/features/court/coey/use-coey-context", {
   namedExports: {
     useCoeyContext: () => ({ ready: true, error: null, viewer: { profileId: "me", actorId: "a-me", name: "Deva Rao" }, candidates, calendar, holderCals: {}, dismissedCounts: {} }),
     recordDismissal: async () => {},
+    calendarFromRow: () => null, // schedules.ts (read by the Court the composer now mounts) imports it; decision T-16
   },
 });
 const rpcCalls = [];

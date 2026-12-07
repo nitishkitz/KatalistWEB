@@ -34,6 +34,7 @@ mock.module("@/features/court/coey/use-coey-context", {
   namedExports: {
     useCoeyContext: () => ({ ready: false, error: null, viewer: null, candidates: [], calendar: { timezone: "Asia/Kolkata", workDays: [1, 2, 3, 4, 5, 6], workStart: 540, workEnd: 1110, offSaturdays: [], holidays: [], festivals: [], leave: [], homeStart: 420, homeEnd: 1320 }, holderCals: {}, dismissedCounts: {} }),
     recordDismissal: async () => {},
+    calendarFromRow: () => null, // schedules.ts (read by the Court the composer now mounts) imports it; decision T-16
   },
 });
 mock.module("@/lib/authed-fetch", { namedExports: { authedFetch: async () => new Response("{}", { status: 503 }) } });
@@ -60,6 +61,7 @@ let resolveProcessFile;
 mock.module("@/lib/file-utils", {
   namedExports: {
     getClipboardFiles: () => [],
+    detectFileType: () => "other", // useCourt (mounted by the composer since B10.2) imports it; decision T-16
     formatFileSize: () => "1 KB",
     processFileForUpload: () =>
       new Promise((resolve) => {

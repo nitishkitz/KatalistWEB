@@ -33,7 +33,7 @@ mock.module("@/features/lists/use-lists", { namedExports: { useLists: () => list
 mock.module("@/features/buckets/use-buckets", { namedExports: { useBuckets: () => bucketsResult } });
 mock.module("@/lib/session-mode", { namedExports: { isPreviewMode: () => false, isPreviewSession: () => false } });
 const coeyContext = { ready: true, error: null, viewer: { profileId: "me", actorId: "a-me", name: "Deva Rao" }, candidates, calendar, holderCals: {}, dismissedCounts: {} };
-mock.module("@/features/court/coey/use-coey-context", { namedExports: { useCoeyContext: () => coeyContext, recordDismissal: async () => {} } });
+mock.module("@/features/court/coey/use-coey-context", { namedExports: { useCoeyContext: () => coeyContext, recordDismissal: async () => {}, calendarFromRow: () => null } }); // calendarFromRow: imported by the Court the composer now mounts (T-16)
 mock.module("@/integrations/supabase/client", {
   namedExports: { supabase: { rpc: async () => ({ data: null, error: null }), auth: { getSession: async () => ({ data: { session: null } }) } } },
 });
