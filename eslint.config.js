@@ -16,6 +16,7 @@ export default tseslint.config(
       "src/routeTree.gen.ts",
       "scripts/**",
       ".agents/**",
+      ".claude/**",
       "output/**",
       "outputs/**",
       "design-previews/**",
