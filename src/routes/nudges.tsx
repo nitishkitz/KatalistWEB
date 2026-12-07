@@ -20,6 +20,7 @@ import { useCourt } from "@/features/court/use-court";
 import { useLists } from "@/features/lists/use-lists";
 import { cn } from "@/lib/utils";
 import { rpcNudgeThing, type NudgeReason } from "@/features/things/rpc";
+import { nudgeQueuedMessage } from "@/features/things/nudge-copy";
 import { toast } from "sonner";
 import { useAppContext } from "@/features/context/use-app-context";
 import { useLocalVersion } from "@/features/things/use-local-version";
@@ -157,10 +158,12 @@ function NudgesPage() {
     setNudgingId(id);
     const epoch = getIdentityEpoch(qc).epoch;
     void rpcNudgeThing(id, dbReason).then(
-      () => {
+      (result) => {
         setNudgingId(null);
         if (!isEpochCurrent(qc, epoch)) return;
-        toast.success(`Nudged ${recipient} about “${title}”.`);
+        const queuedMessage = nudgeQueuedMessage(result, recipient.split(" ")[0]);
+        if (queuedMessage) toast(queuedMessage);
+        else toast.success(`Nudged ${recipient} about “${title}”.`);
         void qc.invalidateQueries({ queryKey: ["nudges"] });
         void qc.invalidateQueries({ queryKey: ["nudge-history"] });
         void qc.invalidateQueries({ queryKey: ["thing"] });

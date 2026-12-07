@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { Pace } from "@/domain/thing";
 import type { NudgeReason } from "./rpc";
+import type { NudgeResult } from "./nudge-copy";
 import { rpcCatchAndStart, rpcCatchThing, rpcNudgeThing, rpcSetPersonalPace, rpcSetMyCourtLane, rpcSnoozeThing, rpcSortThing } from "./rpc";
 import { snoozeUntilFor, type SnoozeOption } from "./personal-snooze";
 import {
@@ -31,7 +32,8 @@ import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-c
  * simultaneous surfaces acting on the same Thing can never duplicate work.
  */
 export type ActionOutcome =
-  | { status: "performed" }
+  /** `nudge` is present only when a nudge was lined up for later instead of sent now (decision D25). */
+  | { status: "performed"; nudge?: NudgeResult }
   /** Another surface (or another rapid click on this one) already has this
    *  exact Thing's mutation claimed -- this call did nothing at all: no
    *  RPC, no cache write, no receipt. */
@@ -96,7 +98,7 @@ function patchFor(request: ThingActionRequest): ThingPatch | undefined {
   }
 }
 
-async function dispatch(request: ThingActionRequest, deps: RunThingActionDeps): Promise<void> {
+async function dispatch(request: ThingActionRequest, deps: RunThingActionDeps): Promise<NudgeResult | void> {
   switch (request.kind) {
     case "catch":
       await rpcCatchAndStart(request.thingId, request.pace);
@@ -120,8 +122,7 @@ async function dispatch(request: ThingActionRequest, deps: RunThingActionDeps): 
       await rpcSnoozeThing(request.thingId, snoozeUntilFor(request.option));
       return;
     case "nudge":
-      await rpcNudgeThing(request.thingId, request.reason);
-      return;
+      return rpcNudgeThing(request.thingId, request.reason);
     case "dismiss_ghost":
       await deps.dismissGhost(request.thingId);
       return;
@@ -183,8 +184,9 @@ export async function runThingAction(
     }
     const rollback = patch ? patchThingInCaches(qc, request.thingId, patch, epoch) : null;
     try {
-      await dispatch(request, deps);
-      return isEpochCurrent(qc, epoch) ? { status: "performed" } : { status: "retired" };
+      const nudge = await dispatch(request, deps);
+      if (!isEpochCurrent(qc, epoch)) return { status: "retired" };
+      return nudge && nudge.status === "queued" ? { status: "performed", nudge } : { status: "performed" };
     } catch (error) {
       rollback?.();
       return { status: "failed", error };

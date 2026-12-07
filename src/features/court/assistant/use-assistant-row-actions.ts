@@ -10,6 +10,7 @@ import {
   rpcSortThing,
   type NudgeReason,
 } from "@/features/things/rpc";
+import { nudgeQueuedMessage, type NudgeResult } from "@/features/things/nudge-copy";
 import { snoozeUntilFor, type SnoozeOption } from "@/features/things/personal-snooze";
 import { claimThingMutation, releaseThingMutation } from "@/features/things/query-updates";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
@@ -75,9 +76,10 @@ export function useAssistantRowActions() {
       setPending((current) => ({ ...current, [thing.id]: kind }));
       setErrors((current) => clear(current, thing.id) as Record<string, string>);
       try {
+        let nudgeResult: NudgeResult | undefined;
         if (kind === "catch") await rpcCatchAndStart(thing.id);
         else if (kind === "sort") await rpcSortThing(thing.id);
-        else if (kind === "nudge") await rpcNudgeThing(thing.id, nudgeReasonFor(thing));
+        else if (kind === "nudge") nudgeResult = await rpcNudgeThing(thing.id, nudgeReasonFor(thing));
         else await rpcSnoozeThing(thing.id, snoozeUntilFor(snooze ?? "1h"));
         if (!isEpochCurrent(qc, epoch)) return;
         // Wait for the server's view before the row changes; no guessing.
@@ -101,7 +103,8 @@ export function useAssistantRowActions() {
             : kind === "sort"
               ? "Nicely sorted."
               : kind === "nudge"
-                ? `Nudged ${thing.assignee.name.split(" ")[0]}.`
+                ? (nudgeQueuedMessage(nudgeResult, thing.assignee.name.split(" ")[0]) ??
+                  `Nudged ${thing.assignee.name.split(" ")[0]}.`)
                 : SNOOZE_TOAST[snooze ?? "1h"],
         );
       } catch (error) {

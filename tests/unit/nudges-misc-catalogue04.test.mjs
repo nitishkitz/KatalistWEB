@@ -39,7 +39,7 @@ function chain(result) {
 const supabase = {
   rpc: (name, args) => {
     rpcCalls.push([name, args]);
-    const p = name === "list_nudgeable_things" ? Promise.resolve(nudgeable) : name === "nudge_thing" ? nudgeRpc(args) : Promise.resolve({ data: null, error: null });
+    const p = name === "list_nudgeable_things" ? Promise.resolve(nudgeable) : name === "nudge_thing_v2" ? nudgeRpc(args) : Promise.resolve({ data: null, error: null });
     return Object.assign(p, { abortSignal: () => p });
   },
   from: (table) => chain(() => (table === "nudges" ? history : { data: [], error: null })),
@@ -160,7 +160,7 @@ test("NUDGE-014: while one nudge is in flight, other Nudge buttons do nothing; s
     assert.ok(ui.getByText("Nudging…"), "the first row shows its in-flight state");
     fireEvent.click(ui.getByRole("button", { name: "Nudge" }));
     await settle();
-    assert.equal(rpcCalls.filter(([n]) => n === "nudge_thing").length, 1, "a second nudge started while the first was in flight");
+    assert.equal(rpcCalls.filter(([n]) => n === "nudge_thing_v2").length, 1, "a second nudge started while the first was in flight");
     await act(async () => { release(); });
     await settle();
     assert.deepEqual(toasts.filter(([k]) => k === "success").map(([, m]) => m), ["Nudged Ravi about “Price list”."]);
@@ -223,14 +223,14 @@ test("NUDGE-025: in a preview session, or for a demo (non-uuid) Thing, a nudge u
     await rpcNudgeThing(demoId);
     assert.equal(isRecentlyNudged(demoId), true);
   }
-  assert.deepEqual(rpcCalls.filter(([n]) => n === "nudge_thing"), []);
+  assert.deepEqual(rpcCalls.filter(([n]) => n === "nudge_thing_v2"), []);
   assert.deepEqual(fetches.map((f) => f.url), []);
 });
 
 test("NUDGE-037 (web): a successful nudge_thing fires POST /api/nudges/notify {thingId} once", async () => {
   resetWorld();
   await rpcNudgeThing(T1);
-  assert.deepEqual(rpcCalls.filter(([n]) => n === "nudge_thing").map(([, a]) => a), [{ p_thing_id: T1 }]);
+  assert.deepEqual(rpcCalls.filter(([n]) => n === "nudge_thing_v2").map(([, a]) => a), [{ p_thing_id: T1 }]);
   assert.deepEqual(fetches.map((f) => [f.url, f.body]), [["/api/nudges/notify", { thingId: T1 }]]);
 });
 

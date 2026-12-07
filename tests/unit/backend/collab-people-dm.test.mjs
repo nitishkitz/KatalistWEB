@@ -205,10 +205,10 @@ test("TEAM-029: a person never reads another person's email or phone from profil
   assert.ok(view.every((r) => !("email" in r) && !("phone_e164" in r)));
 });
 
-test("TEAM-029: list_team_directory does not return connections' phone numbers", async () => {
-  const rows = await h.asUser(asha.id, (s) => s.query("SELECT profile_id, phone_e164 FROM list_team_directory()"));
-  assert.ok(rows.length >= 2);
-  assert.deepEqual(rows.filter((r) => r.phone_e164 !== null), [], "connections' phone_e164 should not be exposed");
+test("TEAM-029: list_team_directory is not callable by a signed-in user, so connections' phone numbers are not exposed", async () => {
+  const r = await h.probe({ user: asha.id }, (s) => s.query("SELECT profile_id, phone_e164 FROM list_team_directory()"));
+  assert.equal(r.ok, false, "a signed-in user could still call list_team_directory()");
+  assert.match(errorOf(r), /permission denied/i);
 });
 
 test("TEAM-029: identity RPCs leave out a person on the other side of a block", async () => {

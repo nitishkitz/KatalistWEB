@@ -13,6 +13,7 @@ import {
 } from "@/features/notifications/use-notifications";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
 import { runThingAction, type ThingActionRequest } from "@/features/things/run-thing-action";
+import { nudgeQueuedMessage } from "@/features/things/nudge-copy";
 import { domainErrorMessage } from "@/lib/domain-error";
 import {
   handledToday,
@@ -404,7 +405,8 @@ function ScopedCapsule({
         key: `receipt:${thing.id}:${Date.now()}`,
         title:
           action === "nudge"
-            ? `You nudged ${thing.assignee.name}`
+            ? (nudgeQueuedMessage(outcome.nudge, thing.assignee.name.split(" ")[0]) ??
+              `You nudged ${thing.assignee.name}`)
             : action === "sort"
               ? "You sorted a Thing"
               : action === "catch"

@@ -9,6 +9,7 @@ import { domainErrorMessage } from "@/lib/domain-error";
 import { cn } from "@/lib/utils";
 import type { NudgeReason } from "@/features/things/rpc";
 import { runThingAction, type ThingActionRequest } from "@/features/things/run-thing-action";
+import { nudgeQueuedMessage } from "@/features/things/nudge-copy";
 import type { SnoozeOption } from "@/features/things/personal-snooze";
 import { useDoorman } from "@/features/doorman/use-doorman";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
@@ -337,7 +338,9 @@ export function CatchUpStack({
       }
 
       // outcome.status === "performed"
-      toast.success(actionSuccessLabel(id, arg));
+      const queuedNudge = nudgeQueuedMessage(outcome.nudge, thing.assignee.name.split(" ")[0]);
+      if (queuedNudge) toast(queuedNudge);
+      else toast.success(actionSuccessLabel(id, arg));
       markResolved(key);
       setBusyKey(null);
 

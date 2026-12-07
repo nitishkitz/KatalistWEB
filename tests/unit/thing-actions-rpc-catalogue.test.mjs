@@ -84,12 +84,12 @@ beforeEach(() => { reset(); localWrites.length = 0; });
 test("ACT-009: Nudge calls nudge_thing, then posts the push to /api/nudges/notify for the same Thing", async () => {
   await rpcNudgeThing(THING);
   await flush();
-  assert.deepEqual(world.rpcCalls, [["nudge_thing", { p_thing_id: THING }]]);
+  assert.deepEqual(world.rpcCalls, [["nudge_thing_v2", { p_thing_id: THING }]]);
   assert.equal(world.fetchCalls.length, 1);
   assert.equal(world.fetchCalls[0][0], "/api/nudges/notify");
   assert.equal(world.fetchCalls[0][1].method, "POST");
   assert.deepEqual(JSON.parse(world.fetchCalls[0][1].body), { thingId: THING });
-  assert.deepEqual(world.order, ["rpc:nudge_thing", "fetch:/api/nudges/notify"], "push only after the nudge is recorded");
+  assert.deepEqual(world.order, ["rpc:nudge_thing_v2", "fetch:/api/nudges/notify"], "push only after the nudge is recorded");
 });
 
 test("ACT-009: a failing push neither fails the nudge nor escapes as an unhandled rejection (best effort)", async () => {
@@ -97,11 +97,11 @@ test("ACT-009: a failing push neither fails the nudge nor escapes as an unhandle
   world.fetchThrows = true;
   await assert.doesNotReject(rpcNudgeThing(THING));
   await flush();
-  assert.deepEqual(world.rpcCalls.map((c) => c[0]), ["nudge_thing"]);
+  assert.deepEqual(world.rpcCalls.map((c) => c[0]), ["nudge_thing_v2"]);
 });
 
 test("ACT-009: a nudge refused by the server (cooldown) rejects and sends no push", async () => {
-  world.rpcResult.nudge_thing = { data: null, error: { message: "nudge cooldown: recently nudged" } };
+  world.rpcResult.nudge_thing_v2 = { data: null, error: { message: "nudge cooldown: recently nudged" } };
   await assert.rejects(rpcNudgeThing(THING), (err) => /cooldown/.test(err.message));
   await flush();
   assert.equal(world.fetchCalls.length, 0);

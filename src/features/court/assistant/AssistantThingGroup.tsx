@@ -14,7 +14,7 @@ import type { useAssistantRowActions } from "./use-assistant-row-actions";
 
 const COLLAPSED = 8;
 
-type BulkResult = { id: string; ok: boolean; message?: string };
+type BulkResult = { id: string; ok: boolean; message?: string; queued?: boolean };
 
 export function AssistantThingGroup({
   title,
@@ -68,11 +68,11 @@ export function AssistantThingGroup({
         continue;
       }
       try {
-        await rpcNudgeThing(
+        const result = await rpcNudgeThing(
           thing.id,
           thing.acknowledgement === "waiting_for_catch" ? "waiting_for_catch" : "stale",
         );
-        out.push({ id: thing.id, ok: true });
+        out.push({ id: thing.id, ok: true, queued: result?.status === "queued" });
       } catch (error) {
         out.push({ id: thing.id, ok: false, message: domainErrorMessage(error) });
       } finally {
@@ -90,9 +90,14 @@ export function AssistantThingGroup({
     setResults(out);
     setSending(false);
     setConfirming(false);
-    const sent = out.filter((r) => r.ok).length;
-    if (sent === out.length) toast.success(`${sent} nudge${sent === 1 ? "" : "s"} sent.`);
-    else toast.warning(`${sent} of ${out.length} nudges sent. See the list for details.`);
+    const done = out.filter((r) => r.ok).length;
+    const queued = out.filter((r) => r.ok && r.queued).length;
+    const sent = done - queued;
+    if (done === out.length) {
+      if (queued === 0) toast.success(`${sent} nudge${sent === 1 ? "" : "s"} sent.`);
+      else if (sent === 0) toast(`I’ll tap ${queued === 1 ? "them" : `all ${queued}`} when their day starts.`);
+      else toast.success(`${sent} nudge${sent === 1 ? "" : "s"} sent. I’ll tap the other ${queued} when their day starts.`);
+    } else toast.warning(`${done} of ${out.length} nudges sent. See the list for details.`);
   };
 
   return (

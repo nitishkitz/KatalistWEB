@@ -82,7 +82,7 @@ test("NUDGE-039: an assignee without a profile, or the caller themself, gets {se
   assert.equal(pushes.length, 1);
   assert.deepEqual(pushes[0].tokens, ["assignee-device"]);
   assert.equal(pushes[0].notification.title, "Nudge");
-  assert.ok(pushes[0].notification.body.startsWith("Priya nudged you: "));
+  assert.ok(pushes[0].notification.body.startsWith("A gentle tap from Coey: "));
   assert.equal(pushes[0].notification.body.length, 140);
   assert.equal(pushes[0].data.kind, "nudge");
 });

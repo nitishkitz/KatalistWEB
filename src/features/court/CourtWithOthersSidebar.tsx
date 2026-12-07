@@ -11,6 +11,7 @@ import { matchProfile, useProfileDirectory } from "@/features/people/directory";
 import { InlineThingDetailWorkspace } from "@/features/things/InlineThingDetailWorkspace";
 import { KatalistIcon } from "./KatalistIcon";
 import { rpcNudgeThing, type NudgeReason } from "@/features/things/rpc";
+import { nudgeQueuedMessage } from "@/features/things/nudge-copy";
 import { domainErrorMessage } from "@/lib/domain-error";
 import { cn } from "@/lib/utils";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
@@ -103,15 +104,18 @@ export function CourtWithOthersSidebar({
     setNudgingId(thing.id);
     const epoch = getIdentityEpoch(qc).epoch;
     void rpcNudgeThing(thing.id, reason).then(
-      () => {
+      (result) => {
         setNudgedIds((prev) => ({ ...prev, [thing.id]: true }));
         setNudgingId(null);
         if (!isEpochCurrent(qc, epoch)) return;
-        toast.success(
-          alreadyNudged
-            ? `Nudged ${thing.assignee.name} again about “${thing.title}”.`
-            : `Nudged ${thing.assignee.name} about “${thing.title}”.`,
-        );
+        const queuedMessage = nudgeQueuedMessage(result, thing.assignee.name.split(" ")[0]);
+        if (queuedMessage) toast(queuedMessage);
+        else
+          toast.success(
+            alreadyNudged
+              ? `Nudged ${thing.assignee.name} again about “${thing.title}”.`
+              : `Nudged ${thing.assignee.name} about “${thing.title}”.`,
+          );
         void qc.invalidateQueries({ queryKey: ["nudges"] });
         void qc.invalidateQueries({ queryKey: ["nudge-history"] });
         void qc.invalidateQueries({ queryKey: ["thing"] });

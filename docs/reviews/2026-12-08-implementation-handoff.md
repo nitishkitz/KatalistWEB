@@ -4,7 +4,7 @@ Branch `fix/security-and-coey-20261208` in both repositories. Written as the wor
 
 ## Notes that apply to everything
 
-- The plan lists six test-conflict decisions (T-1 to T-6). The brief mentioned T-1 to T-7; the plan contains no T-7, so none was applied.
+- The plan lists six test-conflict decisions (T-1 to T-6) in A.5. The brief mentioned T-1 to T-7. A seventh decision, “T-7” (the nudge push names no sender), is defined inside B3.3 of the plan, not in A.5, and was applied in B3 (see below). It is not yet in `docs/testing/DECISIONS-2026-12-08.md`; add it there if you want the register to match.
 
 ## B0: decision records
 
@@ -46,8 +46,55 @@ Migration: `supabase/migrations/20261208110000_identity_membership.sql`. Mobile 
 - Observation (not changed): `rpcAddListMember` in `src/features/things/rpc.ts` (about line 905) falls back to a direct client `upsert` into `list_members` when the RPC returns an error. It depends on `list_members` having no client write policy; worth confirming in the final ACL sweep (B10).
 - Analyzers for B2: `npm run typecheck` passes with no errors.
 
+## B3: permissions, Reopen and manual nudges
+
+Migrations: `20261208115900_activity_event_reopened.sql` and `20261208120000_permissions_and_nudges.sql`. **No SQL was executed**; the migrations are unrun and untested. Note: the B1 and B2 commits (web `1ada7a4e`, `3e1b89ee`; mobile `395cf58`) landed from another session while B3 was being written. B3 does not use anything they add and touches none of their files.
+
+- B3.1 done: enum value `reopened` in its own file.
+- B3.2(a) done: `set_personal_pace`, `set_work_status`, `sort_thing`, `cancel_thing`, `set_owner_importance` and `set_due` copied from their latest definitions (`20260818143455_*`, and `20260818161732_*` for `set_work_status`), with the null guard and `IS DISTINCT FROM`. `reopen_thing` is rewritten in (b). Grants restated unchanged.
+- B3.2(b) done with deviations:
+  - `validate_thing_transition`: bypass added at the top for `katalist.reopening = 'on'`. Extra hardening not in the plan: the bypass also requires `current_user NOT IN ('authenticated', 'anon')`. `authenticated` has only SELECT on `public.things`, so a client cannot reach it either way.
+  - `reopen_thing`: error text kept as the existing `only the Thing Owner can reopen this Thing` (with ERRCODE 42501 added) instead of the plan's “Only the sender can reopen this.”, because ACT-006 in `tests/unit/backend/court-cancel-reopen.test.mjs` matches the old text. The 403 text the client sees comes from the route.
+  - A Thing that is not sorted or cancelled raises `This is still open.` with HINT `still_open`.
+  - The schedule update and the `log_transition` call from the plan were **not** added: `trg_things_sync_schedule` already moves the schedule back to open or caught and writes the transition (rule M16) when a Thing leaves sorted or cancelled. Adding them would have written the transition twice.
+  - `move_assignment` returns early when the holder does not change, so the new assignment row is inserted directly (the plan's fallback). The connection trigger still applies, so a holder who has since disconnected from the owner makes the reopen fail with 42501.
+  - The Thing returns to `not_started`, `waiting_for_catch`, with pace and `caught_at` cleared, and `sorted_at` and `cancelled_at` cleared. This matches ACT-004.
+  - The holder is notified with kind `thing_reopened` (a free-text column, no constraint). Copy: “{first name} reopened “{title}”.” (no notification is sent when the holder is the sender).
+- B3.2(b)3 done with deviation: `server/handlers/things/reopen.post.ts` now calls `reopen_thing` with the user's client; the admin client is no longer used. The early checks (actor, Thing, owner 403 “Only the Thing Owner can reopen it.”) were kept because ACT-005 pins those texts, and the status pre-check now accepts `sorted` as well as `cancelled` (the 400 text is unchanged and pinned by ACT-005). RPC errors map to 403 “Only the sender can reopen this.”, 404, 409 “This is still open.” and 500 “Could not reopen this. Try again.”.
+- B3.2(b)4 skipped – no Reopen button exists in `ThingDetailContent.tsx` (`rpcReopenThing` is imported there and never used; the only entry point is the Undo in `CoeyInbox.tsx`), and adding one would be a new visual. `canReopen` in `src/domain/capabilities.ts` is also pinned to cancelled only by `tests/unit/thing-capabilities.test.mjs:144-148`, so it was left alone.
+- B3.2(b)5 done, no change needed – `CourtRepository.reopen` already posts to `/api/things/reopen` and falls back to `reopen_thing` with `p_thing_id`. No Reopen button was added.
+- B3.2(c) done: `list_team_directory()` revoked from `authenticated` and `anon`, granted to `service_role`. No client calls it (only the generated `types.ts` mentions it), so nothing was replaced. `resolve_profile_identities` copied from `20260825065954_*` with `NOT katalist_priv.is_blocked_between(auth.uid(), p.id)`. `list_visible_identities` already filters blocks and was left alone. TEAM-029 updated (T-2).
+- B3.2(d) done with deviation: comments are read straight from the table, so a BEFORE UPDATE trigger (`trg_thing_comments_blank_deleted`) blanks the body when `deleted_at` is set. The table CHECK `thing_comments_body_or_references` would have refused an empty body, so it is replaced by `thing_comments_body_refs_or_deleted` (adds `OR deleted_at IS NOT NULL`). Comments that were already soft-deleted before this migration keep their text; a one-off scrub was not added because it destroys data and the plan did not list it. Decision for Claude.
+- B3.2(e) done with deviations:
+  1. `nudge_queue` created as in the plan, plus two columns not in the plan: `reason public.nudge_reason` and `message text`, so a queued nudge is delivered with what the caller sent. Table is service-role only.
+  2. `katalist_priv.local_tz` done.
+  3. `katalist_priv.next_work_start` done; the day rules mirror `in_holder_window` (festivals count as non-working days as well as holidays).
+  4. `public.nudge_thing_v2` done with deviations: it also takes `p_reason` (default `quiet`) and `p_message` (default null), so `nudge_thing_v2(p_thing_id)` still works. The caller checks run in the old `nudge_thing` order and use its error texts (`a % Thing cannot be nudged`, `you don’t have permission to nudge`, `you cannot nudge yourself`), each with a HINT (`thing_closed`, `nothing_to_nudge`), because NUDGE-002 to NUDGE-004 match those texts. The plan's texts are used for the rest. Returns `status`, `reason` (`second_tap` or `outside_hours`), `deliver_at`, `holder_first_name` (null when the profile has no name) and, when sent, `nudge_id`. The sent path is `katalist_priv.record_nudge` (INSERT into `nudges` and the `nudged` activity; the in-app notification comes from the existing activity trigger, so there is no separate `notify_actor` call).
+  5. `public.nudge_thing(uuid, nudge_reason, text)` kept with its signature and `RETURNS public.nudges`; returns the new row, or NULL when queued. It also takes the Thing row lock (for a caller who can see the Thing) because NUDGE-008 checks the wrapper's own source for `FOR UPDATE`.
+  6. `public.deliver_queued_nudges()` done; the authorisation checks are those of v2 (closed, holder changed, owner changed, connection, blocked, schedule state).
+  7. pg_cron job `katalist-queued-nudges` (every 5 minutes), guarded.
+  8. `list_nudgeable_things` copied from `20260909121500_*`; the cooldown filter is replaced by the D25 filters.
+  9. done: `nudge_cooldown_minutes` is no longer read by any SQL function written here. The config row stays. The mobile constant `nudgeCooldown` (120 minutes) in `lib/features/court/data/nudges_data.dart` and the web equivalent in `use-nudges.ts` still exist (copy work for B7).
+- B3.3 done: `src/routes/api/nudges/notify.ts` rewritten as planned (401, 404 and the owner 403 kept with their old bodies; recent-nudge check; pushed-id map; quiet hours; push text “A gentle tap from Coey: …” cut to 140 characters; url `/?thing=<id>`; 500 `{ error: "Could not send the nudge." }`). T-7 applied in `tests/unit/push-routes-catalogue04.test.mjs`.
+- B3.4 done with extras: `rpcNudgeThing` calls `nudge_thing_v2` through `callUngeneratedRpc`, returns `{ status, reason, holderFirstName, deliverAt }`, and calls `/api/nudges/notify` (with `.catch(() => {})`) only for `sent`. Hint copy and the two queued sentences live in the new `src/features/things/nudge-copy.ts`. The preview path returns a “sent” result. Callers updated: `CourtWithOthersSidebar.tsx`, `routes/nudges.tsx`, `ThingDetailContent.tsx`, `use-assistant-row-actions.ts`, `AssistantThingGroup.tsx` (bulk toast), `results/use-record-actions.ts`, and `run-thing-action.ts` (its `performed` outcome gains an optional `nudge`, set only when queued, so `CatchUpStack.tsx` and `ThingStatusCapsule.tsx` can show the queued sentence). In the Catch Up and capsule callers the existing sent copy is unchanged.
+  - The existing copy “Nudged just now. Another nudge opens after the cooldown.” in `use-record-actions.ts` (`applyOutcome`) was not touched; it is B7 copy.
+  - Tests renamed to `nudge_thing_v2` (RPC name only, test titles unchanged): `tests/unit/nudges-misc-catalogue04.test.mjs`, `tests/unit/thing-actions-rpc-catalogue.test.mjs`.
+- B3.5 done with deviation (mobile): `CourtRepository.nudge` now calls `nudge_thing_v2`, parses the answer (`lib/data/models/nudge_result.dart`, new), sends the push only for a nudge that was sent now, and rethrows a hinted refusal as a `ValidationException` with the same four sentences (new helper `dbHintOf` in `lib/data/db/db_errors.dart`). **Skipped:** showing the queued sentence. Mobile nudges go through the outbox (`CourtResource.nudge` returns `OutboxResult`), which carries no per-write result, so the existing receipt “Nudged {name} about “{title}”.” still shows for a queued nudge. Showing the right sentence needs a result channel on the outbox (an architecture change), which was not invented. `NudgeResult.queuedMessage` is ready for it. Decision for Claude.
+- B3.6 done: `/api/assistant/nudge` limited to 10 requests per caller per 10 minutes through the existing `checkRateLimit` (new constant `ASSISTANT_NUDGE_LIMIT` in `server/lib/assistant-limits.ts`), 429 `{ error: "Too many nudges at once. Try again in a few minutes." }`. Extra change: the route counted a nudge as sent only when `data` was truthy, and a queued nudge returns no row, so it now counts a nudge as sent when there is no error. The route still calls `nudge_thing`.
+- Analyzers for B3: `npm run typecheck` passes with no errors. `flutter analyze` reports only the same 2 pre-existing infos in test files.
+
+### Tests that will fail or need a decision because of B3 (not changed, per the rules)
+
+- `tests/unit/backend/nudge-catalogue04.test.mjs`: NUDGE-006 (120-minute cooldown, twice), NUDGE-007, NUDGE-011 (“cooled-down Thing is excluded”) and QUIET-006 (“a manual nudge is never blocked by quiet hours”) encode the retired cooldown rules (D25). NUDGE-001 and NUDGE-010 also depend on the time of day: a first nudge outside the holder's 09:00–18:30 Monday–Saturday window (Asia/Kolkata by default) is now queued and returns no row.
+- `tests/unit/nudges-misc-catalogue04.test.mjs`: NUDGE-037 asserts `await rpcNudgeThing(T1)` equals `{ id: "nudge-1" }`; it now returns the status object.
+- `tests/unit/push-routes-catalogue04.test.mjs`: NUDGE-039 and NUDGE-041 both use nudge id `n1`; the new one-push-per-nudge map makes the second one return `{ sent: 0 }`. Their fixtures need distinct ids.
+- `tests/unit/things-api-routes-catalogue.test.mjs` (ACT-005, last test) and `tests/unit/api-lists-things-routes.test.mjs` (API-097, third test) expect an admin `things` update from the reopen route; it now uses the RPC.
+- `tests/unit/backend/court-cancel-reopen.test.mjs` (ACT-004, ACT-006, UNDO-005) and `xc-edit-delete-sql.test.mjs` (XC-EDIT-009) should pass as written once the migration applies.
+- Mobile: any test that fakes `CourtRepository` with `Future<void> nudge(...)` or expects the RPC name `nudge_thing` (`flutter analyze` reported no error in `test/`).
+
 ## Test files changed
 
 - `tests/unit/backend/upload-list-keys-sql.test.mjs`: connect owner and collaborator before `add_list_member` (T-4).
 - `tests/unit/backend/upload-thing-attachments-sql.test.mjs`: connect owner to member, viewer and removed before `add_list_member` (T-4).
 - `tests/unit/backend/collab-storage.test.mjs`: NOTE-013 expects `update === false` (T-1).
+- B3: `tests/unit/push-routes-catalogue04.test.mjs` (T-7, one assertion), `tests/unit/backend/collab-people-dm.test.mjs` (T-2, TEAM-029 first part), `tests/unit/nudges-misc-catalogue04.test.mjs` and `tests/unit/thing-actions-rpc-catalogue.test.mjs` (RPC name only).

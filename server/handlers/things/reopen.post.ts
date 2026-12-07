@@ -1,6 +1,5 @@
 import { defineEventHandler, readBody, createError } from "h3";
 import { requireUser } from "../../lib/require-user";
-import { getSupabaseAdmin } from "../../lib/supabase-admin";
 
 export default defineEventHandler(async (event) => {
   const { client, userId } = await requireUser(event);
@@ -14,10 +13,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: "thingId is required." });
   }
 
-  // `things` has no UPDATE RLS policy - every mutation in this codebase goes
-  // through a SECURITY DEFINER RPC that checks ownership internally. No
-  // reopen RPC exists yet, so the ownership check has to happen here before
-  // falling back to the admin client for the actual write.
+  // Early, friendly refusals. The `reopen_thing` RPC repeats every one of these checks on the
+  // server, so they are a convenience and not the security boundary.
   const { data: actorRow, error: actorErr } = await client
     .from("actors")
     .select("id")
@@ -43,25 +40,28 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, message: "Only the Thing Owner can reopen it." });
   }
 
-  if (thing.work_status !== "cancelled") {
+  if (thing.work_status !== "cancelled" && thing.work_status !== "sorted") {
     throw createError({ statusCode: 400, message: "Only a Cancelled Thing can be reopened." });
   }
 
-  const admin = getSupabaseAdmin();
-  const { data, error } = await admin
-    .from("things")
-    .update({
-      work_status: "not_started",
-      cancelled_at: null,
-      acknowledgement: "waiting_for_catch",
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", thingId)
-    .select()
-    .single();
+  // `things` has no UPDATE policy and the transition trigger freezes a closed Thing, so the
+  // reopen happens inside the SECURITY DEFINER RPC, called with the caller's own session. The
+  // admin client is never used for this write.
+  const { data, error } = await client.rpc("reopen_thing", { p_thing_id: thingId });
 
   if (error) {
-    throw createError({ statusCode: 500, message: error.message });
+    const raw = typeof error.message === "string" ? error.message : "";
+    if (error.code === "42501") {
+      throw createError({ statusCode: 403, message: "Only the sender can reopen this." });
+    }
+    if (raw.includes("Thing not found")) {
+      throw createError({ statusCode: 404, message: "Thing not found." });
+    }
+    if (raw.includes("This is still open.")) {
+      throw createError({ statusCode: 409, message: "This is still open." });
+    }
+    console.error("[things/reopen]", error);
+    throw createError({ statusCode: 500, message: "Could not reopen this. Try again." });
   }
 
   return { ok: true, thing: data };

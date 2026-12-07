@@ -49,6 +49,7 @@ import {
   rpcSortThing,
   rpcUnsnoozeThing,
 } from "./rpc";
+import { nudgeQueuedMessage } from "./nudge-copy";
 import { withOptimisticPatch } from "./query-updates";
 import { invalidatePersonalSurfaces } from "./personal-shred";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
@@ -999,8 +1000,10 @@ export function ThingDetailContent({
                   disabled={busy}
                   onClick={() =>
                     run.mutate(async () => {
-                      await rpcNudgeThing(thing.id);
-                      toast.success(`Nudged ${thing.assignee.name} about “${thing.title}”.`);
+                      const result = await rpcNudgeThing(thing.id);
+                      const queuedMessage = nudgeQueuedMessage(result, thing.assignee.name.split(" ")[0]);
+                      if (queuedMessage) toast(queuedMessage);
+                      else toast.success(`Nudged ${thing.assignee.name} about “${thing.title}”.`);
                     })
                   }
                   className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-white text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-60"

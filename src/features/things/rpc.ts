@@ -9,6 +9,12 @@ import { rpcAddThingReferences } from "@/features/thing-references/rpc";
 import type { ThingReference } from "@/features/thing-references/thing-reference";
 import { DEMO_ACTOR_BY_KEY } from "@/features/demo/identities";
 import {
+  NUDGE_SENT_RESULT,
+  friendlyNudgeError,
+  parseNudgeResult,
+  type NudgeResult,
+} from "./nudge-copy";
+import {
   addCommentLocal,
   addListMemberLocal,
   addBucketRef,
@@ -325,34 +331,49 @@ export async function rpcUnsnoozeThing(thingId: string) {
 
 export type NudgeReason = "waiting_for_catch" | "quiet" | "due_soon" | "stale" | "repeated_handoff";
 
-export async function rpcNudgeThing(thingId: string, reason?: NudgeReason) {
+/**
+ * Nudge a Thing's holder (decision D25: one manual nudge per holder-local day; a second tap, or a
+ * tap while the holder is off, is queued for their next working start). The result says which.
+ * A refusal carries friendly copy when the server named a reason (`nudge_limit`, `not_connected`,
+ * `nudge_blocked`, `thing_closed`).
+ */
+export async function rpcNudgeThing(thingId: string, reason?: NudgeReason): Promise<NudgeResult> {
   return runDomainMutation({
     thingId,
     live: async () => {
-      const res = await liveRpc(() =>
-        supabase.rpc("nudge_thing", {
-          p_thing_id: thingId,
-          ...(reason ? { p_reason: reason } : {}),
-        }),
-      );
-      // Best-effort push to the assignee so they are notified even when the app
-      // is closed. Never blocks the nudge itself.
+      let data: unknown;
       try {
-        if (typeof window !== "undefined") {
-          void authedFetch("/api/nudges/notify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ thingId }),
-          });
-        }
-      } catch {
-        // push is best-effort
+        data = await liveRpc(() =>
+          callUngeneratedRpc("nudge_thing_v2", {
+            p_thing_id: thingId,
+            ...(reason ? { p_reason: reason } : {}),
+          }),
+        );
+      } catch (error) {
+        throw friendlyNudgeError(error);
       }
-      return res;
+      const result = parseNudgeResult(data);
+      // Best-effort push to the assignee so they are notified even when the app
+      // is closed. Only a nudge recorded now has anything to push, and a failed
+      // push never blocks or rejects the nudge itself.
+      if (result.status === "sent") {
+        try {
+          if (typeof window !== "undefined") {
+            void authedFetch("/api/nudges/notify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ thingId }),
+            }).catch(() => {});
+          }
+        } catch {
+          // push is best-effort
+        }
+      }
+      return result;
     },
     preview: () => {
       nudgeLocal(thingId);
-      return null as never;
+      return NUDGE_SENT_RESULT;
     },
   });
 }

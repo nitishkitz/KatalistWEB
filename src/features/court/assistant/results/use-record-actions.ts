@@ -4,6 +4,7 @@ import type { CoeyRecord, RecordActionKind } from "@/domain/coey/presentation";
 import { claimThingMutation, releaseThingMutation } from "@/features/things/query-updates";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
 import { domainErrorMessage } from "@/lib/domain-error";
+import { nudgeQueuedMessage, type NudgeResult } from "@/features/things/nudge-copy";
 
 export type RowState = { pending?: RecordActionKind; error?: string; done?: string };
 
@@ -56,13 +57,15 @@ export function useRecordActions() {
     try {
       // Loaded on first use so the results view stays light for the Ask panel.
       const { rpcCatchAndStart, rpcNudgeThing, rpcSortThing, rpcUnsnoozeThing } = await import("@/features/things/rpc");
+      let nudgeResult: NudgeResult | undefined;
       if (kind === "catch") await rpcCatchAndStart(record.id);
       else if (kind === "mark_sorted") await rpcSortThing(record.id);
-      else if (kind === "nudge") await rpcNudgeThing(record.id, record.lifecycle === "waiting_for_catch" ? "waiting_for_catch" : "quiet");
+      else if (kind === "nudge") nudgeResult = await rpcNudgeThing(record.id, record.lifecycle === "waiting_for_catch" ? "waiting_for_catch" : "quiet");
       else await rpcUnsnoozeThing(record.id);
       if (!isEpochCurrent(qc, epoch)) return;
       setRecords((r) => ({ ...r, [record.id]: applyOutcome(r[record.id] ?? record, kind) }));
-      setRows((r) => ({ ...r, [record.id]: { done: DONE[kind] } }));
+      const done = (kind === "nudge" ? nudgeQueuedMessage(nudgeResult) : null) ?? DONE[kind];
+      setRows((r) => ({ ...r, [record.id]: { done } }));
       for (const key of ["court", "nudges", "nudge-history", "snoozed", "thing", "thing-activity", "catchup"]) void qc.invalidateQueries({ queryKey: [key] });
     } catch (error) {
       if (isEpochCurrent(qc, epoch)) setRows((r) => ({ ...r, [record.id]: { error: domainErrorMessage(error) } }));

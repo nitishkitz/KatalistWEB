@@ -9,6 +9,8 @@ const buckets = new Map<string, Bucket>();
 
 export const ASSISTANT_QUERY_LIMIT = { limit: 20, windowMs: 60_000 };
 export const ASSISTANT_ACTION_LIMIT = { limit: 30, windowMs: 60_000 };
+/** Batch nudges from Ask: at most 10 requests per caller in 10 minutes. */
+export const ASSISTANT_NUDGE_LIMIT = { limit: 10, windowMs: 600_000 };
 
 export function checkRateLimit(
   key: string,

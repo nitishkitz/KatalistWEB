@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  ASSISTANT_NUDGE_LIMIT,
+  checkRateLimit,
   invalidateAssistantFacts,
   PayloadTooLargeError,
   readBoundedJson,
@@ -12,6 +14,18 @@ export const Route = createFileRoute("/api/assistant/nudge")({
       POST: async ({ request }) => {
         try {
           const { userId, client } = await requireAssistantUser(request);
+          const limited = checkRateLimit(`nudge:${userId}`, ASSISTANT_NUDGE_LIMIT);
+          if (!limited.ok)
+            return new Response(
+              JSON.stringify({ error: "Too many nudges at once. Try again in a few minutes." }),
+              {
+                status: 429,
+                headers: {
+                  "content-type": "application/json",
+                  "retry-after": String(limited.retryAfterSec),
+                },
+              },
+            );
           const body = (await readBoundedJson(request)) as {
             thingIds?: unknown;
             actorId?: unknown;
@@ -57,7 +71,7 @@ export const Route = createFileRoute("/api/assistant/nudge")({
             return assistantJson({ message: "There are no eligible Things left to nudge." }, 409);
           const results = await Promise.all(
             eligible.map(async (thing) => {
-              const { data, error } = await client.rpc("nudge_thing", {
+              const { error } = await client.rpc("nudge_thing", {
                 p_thing_id: thing.id,
                 p_reason: "quiet",
                 p_message: message || null,
@@ -65,7 +79,9 @@ export const Route = createFileRoute("/api/assistant/nudge")({
               return {
                 thingId: thing.id,
                 title: thing.title,
-                ok: !error && Boolean(data),
+                // A nudge lined up for the holder's next working start returns no row, so
+                // success is the absence of an error, not the presence of data.
+                ok: !error,
                 error: error?.message,
               };
             }),
