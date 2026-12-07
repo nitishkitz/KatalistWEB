@@ -13,9 +13,9 @@ Commands used:
 
 Results:
 
-- Web unit and backend SQL: 13 files, 152 tests, 119 pass, 33 fail.
-- Web e2e: 4 tests, 3 pass, 1 fails.
-- Mobile widget: 5 files, 52 tests, 29 pass, 23 fail.
+- Web unit and backend SQL: 24 files, 276 tests, 226 pass, 50 fail (second pass, 7 Dec 2026).
+- Web e2e: 4 tests, 3 pass, 1 fails (the spec now clears the tour and Morning Brief with `xc-helpers.ts` and guards every test against hosted Supabase requests).
+- Mobile widget: 6 files, 55 tests, 32 pass, 23 fail. `flutter analyze integration_test/coey_nudges_test.dart` reports no issues (not run on a device).
 
 No spec needed the real backend. Every Playwright run used the fixture Supabase variables above.
 
@@ -47,6 +47,21 @@ No spec needed the real backend. Every Playwright run used the fixture Supabase 
 | NUDGE-021 | tests/unit/nudge-route-catalogue04.test.mjs : "NUDGE-021: 'How nudges work' does not promise the retired automatic-nudge rules (D19)" | The dialog copy still promises automatic nudges every 24 hours, a quiet-hours pause and reactivation. | src/routes/nudges.tsx:515-527 (B-09) |
 | NUDGE-040 | tests/unit/push-routes-catalogue04.test.mjs : "NUDGE-040: an owner who calls /api/nudges/notify with no nudge just recorded sends no push" | The push is sent without a matching `nudges` row. | src/routes/api/nudges/notify.ts:38-76 (B-02) |
 | NUDGE-041 | tests/unit/push-routes-catalogue04.test.mjs : "NUDGE-041: a nudge push opens a real web route for the Court (/), not /court" | The push payload carries `url: "/court"`. | src/routes/api/nudges/notify.ts:74 (B-04) |
+| COEY-038 | tests/unit/coey-ui-catalogue04.test.mjs : "COEY-038: tapping a scope chip re-asks with scopeChoice; the place stays pinned for follow-ups until the context changes" | After a Work to Home switch, the re-ask still sends the pinned `listId`. | src/features/court/MagicBoxAssistant.tsx:248-258 (the ask effect runs first) and :428-430 (the pin is cleared in a later effect) |
+| ACT-032 | tests/unit/coey-ui-catalogue04.test.mjs : "ACT-032: a preview error shows its message, or 'That action could not be prepared.' when there is none" | A preview error with no message reads "That action could not be completed." | src/features/court/AssistantActionCard.tsx:36 (`readJson` falls back to the confirm text), used by the preview at :97 |
+| ACT-035 | tests/unit/coey-ui-catalogue04.test.mjs : "ACT-035: a confirm that applied something invalidates the court, thing and notifications queries" | `notifications` is not invalidated after a confirm. | src/features/court/AssistantActionCard.tsx:122-126 (the key list has no "notifications") |
+| PRIV-004 | tests/unit/coey-misc-catalogue04.test.mjs : "PRIV-004: an agent draft that compares people or reports response times is never shown" | A draft saying "Ravi usually responds slower than Avani." is shown. The rule exists only in the prompt. | server/lib/coey/agent/agent.ts:238-255 (`problems()` has no comparison or response-time gate); prompt rule at :80 |
+| INBOX-002 | tests/unit/coey-inbox-catalogue04-ui.test.mjs : "INBOX-002: the row hides at once when a person is picked, before the server answers" | The web row stays on screen until `coey_resolve_holder` returns and the Court refetches. | src/features/court/coey/CoeyInbox.tsx:35-46 (no optimistic hide) |
+| NUDGE-037 | tests/unit/nudges-misc-catalogue04.test.mjs : "NUDGE-037 (web): a notify call that cannot reach the network is swallowed: the nudge resolves and no unhandled rejection escapes" | A network failure of `/api/nudges/notify` escapes as an unhandled rejection ("Failed to fetch"). | src/features/things/rpc.ts:340-350 (`void authedFetch(...)` has no `.catch`; the try/catch only covers synchronous errors) |
+| QUIET-011 | tests/unit/nudges-misc-catalogue04.test.mjs : "QUIET-011 (web): with no profile time zone, the Morning Brief day uses the same fallback zone as Coey calendars, whatever the browser zone" | The brief falls back to the browser zone (America/New_York in the test); Coey calendars fall back to Asia/Kolkata. | src/features/catchup/morning-brief-schedule.ts:20-25 against src/domain/coey/calendar.ts:31 (B-18) |
+| QUIET-007 | tests/unit/coey-followups-quiet-catalogue04.test.mjs : "QUIET-007 (web): the coey-followups tick holds a due follow-up for a holder inside their quiet hours, even inside working time" | The quiet holder's batch is sent to `coey_apply_followups`; the tick never reads `notification_prefs`. | src/routes/api/jobs/coey-followups.ts:52-75; src/domain/coey/followup.ts:73-92 (working windows only) (B-09) |
+| FEED-018 | tests/unit/notifications-ui-catalogue04.test.mjs : "FEED-018: a contact request notification offers a way to open Team, not only Mark read" | The row offers only "Mark read". | src/features/notifications/NotificationPanel.tsx:140-150 (no action for `contact_request` kinds) |
+| HUB-013 | tests/unit/hub-workspace-catalogue04.test.mjs : "HUB-013: a new message from someone else that arrives while the conversation is open and visible is marked read (B-36)" | The new message leaves the open conversation unread. | src/features/hub/components/ConversationWorkspace.tsx:67-75 (B-36) |
+| HUB-024 | tests/unit/hub-workspace-catalogue04.test.mjs : "HUB-024: a failed file search shows an error, not 'No matching files.', and leaves no unhandled rejection (B-38)" | The search failure escapes as an unhandled rejection and the panel reads "No matching files." | src/features/hub/components/ConversationWorkspace.tsx:148-154 (B-38) |
+| HUB-027 | tests/unit/hub-files-catalogue04.test.mjs : "HUB-027: deleting a folder hides its children from the folder and from search (B-39)" | A file inside the deleted folder is still found by search. | src/features/hub/use-hub-files.ts:203-214, :88-101 (B-39) |
+| HUB-028 | tests/unit/hub-files-catalogue04.test.mjs : "HUB-028: a failed files read shows an error, not 'This folder is empty' (B-40)" | A load failure reads "This folder is empty" and no alert is shown. | src/features/hub/use-hub-files.ts:216-225 (B-40) |
+| HUB-021 | tests/unit/hub-ui-catalogue04.test.mjs : "HUB-021: the New group and rail pickers offer only connected people, never the viewer or a stranger (B-37)" | New group and the rail offer a person who is not connected and the viewer. | src/features/hub/components/HubSidebar.tsx:162-165; src/features/hub/components/NewGroupDialog.tsx:33-37 (B-37) |
+| HUB-034 | tests/unit/hub-ui-catalogue04.test.mjs : "HUB-034: the /auth route keeps the invite token so the invite link can be redeemed (B-41)" | `/auth` drops `invite` from the search, so nothing can redeem the link. | src/routes/auth.tsx:32-34 (B-41) |
 
 ## Failing tests: backend SQL (PGlite harness)
 
@@ -61,6 +76,8 @@ No spec needed the real backend. Every Playwright run used the fixture Supabase 
 | NUDGE-008 | tests/unit/backend/nudge-catalogue04.test.mjs : "NUDGE-008: two nudge_thing calls racing for one Thing serialise on a row lock" | The `nudge_thing` definition has no `FOR UPDATE` or advisory lock. | supabase/migrations/20260820133000_create_thing_waiting_owner_nudge.sql:128-139 (B-19) |
 | NUDGE-009 | tests/unit/backend/nudge-catalogue04.test.mjs : "NUDGE-009: a holder who disconnected from the owner cannot be nudged (D10)" | The nudge is recorded and notified. | supabase/migrations/20260820133000_create_thing_waiting_owner_nudge.sql:90-145 (no connection check) (B-05) |
 | NUDGE-009 | tests/unit/backend/nudge-catalogue04.test.mjs : "NUDGE-009: a holder who blocked the owner cannot be nudged (D10)" | The nudge is recorded and notified. | supabase/migrations/20260820133000_create_thing_waiting_owner_nudge.sql:90-145 (no block check) (B-05) |
+| QUIET-007 | tests/unit/backend/escalation-catalogue04.test.mjs : "QUIET-007: a follow-up due inside the holder's quiet hours (but inside working time) is held, not delivered" | `coey_apply_followups` delivers the follow-up while `in_quiet_hours` is true for the holder. | supabase/migrations/20261013190000_coey_rereview_fixes.sql:120-200 (no quiet-hours check) (B-09) |
+| HUB-021 | tests/unit/backend/hub-ui-catalogue04-sql.test.mjs : "HUB-021: choosing only yourself (or nobody valid) does not create a one-person group (B-37)" | `create_group` returns a group with no other member. | supabase/migrations/20260930110000_team_hub_mode_split.sql:121-165 (B-37) |
 
 ## Failing tests: web e2e
 
@@ -115,5 +132,6 @@ These tests were not edited.
 | BRIEF-004 (SQL level) | `run_daily_maintenance` reads `now()` directly, so the run time cannot be pinned inside PGlite. The web-unit test checks the cron time against the quiet window instead. | Add a `p_now timestamptz default now()` parameter to `run_daily_maintenance`. |
 | QUIET-002 (exact 20:59 and 21:00 boundary) | `in_quiet_hours` uses `now()`. The tests seed time zones so that the current instant falls on each side, but they cannot pin the exact minute. | Add a `p_now` parameter to `in_quiet_hours` and `can_send`. |
 | NUDGE-008, BRIEF-007, JOB-022 (true concurrency) | The PGlite harness has one connection, so two transactions cannot race. The tests inspect the function definition for a lock or a unique key instead. | Run these cases against a disposable Postgres with two connections, or add a lock that can be checked by definition. |
-| HUB-034 | Invite links are never redeemed; there is no feature to test (B-41). | Build invite redemption on `/auth?invite=<token>` against `public.invitations`. |
+| QUIET-007 (web planner) | `planFollowUps` and `HolderCalendar` carry no quiet-hours window, so the pure planner cannot be asked to hold a follow-up. The route-level test covers the web layer instead. | Add quiet hours to `HolderCalendar` (or pass them to `planFollowUps`). |
+| ESC-020 (true concurrency) | Two `coey_apply_followups` calls for one holder cannot overlap in the single-connection PGlite harness. The sequential replay and the lock definition are tested instead. | Run against a disposable Postgres with two connections. |
 | VOICE-025, NUDGE-041 (device tap), NUDGE-042, FEED-036, JOB-025 | They need a real microphone, a real device, real FCM or a real deployment. | None. See `../manual/04-coey-nudges-automation.md`. |

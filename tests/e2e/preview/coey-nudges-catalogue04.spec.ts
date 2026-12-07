@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signInPreview } from "./demo-sign-in";
+import { clearOverlays, guardHostedBackend, openSettled, signInClear } from "./xc-helpers";
 
 /**
  * Catalogue 04 · web-e2e rows that run on a Demo Persona (preview session,
@@ -10,13 +10,18 @@ import { signInPreview } from "./demo-sign-in";
  */
 
 test.describe("Catalogue 04 · Coey, nudges and Team on a Demo Persona", () => {
+  let hostedHits: string[] = [];
   test.beforeEach(async ({ page }) => {
-    const signedIn = await signInPreview(page);
+    hostedHits = guardHostedBackend(page);
+    const signedIn = await signInClear(page);
     expect(signedIn, "the Demo Persona sign-in must be available").toBe(true);
+  });
+  test.afterEach(() => {
+    expect(hostedHits, "a request reached a hosted Supabase project").toEqual([]);
   });
 
   test("NUDGE-021: How nudges work does not promise the retired automatic-nudge rules (D19)", async ({ page }) => {
-    await page.goto("/nudges", { waitUntil: "domcontentloaded" });
+    await openSettled(page, "/nudges");
     await page.getByRole("button", { name: "How nudges work" }).click();
     const dialog = page.getByRole("dialog", { name: "How nudges work" });
     await expect(dialog).toBeVisible();
@@ -28,7 +33,8 @@ test.describe("Catalogue 04 · Coey, nudges and Team on a Demo Persona", () => {
   });
 
   test("FEED-020: the bell's All and Needs attention tabs move with the arrow keys", async ({ page }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openSettled(page, "/");
+    await clearOverlays(page, 1_000);
     await page.getByRole("button", { name: /^Notifications/ }).first().click();
     const all = page.getByRole("tab", { name: "All" }).first();
     const attention = page.getByRole("tab", { name: "Needs attention" }).first();
@@ -42,7 +48,7 @@ test.describe("Catalogue 04 · Coey, nudges and Team on a Demo Persona", () => {
   });
 
   test("HUB-051: the Team rail's New group and Contacts buttons are labelled and reachable by keyboard", async ({ page }) => {
-    await page.goto("/team", { waitUntil: "domcontentloaded" });
+    await openSettled(page, "/team");
     const newGroup = page.getByRole("button", { name: "New group" });
     const contacts = page.getByRole("button", { name: "Contacts", exact: true });
     await expect(newGroup).toBeVisible();

@@ -640,3 +640,46 @@ test("HUB-043: without an account change the same Connect toasts and refreshes t
     qc.invalidateQueries = original;
   }, qc);
 });
+
+// ------------------------------------------------------------ HUB-034 ---
+
+test("HUB-034: an email lookup with no match offers Invite, which calls create_invitation and copies /auth?invite=<token>", async () => {
+  reset();
+  seedContacts();
+  const copied = [];
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { copied.push(t); } }, configurable: true });
+  await withMounted(h(ContactsDialog, { open: true, onOpenChange: () => {} }), async () => {
+    const body = within(document.body);
+    rpc.find = async () => null;
+    await type(body.getByLabelText("Phone, email or Katalist link"), "new.friend@example.com");
+    await click(body.getByRole("button", { name: "Find" }));
+    await settle();
+    assert.ok(body.queryByText("Not on Katalist yet — invite by email"), "no invite offer for an unmatched email");
+    await click(body.getByRole("button", { name: /^Invite$/ }));
+    await settle();
+    assert.deepEqual(rpc.calls.filter((c) => c[0] === "invite"), [["invite", "new.friend@example.com"]]);
+    assert.equal(copied.at(-1), "http://localhost/auth?invite=tok-new");
+  });
+});
+
+test("HUB-034: a phone lookup with no match does not offer an email invite", async () => {
+  reset();
+  seedContacts();
+  await withMounted(h(ContactsDialog, { open: true, onOpenChange: () => {} }), async () => {
+    const body = within(document.body);
+    rpc.find = async () => null;
+    await type(body.getByLabelText("Phone, email or Katalist link"), "+919000000099");
+    await click(body.getByRole("button", { name: "Find" }));
+    await settle();
+    assert.equal(Boolean(body.queryByText("Not on Katalist yet — invite by email")), false);
+    assert.equal(rpc.calls.some((c) => c[0] === "invite"), false);
+  });
+});
+
+test("HUB-034: the /auth route keeps the invite token so the invite link can be redeemed (B-41)", async () => {
+  mock.module("@/features/auth/gate/AuthGate", { namedExports: { AuthGate: () => null } });
+  const { Route: authRoute } = await import("../../src/routes/auth.tsx");
+  const search = authRoute.validateSearch({ invite: "tok-new", redirect: "/team" });
+  assert.equal(search.redirect, "/team");
+  assert.equal(search.invite, "tok-new", "the invite token is dropped by /auth, so nothing can redeem it");
+});

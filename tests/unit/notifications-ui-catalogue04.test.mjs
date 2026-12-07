@@ -160,7 +160,7 @@ function feed(rows, { things = [], lists = [] } = {}) {
 }
 
 async function mount() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: 0 } } });
   const tree = (n) => h(QueryClientProvider, { client: qc }, h(NotificationBell, { n }));
   let view;
   await act(async () => { view = render(tree(0)); });

@@ -127,7 +127,7 @@ async function waitFor(check, timeout = 2000) {
   }
 }
 async function withPanel(props, fn) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { gcTime: 0 } } });
   let ui;
   await act(async () => {
     ui = render(h(QueryClientProvider, { client: qc }, h(HubFilesPanel, { listId: LIST, conversationTitle: "Design crew", ...props })));
@@ -179,7 +179,7 @@ test("HUB-026: a blank folder name is refused with 'A folder needs a name.' and 
   reset();
   let api;
   function Probe() { api = useHubFiles(LIST, null); return null; }
-  const qc = new QueryClient();
+  const qc = new QueryClient({ defaultOptions: { mutations: { gcTime: 0 } } });
   await act(async () => { render(h(QueryClientProvider, { client: qc }, h(Probe))); });
   try {
     let error = null;
