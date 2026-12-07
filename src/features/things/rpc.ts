@@ -246,13 +246,35 @@ export async function rpcSetWorkStatus(thingId: string, status: MutableWorkStatu
   });
 }
 
+/** The database has not had the migration that adds this function yet (PostgREST / Postgres codes). */
+function isMissingFunction(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "PGRST202" || code === "42883";
+}
+
 /**
  * Catch a Thing and immediately mark it In Progress. In the product model,
  * catching === starting work, so these always happen together.
+ *
+ * One transaction (`catch_and_start`). With no pace the personal lane follows
+ * the owner's importance, the same rule as mobile (review 7 Dec 2026, D1/D2).
+ * Databases without that migration fall back to the two separate calls.
  */
-export async function rpcCatchAndStart(thingId: string, pace: Pace = "next") {
-  await rpcCatchThing(thingId, pace);
-  await rpcSetWorkStatus(thingId, "under_progress");
+export async function rpcCatchAndStart(thingId: string, pace: Pace | null = null) {
+  return runDomainMutation({
+    thingId,
+    live: async () => {
+      const { error } = await callUngeneratedRpc("catch_and_start", { p_thing_id: thingId, p_personal_pace: pace });
+      if (!error) return;
+      if (!isMissingFunction(error)) throw error;
+      await liveRpc(() => callUngeneratedRpc("catch_thing", { p_thing_id: thingId, p_personal_pace: pace }));
+      await liveRpc(() => supabase.rpc("set_work_status", { p_thing_id: thingId, p_work_status: "under_progress" }));
+    },
+    preview: () => {
+      catchLocal(thingId, pace ?? "next");
+      setStatusLocal(thingId, "under_progress");
+    },
+  });
 }
 
 /** Pass `dueAt: null` to remove the due date; the time flag is then always false. */

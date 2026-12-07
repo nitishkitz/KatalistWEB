@@ -659,7 +659,8 @@ export const CourtLaneStack = forwardRef<CourtLaneStackHandle, CourtLaneStackPro
           await withOptimisticPatch(
             qc,
             activeThing.id,
-            { acknowledgement: "caught", workStatus: "under_progress", personalPace: "next" },
+            // No optimistic pace: the lane follows the owner's importance (catch_and_start default).
+            { acknowledgement: "caught", workStatus: "under_progress" },
             async () => {
               await rpcCatchAndStart(activeThing.id);
               toast.success("Caught.");

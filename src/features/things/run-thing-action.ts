@@ -79,7 +79,8 @@ const SUPPORTED_SNOOZE_OPTIONS: readonly SnoozeOption[] = ["1h", "6h", "next_day
 function patchFor(request: ThingActionRequest): ThingPatch | undefined {
   switch (request.kind) {
     case "catch":
-      return { acknowledgement: "caught", workStatus: "under_progress", personalPace: request.pace ?? "next" };
+      // No pace: the lane follows the owner's importance (catch_and_start default), so no optimistic pace.
+      return { acknowledgement: "caught", workStatus: "under_progress", ...(request.pace ? { personalPace: request.pace } : {}) };
     case "acknowledge":
       return { acknowledgement: "caught", personalPace: "next" };
     case "sort":

@@ -6,6 +6,31 @@ import { firebaseConfig, VAPID_KEY } from "./push-config";
 
 let foregroundListener: { uid: string; dispose: () => void } | null = null;
 let registrationRevision = 0;
+/** This browser's FCM token, kept so sign-out can remove it (review 7 Dec 2026, D3). */
+const TOKEN_STORAGE_KEY = "katalist.push.token";
+
+function rememberToken(token: string) {
+  try { localStorage.setItem(TOKEN_STORAGE_KEY, token); } catch { /* storage unavailable */ }
+}
+
+/**
+ * Removes this browser's push token before sign-out, so the signed-out browser
+ * stops receiving the account's notifications. Best effort: needs the session
+ * (call it before signing out) and the device_tokens delete policy; never throws.
+ */
+export async function unregisterPushToken(): Promise<void> {
+  let token: string | null = null;
+  try { token = localStorage.getItem(TOKEN_STORAGE_KEY); } catch { return; }
+  if (!token) return;
+  try {
+    const { error } = await supabase.from("device_tokens").delete().eq("token", token);
+    if (!error) localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    /* offline or older database: the token simply stays until it is refreshed */
+  }
+  foregroundListener?.dispose();
+  foregroundListener = null;
+}
 export function disposePushForUser(uid: string) {
   registrationRevision += 1;
   if (foregroundListener?.uid !== uid) return;
@@ -76,6 +101,7 @@ export async function registerPushForUser(
       console.error("[push] Could not save this browser's notification token", tokenError);
       return { ok: false, reason: "error" };
     }
+    rememberToken(token);
 
     if (revision !== registrationRevision) return { ok: false, reason: "error" };
     foregroundListener?.dispose();

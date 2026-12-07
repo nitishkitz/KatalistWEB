@@ -133,6 +133,13 @@ export async function signOutAll() {
     localStorage.removeItem(LOCAL_OTP_STORAGE_KEY);
     window.dispatchEvent(new CustomEvent(AUTH_EVENT_NAME));
   }
+  // While still signed in: remove this browser's push token so it stops getting the account's pushes.
+  try {
+    const { unregisterPushToken } = await import("@/features/push/push-registration");
+    await unregisterPushToken();
+  } catch {
+    /* best effort */
+  }
   try {
     await supabase.auth.signOut();
   } catch (err) {
@@ -147,7 +154,8 @@ export async function signOutAll() {
 const deviceLimitChecked = new Set<string>();
 
 /**
- * Each account may be signed in on two devices. Right after a new sign-in the
+ * Each account may be signed in on three devices (a phone and two browsers;
+ * review 7 Dec 2026). Right after a new sign-in the
  * server drops the oldest other sessions beyond that. SIGNED_IN also fires on
  * tab refocus, so this runs once per access-token session per page load.
  */
@@ -160,7 +168,7 @@ function enforceDeviceLimitOnce(accessToken: string) {
   }
   if (!sessionId || deviceLimitChecked.has(sessionId)) return;
   deviceLimitChecked.add(sessionId);
-  void Promise.resolve(callUngeneratedRpc("enforce_device_limit", { p_max: 2 })).catch(() => {
+  void Promise.resolve(callUngeneratedRpc("enforce_device_limit", { p_max: 3 })).catch(() => {
     // Best effort: a missing migration or a network blip must never block sign-in.
   });
 }

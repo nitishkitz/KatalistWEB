@@ -171,7 +171,7 @@ test("Coey's quip follows the Thing's situation and stays stable for the same Th
 
 test("the card's intensity follows urgency, and a sorted Thing gets a short success line", () => {
   const now = Date.parse("2026-10-25T10:00:00Z");
-  const overdue = summarizeThingStatus({ ...thing, dueAt: "2026-10-25T08:00:00Z" }, [], [], now);
+  const overdue = summarizeThingStatus({ ...thing, dueAt: "2026-10-25T08:00:00Z", dueHasTime: true }, [], [], now);
   assert.equal(overdue.mood, "overdue");
   assert.equal(overdue.badge, "Overdue · 2h late");
   assert.equal(summarizeThingStatus({ ...thing, dueAt: "2026-10-25T13:00:00Z" }, [], [], now).badge, "Due in 3h");
@@ -185,4 +185,14 @@ test("the card's intensity follows urgency, and a sorted Thing gets a short succ
   assert.match(sortedHtml, /emerald/);
   assert.match(sortedHtml, new RegExp(sorted.quip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.doesNotMatch(sortedHtml, /This Thing is sorted|No further action/);
+});
+
+test("a date-only due is not overdue during its own day (review 7 Dec 2026, D5)", () => {
+  const now = Date.parse("2026-10-25T10:00:00Z");
+  const dayStart = new Date(now);
+  dayStart.setHours(0, 0, 0, 0);
+  const today = summarizeThingStatus({ ...thing, dueAt: dayStart.toISOString(), dueHasTime: false }, [], [], now);
+  assert.notEqual(today.mood, "overdue");
+  const yesterday = summarizeThingStatus({ ...thing, dueAt: new Date(dayStart.getTime() - 86_400_000).toISOString(), dueHasTime: false }, [], [], now);
+  assert.equal(yesterday.mood, "overdue");
 });

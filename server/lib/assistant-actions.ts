@@ -461,7 +461,11 @@ async function run(client: SupabaseClient, payload: TokenPayload): Promise<Confi
           return client.rpc("reassign_thing", { p_thing_id: target.id, p_new_assignee_actor_id: params.assigneeActorId });
         case "catch_thing":
           return (async () => {
-            const caught = await client.rpc("catch_thing", { p_thing_id: target.id, p_personal_pace: "next" });
+            // One transaction; with no pace the lane follows the owner's importance (review 7 Dec 2026).
+            const atomic = await client.rpc("catch_and_start" as never, { p_thing_id: target.id, p_personal_pace: null } as never) as { data: unknown; error: { code?: string; message: string } | null };
+            if (!atomic.error || (atomic.error.code !== "PGRST202" && atomic.error.code !== "42883")) return atomic;
+            // A database without that migration: the two separate calls.
+            const caught = await client.rpc("catch_thing", { p_thing_id: target.id, p_personal_pace: null as never });
             if (caught.error) return caught;
             return client.rpc("set_work_status", { p_thing_id: target.id, p_work_status: "under_progress" });
           })();
@@ -472,7 +476,7 @@ async function run(client: SupabaseClient, payload: TokenPayload): Promise<Confi
         case "promise_date":
           return (async () => {
             if (evaluation.acks?.get(target.id) !== "caught") {
-              const caught = await client.rpc("catch_thing", { p_thing_id: target.id, p_personal_pace: "next" });
+              const caught = await client.rpc("catch_thing", { p_thing_id: target.id, p_personal_pace: null as never });
               if (caught.error) return caught;
             }
             return client.rpc("coey_promise" as never, { p_thing_id: target.id, p_promise_at: params.until } as never);

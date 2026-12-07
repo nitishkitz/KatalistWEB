@@ -76,7 +76,7 @@ export function NotificationBell() {
         ? { ...(person ? { assignee: person } : {}), acknowledgement: "waiting_for_catch", personalPace: null, caughtAt: null }
         : { acknowledgement: "caught", workStatus: "under_progress", personalPace: "next" }, async () => {
         if (assigneeId) await rpcReassignThing(item.thingId!, assigneeId);
-        else await rpcCatchAndStart(item.thingId!, "next");
+        else await rpcCatchAndStart(item.thingId!);
       });
       return { item, epoch, reassigned: Boolean(assigneeId) };
     },

@@ -89,7 +89,8 @@ function quipMood(thing: Thing, now: number): CoeyMood {
   if (state === "with_sender") return "with_sender";
   if (thing.acknowledgement === "waiting_for_catch") return "waiting_for_catch";
   const due = thing.dueAt ? Date.parse(thing.dueAt) : NaN;
-  if (Number.isFinite(due) && due < now) return "overdue";
+  // A date-only due is stored as the start of its day: due all that day, overdue once it ends.
+  if (Number.isFinite(due) && (thing.dueHasTime ? due < now : due + 86_400_000 <= now)) return "overdue";
   if (Number.isFinite(due) && due - now <= DUE_SOON_MS) return "due_soon";
   return thing.workStatus === "under_progress" ? "in_progress" : "not_started";
 }

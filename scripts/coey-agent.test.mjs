@@ -146,7 +146,7 @@ test("the confirm engine runs the agent's new actions only after preview + confi
   };
   const later = new Date(Date.now() + 86_400_000).toISOString();
   for (const [type, params, expected] of [
-    ["catch_thing", {}, ["catch_thing", "set_work_status"]],
+    ["catch_thing", {}, ["catch_and_start"]],
     ["promise_date", { until: later }, ["catch_thing", "coey_promise"]],
     ["snooze_thing", { until: later }, ["snooze_thing"]],
     ["add_comment", { comment: "Paid today" }, ["insert"]],
@@ -158,6 +158,18 @@ test("the confirm engine runs the agent's new actions only after preview + confi
     const out = await confirmAssistantAction(c, "u1", { token: preview.token, idempotencyKey: `k-${type}-123` });
     assert.equal(out.results[0].state, "applied", type);
     assert.deepEqual(c.calls.map((x) => x[0]), expected, type);
+  }
+  // A database without the catch_and_start migration falls back to the two calls, with no pace (owner's importance).
+  {
+    const req = parseActionRequest({ type: "catch_thing", targetIds: [T], params: {} });
+    const preview = await previewAssistantAction(client([row]), "u1", req);
+    const c = client([row]);
+    const rpc = c.rpc;
+    c.rpc = async (name, args) => name === "catch_and_start" ? (c.calls.push([name, args]), { data: null, error: { code: "PGRST202", message: "not found" } }) : rpc(name, args);
+    const out = await confirmAssistantAction(c, "u1", { token: preview.token, idempotencyKey: "k-catch-fallback-123" });
+    assert.equal(out.results[0].state, "applied");
+    assert.deepEqual(c.calls.map((x) => x[0]), ["catch_and_start", "catch_thing", "set_work_status"]);
+    assert.equal(c.calls[1][1].p_personal_pace, null);
   }
   const notMine = await previewAssistantAction(client([{ ...row, current_assignee_actor_id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb" }]), "u1", parseActionRequest({ type: "sort_thing", targetIds: [T] }));
   assert.equal(notMine.token, null, "a Thing in someone else's court cannot be sorted");
