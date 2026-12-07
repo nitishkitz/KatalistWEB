@@ -1,0 +1,38 @@
+# 07 · Cross-cutting — manual device checklist
+
+Cases from `../catalogue/07-cross-cutting.md` that need a real phone, a real browser setting, a real
+session or a hosted deployment, so the automated suites cannot prove them. Use test accounts on
+**Katalist_uat** only, never production. Do not run the web reset-demo on UAT. Record each run as date,
+device and OS, app build or deployment URL, result (pass, fail or blocked), and a note with the exact text
+shown or a screenshot.
+
+Before you start:
+
+- Two test accounts, A and B, that are accepted mutual connections and share a List with at least
+  20 Things and a List chat. For M-XC-PERF-02, seed that chat with 2,000 messages on UAT only.
+- Web: desktop Chrome and Safari, signed in as A.
+- Phones: an Android phone with the debug build (`com.empover.katalist.dev`), an iPhone build where noted,
+  an older 4 GB Android device for performance, and, if available, an Android tablet or foldable.
+- Rows marked "decision needed" in the catalogue (XC-EDIT-001, 012, 019; XC-ACCT-001 to 004;
+  XC-THEME-001; XC-TIME-001, 004; XC-SIZE-003; XC-PERF-001; XC-DBL-007) are not checklist items. Record
+  them as blocked until the decision is made.
+
+| ID | Catalogue rows | Steps | Expected |
+| --- | --- | --- | --- |
+| M-XC-SCALE-01 | XC-SCALE-011 | On Android, set Font size to the largest value and Display size to "Largest". On iPhone, set Larger Accessibility Sizes to the maximum. Open the Court, swipe a card, open a Thing, open the Magic Box and toss a Thing. | Every label is readable. Nothing is clipped or overlaps. "Toss", "Catch", "Mark Sorted" and "Try again" stay on screen and can be tapped. The Court empty and error states scroll instead of being cut off (automated failures XC-SCALE-001 and 003). |
+| M-XC-SCALE-02 | XC-SCALE-007 | With the largest font size from M-XC-SCALE-01, look at the avatar initials, the When sheet, the first-toss screen, the start-call sheet, the connect screen, conversation files, the Thing widgets, the start kit and the Magic Box sheet. | Only decorative or fixed-size labels stay unscaled (initials inside a fixed circle, for example). Body text, buttons and anything a person must read scales with the system setting. |
+| M-XC-SCALE-03 | XC-SCALE-009 | In Chrome settings, set Minimum font size to 24 px. Open the Court, Lists, a List, Buckets, Team, Nudges and Me at 1280 px wide. | The top navigation wraps or collapses without overlapping the logo or the context switch. Thing cards grow taller. No text overlaps other text. |
+| M-XC-THEME-01 | XC-THEME-007 | Switch between Work and Home on web and on the phone. Visit the Court, Lists, Buckets, Team and Me in each context. | Secondary text, meta lines and chips stay as easy to read on the warm Home paper as on Work. Compare against the automated contrast results in `katalist_mobile/test/xc/xc_contrast_test.dart`. |
+| M-XC-TEXT-01 | XC-TEXT-008 | Toss a Thing titled `مرحبا بالعالم` and another titled `שלום עולם`. Send the same text as a List chat message, and set B's display name to Arabic text. View them on web and on the phone. | Each piece of user text reads right to left inside its own element. The page layout, icons and timestamps stay left to right. Punctuation sits at the correct end. Today web sets no `dir="auto"`, so a wrong order on web is a **fail**. |
+| M-XC-TEXT-02 | XC-TEXT-014 | On the phone, use the Gboard Hindi (Devanagari) and Telugu keyboards. Type a Thing title in the Magic Box and on the first-toss screen, including composing characters and choosing IME suggestions, while the parse preview updates. | No character is lost, doubled or reordered. The tossed title matches what was typed. |
+| M-XC-ERR-01 | XC-ERR-003 | On web, open a List. In DevTools, set the network to Offline, then open the Code Activity, Designs and QA tabs. Turn the network back on and retry. Repeat after a new deployment while the old tab stays open. | The failure stays inside the tab with a message and a retry. Retrying after the network returns loads the tab. The rest of the List page keeps working. A blank page or the root error page is a **fail**. |
+| M-XC-TIME-01 | XC-TIME-015 | With A's profile and the device in Asia/Kolkata, compare the relative times ("just now", "5 min ago", "Yesterday") for the same message, comment and Thing on web and on the phone, around 23:55 and 00:05. | Both apps show the same relative label for the same instant. "Yesterday" changes at local midnight on both. |
+| M-XC-SIZE-01 | XC-SIZE-005 | On a tablet or foldable, type a draft in the Magic Box. Rotate the device, or fold and unfold it. | The draft text and the keyboard focus remain. Today the app is locked to portrait (XC-SIZE-003); record rotation as blocked until that decision is made, and test fold and unfold only. |
+| M-XC-SIZE-02 | XC-SIZE-007 | On a phone with a notch or punch-hole camera and gesture navigation, open the Court, a Thing, the Magic Box, the When sheet and a List chat with the keyboard open. | No content sits under the status bar, camera cut-out or gesture bar. The bottom bar and sheet buttons can be tapped without triggering the system gesture. |
+| M-XC-PERF-01 | XC-PERF-002 | Run `npm run build` on a clean checkout. Note the gzip size of the entry chunk and the Court route chunk. | The sizes stay inside the budget agreed for XC-PERF-001. Until a budget exists, record the numbers so that a trend is visible. |
+| M-XC-PERF-02 | XC-PERF-005 | On web, open the List chat seeded with 2,000 messages on UAT. In DevTools Network, watch the message requests, then scroll to the top. | The first request asks for one page of messages, not all 2,000. Scrolling up loads older pages. The page does not freeze (no long task over about 200 ms in the Performance panel). |
+| M-XC-PERF-03 | XC-PERF-007 | Build the app in profile mode. With Flutter DevTools, measure cold start to the first Court frame, a Court deck swipe, scrolling the 2,000-message chat and opening a Thing, on the Pixel 8 Pro and on the older 4 GB device. | The results stay inside the budget agreed for XC-PERF-001. Until a budget exists, record cold start time and the janky-frame percentage for each action. |
+| M-XC-NAV-01 | XC-NAV-003 | Sign in as A on web in two tabs. Sign out in tab 1. Switch to tab 2 and click any navigation link. | Tab 2 leaves the signed-in pages on that navigation or when it regains focus. It does not keep showing A's data or send requests that fail with "not authenticated". |
+| M-XC-NAV-02 | XC-NAV-008 | On Android, turn on Developer options › Don't keep activities. Open a List chat, start an attachment from the camera, then from the file picker, and return to the app. | The app returns to the same chat with the attachment flow still open (or a clear message that it must be restarted). It does not return to the Court or lose the typed message. |
+| M-XC-SET-01 | XC-SET-010 | As A, change every setting on web and on the phone (context, working time, Coey presence, notifications, appearance, font). Sign out, then sign in on another device. | Settings stored on the profile come back on the other device. Settings that are local only (web Doorman toggle, web font, reduced motion) are the ones the catalogue lists as local; any other setting that resets is a **fail**. |
+| M-XC-SQL-01 | XC-SQL-015 | On the hosted UAT project, open Project Settings › API (or `supabase` config) and read the exposed schemas. Then, with a signed-in user's JWT, call `POST /rest/v1/rpc/is_blocked_between` with the header `Content-Profile: katalist_priv`. Read only; do not change settings. | The exposed schemas list does not include `katalist_priv`. The call returns an error that the schema is not exposed (PGRST106 or similar), not a result. |
