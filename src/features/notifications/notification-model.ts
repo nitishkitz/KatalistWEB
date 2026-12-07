@@ -8,7 +8,18 @@ export type NotificationItem = {
   thingId: string | null;
   listId: string | null;
   actorId: string | null;
+  /** What was said, when the notification carries it (comment notifications, migration 20261207100000). */
+  preview?: string | null;
 };
+
+/** The comment text from a notification payload, or null when there is none. */
+export function notificationPreview(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const preview = (payload as { preview?: unknown }).preview;
+  if (typeof preview !== "string") return null;
+  const text = preview.trim();
+  return text ? text : null;
+}
 
 export type NotificationGroup = NotificationItem & { ids: string[]; count: number };
 export type NotificationThing = {

@@ -7,8 +7,19 @@ import { useLocalVersion } from "@/features/things/use-local-version";
 import { keys } from "@/domain/query-keys";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
 
-import type { NotificationItem } from "./notification-model";
+import { isMissingSchemaError } from "@/features/lists/chat-schema";
+
+import { notificationPreview, type NotificationItem } from "./notification-model";
 export type { NotificationItem } from "./notification-model";
+
+const NOTIFICATION_COLUMNS = "id,title,body,read_at,created_at,kind,thing_id,list_id,actor_id";
+type NotificationRow = {
+  id: string; title: string; body: string | null; read_at: string | null; created_at: string;
+  kind: string; thing_id: string | null; list_id: string | null; actor_id: string | null; payload?: unknown;
+};
+
+/** Switches off for the session when the database has no notifications.payload column. */
+export const notificationSchema = { payload: true };
 
 export function useNotifications() {
   const { session, user } = useSession();
@@ -20,15 +31,24 @@ export function useNotifications() {
     queryKey: keys.notifications(user?.id),
     initialPageParam: null as { at: string; id: string } | null,
     queryFn: async ({ pageParam, signal }) => {
-      let request = supabase.from("notifications")
-        .select("id,title,body,read_at,created_at,kind,thing_id,list_id,actor_id")
-        .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(40);
-      if (pageParam) request = request.or(`created_at.lt.${pageParam.at},and(created_at.eq.${pageParam.at},id.lt.${pageParam.id})`);
-      const { data, error } = await request.abortSignal(signal);
+      const read = (withPayload: boolean) => {
+        let request = supabase.from("notifications")
+          .select(withPayload ? `${NOTIFICATION_COLUMNS},payload` : NOTIFICATION_COLUMNS)
+          .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(40);
+        if (pageParam) request = request.or(`created_at.lt.${pageParam.at},and(created_at.eq.${pageParam.at},id.lt.${pageParam.id})`);
+        return request.abortSignal(signal);
+      };
+      let { data, error } = await read(notificationSchema.payload);
+      if (error && notificationSchema.payload && isMissingSchemaError(error)) {
+        // An older database without notifications.payload: show the inbox without previews.
+        notificationSchema.payload = false;
+        ({ data, error } = await read(false));
+      }
       if (error) throw error;
-      const rows: NotificationItem[] = (data ?? []).map((n) => ({
+      const rows: NotificationItem[] = ((data ?? []) as unknown as NotificationRow[]).map((n) => ({
         id: n.id, title: n.title, body: n.body ?? "", read: Boolean(n.read_at), createdAt: n.created_at,
         kind: n.kind, thingId: n.thing_id, listId: n.list_id, actorId: n.actor_id,
+        preview: notificationPreview(n.payload),
       }));
       const last = rows.at(-1);
       return { rows, next: rows.length === 40 && last ? { at: last.createdAt, id: last.id } : undefined };

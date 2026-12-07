@@ -132,6 +132,7 @@ export function NotificationBell() {
               </div>
             </div>
             <p className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-[#6a769c]">{item.body}</p>
+            {item.preview ? <p className="mt-1 line-clamp-2 border-l-2 border-[#ded8f1] pl-2 text-[12px] leading-5 text-[#20243a]">{item.preview}</p> : null}
             {attentionRow && thing ? <p className="mt-0.5 text-[11px] text-[#6a769c]">{thing.acknowledgement === "caught" ? "Caught" : "Waiting for catch"}{assignee ? ` · ${assignee.name}` : ""}</p> : null}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {item.thingId ? <button type="button" className={cn(actionClass, attentionRow && "border-transparent bg-[#e9defb]")} onClick={() => openThing(item)}>{attentionRow ? "Open Thing" : "View Thing"}<ArrowRight className="h-3 w-3" /></button> : null}
