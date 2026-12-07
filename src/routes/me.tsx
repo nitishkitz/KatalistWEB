@@ -3,6 +3,7 @@ import { WorkingTimeSettings } from "@/features/me/WorkingTimeSettings";
 import { CoeyPresenceSettings } from "@/features/me/CoeyPresenceSettings";
 import { coverFileProblem, useProfileCover, useRemoveCover, useUploadCover } from "@/features/me/use-profile-cover";
 import { TourSettings } from "@/features/me/TourSettings";
+import { QuietHoursSettings } from "@/features/me/QuietHoursSettings";
 import { useRef, useState } from "react";
 import {
   Bell,
@@ -165,7 +166,7 @@ const settingsRows = [
   {
     id: "notifications" as const,
     title: "Notifications",
-    body: "Manage push delivery on this device",
+    body: "Push delivery on this device and quiet hours",
     icon: Bell,
   },
   {
@@ -1101,6 +1102,8 @@ function MePage() {
                       )}
                     </div>
                   </div>
+
+                  <QuietHoursSettings timezone={profile?.timezone} />
 
                   <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm space-y-3">
                     <h2 className="text-sm font-semibold text-foreground">In-App Notification Triggers</h2>
