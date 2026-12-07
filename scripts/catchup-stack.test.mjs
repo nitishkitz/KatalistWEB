@@ -349,3 +349,28 @@ test('the brief hides standalone context but retains a real list name', () => {
   assert.ok(screen.getByText('Design review'));
   cleanup();
 });
+
+test("a Morning Digest tile filters the queue to its category, and Show all clears it", async () => {
+  resetShared();
+  const a = makeMoment("a");
+  const b = makeMoment("b", { reason: "overdue", thing: makeThing("b", { acknowledgement: "caught" }) });
+  const c = makeMoment("c", { reason: "due_soon", thing: makeThing("c", { acknowledgement: "caught" }) });
+  const onClearFilter = mock.fn();
+  const view = renderStack({ moments: [a, b, c], filter: "due", onClearFilter });
+
+  const queue = () => screen.getByRole("navigation", { name: /moments in this review/i });
+  const rows = () => [...queue().querySelectorAll("button.brief-queue-row")].map((el) => el.textContent);
+  assert.equal(rows().length, 2, "only the due and overdue moments stay in the queue");
+  assert.ok(rows().every((t) => !t.includes("Thing a")));
+  assert.ok(screen.getByRole("heading", { name: "Thing b" }), "selection moves to the first filtered moment");
+  assert.match(screen.getByTestId("catchup-pager-position").textContent, /1 of 2/);
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+  });
+  assert.equal(onClearFilter.mock.callCount(), 1);
+
+  view.rerender({ moments: [a, b, c], filter: null, onClearFilter });
+  assert.equal(rows().length, 3, "clearing the filter shows every moment again");
+  cleanup();
+});

@@ -70,7 +70,7 @@ export function CatchUpBanner({ moments, onReview, error, hasFetchedOnce = true 
           </span>
           <div className="leading-tight">
             <p className="text-[14px] font-bold text-slate-900">Morning Brief</p>
-            <p className="text-[12px] text-slate-500">You're all caught up.</p>
+            <p className="text-[12px] text-slate-500">No Catch Up moments — dues stay on Court.</p>
           </div>
         </div>
         <ReviewButton label="Review" onReview={onReview} />

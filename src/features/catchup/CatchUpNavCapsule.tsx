@@ -224,7 +224,7 @@ export function CatchUpNavCapsule() {
                 ? "Checking Catch Up"
                 : count && activeMoment
                   ? `Catch Up, ${activeIndex + 1} of ${count}: ${momentLabel(activeMoment)} about ${activeMoment.thing.title}`
-                  : "All caught up"
+                  : "Catch Up clear — no nudges or follow-ups"
             }
             className={cn(
               "capsule-trigger-btn h-[44px] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8b5cf6]",
@@ -254,7 +254,7 @@ export function CatchUpNavCapsule() {
                       ? "New nudge"
                       : count > 0
                         ? "Catch Up"
-                        : "All caught up"}
+                        : "Catch Up clear"}
                 </span>
                 {count > 0 ? (
                   <span className="capsule-count-badge">
@@ -266,7 +266,7 @@ export function CatchUpNavCapsule() {
                 key={activeMoment?.momentKey ?? (isChecking ? "checking" : "empty")}
                 className="capsule-headline-text motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-300"
               >
-                {isChecking ? "Looking for moments…" : activeMoment ? activeMoment.thing.title : "Nothing needs you"}
+                {isChecking ? "Looking for moments…" : activeMoment ? activeMoment.thing.title : "No nudges or follow-ups"}
               </span>
             </span>
 
@@ -288,82 +288,88 @@ export function CatchUpNavCapsule() {
             inert={!isExpanded}
             className="capsule-details-reveal"
           >
+            {/* Keep a measured shell when collapsed so height animation stays smooth,
+                but omit empty-state copy from the tree so it isn't announced on every route. */}
             <div ref={detailsRef} className="border-t border-[#f0ebfa] px-4 pb-4 pt-3">
-              <div className="mb-2.5 flex items-center justify-between">
-                <p className="capsule-section-title flex items-center">
-                  {isChecking
-                    ? "Checking your Court"
-                    : count > 0
-                      ? `${count} ${count === 1 ? "moment" : "moments"} need you`
-                      : "You’re all caught up"}
-                </p>
-                <button
-                  type="button"
-                  data-pinned={isPinned}
-                  onClick={() => {
-                    setIsPinned(false);
-                    setAutoExpanded(false);
-                    requestCatchupOpen();
-                    void navigate({ to: "/" });
-                  }}
-                  className="capsule-pin-btn"
-                  aria-label={`Open Morning Brief, ${count} ${count === 1 ? "moment" : "moments"}`}
-                  title="Morning Brief"
-                >
-                  <Pin className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-200", isPinned && "rotate-45 text-[#6941c6]")} aria-hidden="true" />
-                  <span className="text-xs font-semibold tabular-nums" aria-hidden="true">
-                    {count}
-                  </span>
-                </button>
-              </div>
+              {isExpanded || count > 0 || isChecking ? (
+                <>
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <p className="capsule-section-title flex items-center">
+                      {isChecking
+                        ? "Checking your Court"
+                        : count > 0
+                          ? `${count} ${count === 1 ? "moment" : "moments"} need you`
+                          : "No Catch Up moments"}
+                    </p>
+                    <button
+                      type="button"
+                      data-pinned={isPinned}
+                      onClick={() => {
+                        setIsPinned(false);
+                        setAutoExpanded(false);
+                        requestCatchupOpen();
+                        void navigate({ to: "/" });
+                      }}
+                      className="capsule-pin-btn"
+                      aria-label={`Open Morning Brief, ${count} ${count === 1 ? "moment" : "moments"}`}
+                      title="Morning Brief"
+                    >
+                      <Pin className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-200", isPinned && "rotate-45 text-[#6941c6]")} aria-hidden="true" />
+                      <span className="text-xs font-semibold tabular-nums" aria-hidden="true">
+                        {count}
+                      </span>
+                    </button>
+                  </div>
 
-              {isChecking ? (
-                <p className="py-2 text-xs text-slate-500">Looking for updates…</p>
-              ) : count === 0 ? (
-                <p className="py-2 text-xs leading-relaxed text-slate-600">
-                  No nudges, snoozes, or follow-ups need your attention right now.
-                </p>
-              ) : (
-                <div className="max-h-[300px] space-y-2 overflow-y-auto pr-0.5">
-                  {catchup.moments.map((moment) => {
-                    const level = severityFor(moment.kind);
-                    const isActive = moment.momentKey === activeMoment?.momentKey;
-                    return (
-                      <div
-                        key={moment.momentKey}
-                        className={cn(
-                          "capsule-moment-item rounded-xl border p-3",
-                          isActive
-                            ? "border-[#d9c5fa] bg-[#f6f0ff] shadow-2xs"
-                            : "border-[#f0ecf6] bg-[#faf8fe] hover:border-[#e2d5f8] hover:bg-[#f6f1fd]",
-                        )}
-                      >
-                        <div className="flex items-start gap-2.5">
-                          <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", level?.dot)} aria-hidden="true" />
-                          <div className="min-w-0 flex-1">
-                            <p className="capsule-moment-tag">
-                              {momentLabel(moment)}
-                            </p>
-                            <p className="capsule-moment-title">
-                              {moment.thing.title}
-                            </p>
-                            <div className="mt-2.5 flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => openThing(moment.thing)}
-                                className="capsule-action-btn"
-                              >
-                                <span>Open Thing</span>
-                                <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                              </button>
+                  {isChecking ? (
+                    <p className="py-2 text-xs text-slate-500">Looking for updates…</p>
+                  ) : count === 0 ? (
+                    <p className="py-2 text-xs leading-relaxed text-slate-600">
+                      Nudges to you, woken snoozes, and follow-ups show up here. Due Things stay on your Court.
+                    </p>
+                  ) : (
+                    <div className="max-h-[300px] space-y-2 overflow-y-auto pr-0.5">
+                      {catchup.moments.map((moment) => {
+                        const level = severityFor(moment.kind);
+                        const isActive = moment.momentKey === activeMoment?.momentKey;
+                        return (
+                          <div
+                            key={moment.momentKey}
+                            className={cn(
+                              "capsule-moment-item rounded-xl border p-3",
+                              isActive
+                                ? "border-[#d9c5fa] bg-[#f6f0ff] shadow-2xs"
+                                : "border-[#f0ecf6] bg-[#faf8fe] hover:border-[#e2d5f8] hover:bg-[#f6f1fd]",
+                            )}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", level?.dot)} aria-hidden="true" />
+                              <div className="min-w-0 flex-1">
+                                <p className="capsule-moment-tag">
+                                  {momentLabel(moment)}
+                                </p>
+                                <p className="capsule-moment-title">
+                                  {moment.thing.title}
+                                </p>
+                                <div className="mt-2.5 flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => openThing(moment.thing)}
+                                    className="capsule-action-btn"
+                                  >
+                                    <span>Open Thing</span>
+                                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              ) : null}
             </div>
           </div>
         </div>

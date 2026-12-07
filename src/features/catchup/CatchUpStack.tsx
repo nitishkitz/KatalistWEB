@@ -28,9 +28,13 @@ type Props = {
   onOpenThing: (thing: Thing) => void;
   onClose: () => void;
   onRefresh: () => void;
-  /** A Morning Digest summary tile was pressed: select its first matching moment. */
-  jump?: { category: DigestCategory; nonce: number } | null;
+  /** Active Morning Digest tile: the queue shows only moments in this category. */
+  filter?: DigestCategory | null;
+  /** Clears `filter` (used by "Show all" and when Next runs past the filtered set). */
+  onClearFilter?: () => void;
 };
+
+const filterLabel: Record<DigestCategory, string> = { catch: "To catch", stale: "Stale", due: "Due soon" };
 
 /**
  * T10-05: one entry per moment key EVER seen this review session, in a
@@ -123,7 +127,8 @@ export function CatchUpStack({
   onOpenThing,
   onClose,
   onRefresh,
-  jump,
+  filter = null,
+  onClearFilter,
 }: Props) {
   const qc = useQueryClient();
   const doorman = useDoorman();
@@ -194,27 +199,34 @@ export function CatchUpStack({
     return () => refreshRef.current();
   }, []);
 
-  const currentIndex = selectedKey ? order.indexOf(selectedKey) : -1;
-  const currentEntry = currentIndex >= 0 ? entries.get(order[currentIndex]) : undefined;
+  // A filter keeps the moments that matched when they were first seen, so
+  // resolving one (e.g. catching it) does not make it vanish from the list.
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+  const visibleOrder = useMemo(() => {
+    if (!filter) return order;
+    return order.filter((key) => {
+      const m = entriesRef.current.get(key)?.lastKnown;
+      return m ? momentInCategory(m, filter) : false;
+    });
+  }, [filter, order]);
+
+  const currentIndex = selectedKey ? visibleOrder.indexOf(selectedKey) : -1;
+  const currentEntry = currentIndex >= 0 ? entries.get(visibleOrder[currentIndex]) : undefined;
   const isFirst = currentIndex <= 0;
-  const isLast = currentIndex >= order.length - 1;
+  const isLast = currentIndex >= visibleOrder.length - 1 && !(filter && visibleOrder.length < order.length);
 
   const selectKey = useCallback((key: string) => {
     setSelectedKey(key);
     setViewedKeys((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
   }, []);
 
-  const lastJumpRef = useRef<number>(jump?.nonce ?? 0);
+  // Changing the filter keeps the selection when it is still visible,
+  // otherwise moves it to the first moment in the filtered queue.
   useEffect(() => {
-    if (!jump || jump.nonce === lastJumpRef.current) return;
-    lastJumpRef.current = jump.nonce;
-    const target = order.find((key) => {
-      const entry = entries.get(key);
-      const m = entry?.live ?? entry?.lastKnown;
-      return m ? momentInCategory(m, jump.category) : false;
-    });
-    if (target) selectKey(target);
-  }, [jump, order, entries, selectKey]);
+    if (selectedKey && visibleOrder.includes(selectedKey)) return;
+    if (visibleOrder[0]) selectKey(visibleOrder[0]);
+  }, [visibleOrder, selectedKey, selectKey]);
 
   // T10-05: Previous/Next are plain callbacks driven by the current
   // (key-derived) index, not a `setIndex` updater with a parent `onClose()`
@@ -222,17 +234,20 @@ export function CatchUpStack({
   // on Next from the last item.
   const goPrev = useCallback(() => {
     if (currentIndex <= 0) return;
-    selectKey(order[currentIndex - 1]);
-  }, [currentIndex, order, selectKey]);
+    selectKey(visibleOrder[currentIndex - 1]);
+  }, [currentIndex, visibleOrder, selectKey]);
 
   const goNext = useCallback(() => {
     if (currentIndex < 0) return;
-    if (currentIndex >= order.length - 1) {
-      onClose();
+    if (currentIndex >= visibleOrder.length - 1) {
+      // Past the end of a filtered queue: show everything again rather than
+      // closing the Digest with unfiltered moments still unseen.
+      if (filter && visibleOrder.length < order.length && onClearFilter) onClearFilter();
+      else onClose();
       return;
     }
-    selectKey(order[currentIndex + 1]);
-  }, [currentIndex, order, onClose, selectKey]);
+    selectKey(visibleOrder[currentIndex + 1]);
+  }, [currentIndex, visibleOrder, order.length, filter, onClearFilter, onClose, selectKey]);
 
   const setAck = useCallback((key: string, ack: AckState) => {
     setEntries((prev) => {
@@ -364,6 +379,22 @@ export function CatchUpStack({
     return n;
   }, [entries]);
 
+  if (filter && visibleOrder.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+        <p className="text-[15px] font-semibold text-[#30104d]">Nothing in {filterLabel[filter]} right now.</p>
+        {onClearFilter ? (
+          <button
+            type="button"
+            onClick={onClearFilter}
+            className="rounded-full border border-[#e6e3ed] px-4 py-1.5 text-[12.5px] font-semibold text-[#8d2bf5] outline-none hover:bg-[#f6f1fb] focus-visible:ring-2 focus-visible:ring-[#8d2bf5]"
+          >
+            Show all
+          </button>
+        ) : null}
+      </div>
+    );
+  }
   if (!currentEntry) return null;
 
   const displayMoment = currentEntry.live ?? currentEntry.lastKnown;
@@ -394,12 +425,26 @@ export function CatchUpStack({
         >
           <div className="flex h-[25.7px] shrink-0 items-center gap-[9px]">
             <span className="brief-queue-label text-[20.5px] font-semibold text-[#30104d]">Your queue</span>
-            <span className="flex h-[25.7px] w-[25.7px] items-center justify-center rounded-full bg-[#eddeff] text-[12.8px] font-semibold text-[#8d2bf5]">
-              {order.length}
+            <span className="flex h-[25.7px] min-w-[25.7px] items-center justify-center rounded-full bg-[#eddeff] px-1.5 text-[12.8px] font-semibold text-[#8d2bf5]">
+              {visibleOrder.length}
             </span>
+            {filter ? (
+              <span className="ml-auto flex items-center gap-1.5 text-[12px] text-[#8286a2]">
+                <span className="rounded-full bg-[#f3e8fc] px-2 py-0.5 font-semibold text-[#8d2bf5]">{filterLabel[filter]}</span>
+                {onClearFilter ? (
+                  <button
+                    type="button"
+                    onClick={onClearFilter}
+                    className="rounded-full px-1.5 py-0.5 font-semibold text-[#8d2bf5] outline-none hover:bg-[#f6f1fb] focus-visible:ring-2 focus-visible:ring-[#8d2bf5]"
+                  >
+                    Show all
+                  </button>
+                ) : null}
+              </span>
+            ) : null}
           </div>
           <div className="flex min-h-0 flex-col gap-[8.3px] overflow-y-auto">
-            {order.map((key) => {
+            {visibleOrder.map((key) => {
               const entry = entries.get(key);
               if (!entry) return null;
               const m = entry.live ?? entry.lastKnown;
@@ -512,7 +557,7 @@ export function CatchUpStack({
             : ""}
         </span>
         <span data-testid="catchup-pager-position">
-          {currentIndex + 1} of {order.length}
+          {currentIndex + 1} of {visibleOrder.length}
         </span>
       </div>
     </div>

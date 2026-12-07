@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Bell, CalendarDays, ChevronRight, Clock } from "lucide-react";
+import { Bell, CalendarDays, ChevronRight, Clock, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useBriefGenie } from "./use-brief-genie";
 import { digestCounts, type DigestCategory } from "./digest-categories";
 import sunriseLandscape from "@/assets/morning-digest/sunrise-landscape.jpg";
@@ -57,7 +58,8 @@ export function CatchUpOverlay({
   const { panelRef, capture } = useBriefGenie(open);
   const closeBrief = () => { capture(); onClose(); };
   const openThing = (thing: Thing) => { capture(); onOpenThing(thing); };
-  const [jump, setJump] = useState<{ category: DigestCategory; nonce: number } | null>(null);
+  // A tile filters the queue; pressing the active tile again shows everything.
+  const [filter, setFilter] = useState<DigestCategory | null>(null);
   const counts = digestCounts(moments);
   const tiles: { category: DigestCategory; label: string; icon: typeof Bell; bg: string; chip: string }[] = [
     { category: "catch", label: "To catch", icon: Bell, bg: "#fff0f2", chip: "#ff8493" },
@@ -77,7 +79,7 @@ export function CatchUpOverlay({
           responsive layout off of); full-height, edge-to-edge on mobile so
           the sticky action row at the bottom of CatchUpStack stays
           reachable without the dialog itself needing to scroll. */}
-      <DialogContent aria-label="Morning Brief" data-brief-motion={open ? "pending" : undefined} ref={panelRef} overlayClassName="morning-brief-backdrop" className="morning-brief flex h-dvh max-h-dvh w-full flex-col gap-0 overflow-y-auto overscroll-contain rounded-none border-none bg-white p-0">
+      <DialogContent aria-label="Morning Brief" ref={panelRef} overlayClassName="morning-brief-backdrop" className="morning-brief flex h-dvh max-h-dvh w-full flex-col gap-0 overflow-y-auto overscroll-contain rounded-none border-none bg-white p-0">
         <header className="brief-header relative overflow-hidden flex-shrink-0">
           <img
             src={sunriseLandscape}
@@ -121,14 +123,25 @@ export function CatchUpOverlay({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 lg:mr-12">
-              {tiles.map(({ category, label, icon: Icon, bg, chip }) => (
+              {tiles.map(({ category, label, icon: Icon, bg, chip }) => {
+                const active = filter === category;
+                const empty = counts[category] === 0 && !active;
+                return (
                 <button
                   key={category}
                   type="button"
                   data-testid={`digest-tile-${category}`}
-                  onClick={() => setJump({ category, nonce: (jump?.nonce ?? 0) + 1 })}
-                  style={{ background: bg }}
-                  className="flex h-[52px] min-w-[145px] cursor-pointer items-center gap-2.5 rounded-xl border border-white/80 px-3.5 text-left shadow-xs outline-none transition-all hover:-translate-y-0.5 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-[#8d2bf5] active:scale-95"
+                  aria-pressed={active}
+                  aria-label={`${counts[category]} ${label}${active ? ", filtering the queue" : ""}`}
+                  disabled={empty}
+                  onClick={() => setFilter(active ? null : category)}
+                  style={{ background: bg, ...(active ? { boxShadow: `0 0 0 2px ${chip}, 0 8px 20px -8px ${chip}` } : null) }}
+                  className={cn(
+                    "flex h-[52px] min-w-[145px] cursor-pointer items-center gap-2.5 rounded-xl border border-white/80 px-3.5 text-left shadow-xs outline-none transition-all hover:shadow-sm focus-visible:ring-2 focus-visible:ring-[#8d2bf5] disabled:cursor-default disabled:opacity-50",
+                    !empty && "hover:-translate-y-0.5 active:scale-95",
+                    active && "-translate-y-0.5",
+                    filter && !active && !empty && "opacity-60 hover:opacity-100",
+                  )}
                 >
                   <span
                     style={{ background: chip }}
@@ -142,11 +155,16 @@ export function CatchUpOverlay({
                     </span>
                     <span className="mt-1 flex items-center gap-1 text-xs font-medium text-[#4a2e66]">
                       {label}
-                      <ChevronRight className="h-3 w-3 opacity-60" strokeWidth={1.8} />
+                      {active ? (
+                        <X className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <ChevronRight className="h-3 w-3 opacity-60" strokeWidth={1.8} />
+                      )}
                     </span>
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         </header>
@@ -159,8 +177,8 @@ export function CatchUpOverlay({
             onRetry={onRefresh}
             isEmpty={isEmpty}
             hasFetchedOnce={hasFetchedOnce}
-            emptyTitle="You're all caught up"
-            emptyDescription="No nudges, snoozes, or follow-ups need your attention right now."
+            emptyTitle="No Catch Up moments"
+            emptyDescription="Catch Up is for nudges to you, woken snoozes, and follow-ups on Things others hold. Due and overdue work stays on your Court."
             loadingContent={<LoadingSkeleton />}
           >
             {(data) =>
@@ -172,7 +190,8 @@ export function CatchUpOverlay({
                   onOpenThing={openThing}
                   onClose={closeBrief}
                   onRefresh={onRefresh}
-                  jump={jump}
+                  filter={filter}
+                  onClearFilter={() => setFilter(null)}
                 />
               ) : null
             }

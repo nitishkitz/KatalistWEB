@@ -6,8 +6,9 @@
  * The Supabase RPC (supabase/migrations/…_catchup.sql, list_catchup_moments)
  * mirrors the dedupe/priority/surfaced rules here — keep the two in lockstep.
  *
- * Catch Up surfaces movement; it never changes a Thing merely because it was
- * shown. Viewing records a receipt only (see surface_catchup_moment).
+ * Catch Up surfaces attention moments (nudges, woken snoozes, ghosts, owner
+ * follow-ups, and personal dues). Viewing records a receipt only
+ * (see surface_catchup_moment); it never changes a Thing merely because it was shown.
  */
 
 export type CatchUpMomentKind = "nudge" | "snooze_ended" | "ghost" | "follow_up";
@@ -90,6 +91,7 @@ const NUDGE_REASON_LABEL: Record<string, string> = {
   waiting_for_catch: "Waiting for Catch",
   quiet: "No movement",
   due_soon: "Due soon",
+  overdue: "Overdue",
   stale: "Gone stale",
   repeated_handoff: "Handed off repeatedly",
 };
@@ -152,6 +154,9 @@ export function catchUpActionsFor(kind: CatchUpMomentKind, caps: CatchUpCaps): C
     return ["open", "snooze", "dismiss_ghost"];
   }
   if (kind === "follow_up") {
+    // Owner follow-ups (someone else holds it) → nudge. Personal dues (I hold it) → complete / pace.
+    if (caps.canCatch) return ["catch", "snooze", "open"];
+    if (caps.canSetPace) return ["set_pace", "snooze", "open"];
     return caps.canNudge ? ["open", "nudge"] : ["open"];
   }
   if (kind === "snooze_ended") {

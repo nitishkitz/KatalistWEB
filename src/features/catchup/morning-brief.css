@@ -67,21 +67,35 @@
 
 .morning-brief .brief-task-meta:empty { display: none; }
 
-/* Only Morning Brief owns these temporary presentation layers. */
-.morning-brief, .morning-brief-backdrop { animation: none !important; }
-.morning-brief[data-brief-motion="entering"] { opacity: 0; pointer-events: none; }
-.brief-genie-ghost { position: fixed; inset: 0; z-index: 51; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) {
-  .brief-genie-ghost { display: none; }
+/*
+ * use-brief-genie owns the panel motion (transform + opacity via WAAPI), so the
+ * Dialog's own zoom-in/out keyframes are switched off here. Do NOT set
+ * `animation: none` on `.morning-brief-backdrop` — Radix Dialog Presence needs
+ * that overlay's fade to finish so the portal unmounts. Killing it left an
+ * invisible full-viewport layer that intercepted Court clicks after close.
+ */
+.morning-brief { animation: none !important; }
+
+/* Belt-and-braces if Presence is slow to unmount after dismiss. */
+.morning-brief-backdrop[data-state="closed"] {
+  pointer-events: none !important;
 }
 
-.brief-genie-shade { position: absolute; inset: 0; background: rgba(42, 22, 48, .42); backdrop-filter: blur(3px); }
+/* Live panel stays mounted (focus, ARIA) but invisible while the genie draws it. */
+.morning-brief[data-brief-motion="pending"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
 
-.morning-brief[data-brief-motion="pending"] { opacity: 0; pointer-events: none; }
+/* Full-viewport WebGL layer for the genie, above the panel (z-50). */
+.brief-genie-layer { position: fixed; inset: 0; z-index: 51; pointer-events: none; }
+.brief-genie-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 
+/* Holds the static copy of the panel while it shrinks back into the capsule. */
 .brief-fade-ghost { position: fixed; inset: 0; z-index: 51; pointer-events: none; }
-
-
-.brief-genie-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-
-.brief-genie-band { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: top left; will-change: transform; }

@@ -115,7 +115,7 @@ test("contextual actions match capabilities and never invent permissions", () =>
     catchUpActionsFor("ghost", { canCatch: false, canSetPace: false, canNudge: false }),
     ["open", "snooze", "dismiss_ghost"],
   );
-  // Follow-up → Open, plus Nudge only when authorised
+  // Owner follow-up → Open, plus Nudge only when authorised
   assert.deepEqual(
     catchUpActionsFor("follow_up", { canCatch: false, canSetPace: false, canNudge: true }),
     ["open", "nudge"],
@@ -124,12 +124,22 @@ test("contextual actions match capabilities and never invent permissions", () =>
     catchUpActionsFor("follow_up", { canCatch: false, canSetPace: false, canNudge: false }),
     ["open"],
   );
+  // Personal due follow-up → complete / pace actions when I hold the Thing
+  assert.deepEqual(
+    catchUpActionsFor("follow_up", { canCatch: true, canSetPace: false, canNudge: false }),
+    ["catch", "snooze", "open"],
+  );
+  assert.deepEqual(
+    catchUpActionsFor("follow_up", { canCatch: false, canSetPace: true, canNudge: false }),
+    ["set_pace", "snooze", "open"],
+  );
 });
 
 test("reasonLabelFor and relativeTimeLabel produce readable text", () => {
   assert.equal(reasonLabelFor("nudge", "waiting_for_catch"), "Waiting for Catch");
   assert.equal(reasonLabelFor("snooze_ended", "snooze_ended"), "Snooze ended");
   assert.equal(reasonLabelFor("follow_up", "due_soon"), "Due soon");
+  assert.equal(reasonLabelFor("follow_up", "overdue"), "Overdue");
 
   const now = Date.now();
   assert.equal(relativeTimeLabel(new Date(now - 10 * 60 * 1000).toISOString(), now), "10 min ago");

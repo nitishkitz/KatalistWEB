@@ -194,21 +194,34 @@ function derivePreviewMoments(context: "work" | "home"): CatchUpMoment[] {
   }
 
   // Owner-facing follow-ups: Things I own, held by others, due within 3h/overdue.
+  // Personal dues: Things I hold that are due soon or overdue (complete on Catch Up).
   const now = Date.now();
   const soonMs = 3 * 60 * 60 * 1000;
   for (const t of accessibleDemoThings(context)) {
     if (!isActiveThing(t)) continue;
-    if (t.owner.id !== me || t.assignee.id === me) continue;
     if (!t.dueAt) continue;
     const due = new Date(t.dueAt).getTime();
     if (Number.isNaN(due) || due - now > soonMs) continue;
-    raw.push({
-      momentKey: `followup:local:${t.id}:due_soon`,
-      kind: "follow_up",
-      thingId: t.id,
-      occurredAt: t.dueAt,
-      reason: "due_soon",
-    });
+    const overdue = due < now;
+    if (t.owner.id === me && t.assignee.id !== me) {
+      raw.push({
+        momentKey: `followup:local:${t.id}:due_soon`,
+        kind: "follow_up",
+        thingId: t.id,
+        occurredAt: t.dueAt,
+        reason: overdue ? "overdue" : "due_soon",
+      });
+      continue;
+    }
+    if (t.assignee.id === me) {
+      raw.push({
+        momentKey: `due:me:local:${t.id}:${due}`,
+        kind: "follow_up",
+        thingId: t.id,
+        occurredAt: t.dueAt,
+        reason: overdue ? "overdue" : "due_soon",
+      });
+    }
   }
 
   const resolved = resolveMoments(raw, getCatchupSurfaced());
