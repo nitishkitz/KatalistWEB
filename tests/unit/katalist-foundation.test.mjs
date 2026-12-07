@@ -226,11 +226,11 @@ test("Assign outside Katalist uses one atomic assign_outside_katalist RPC", () =
   assert.equal(body.includes("add_list_member"), false);
 
   const detail = readFileSync(new URL("../../src/features/things/ThingDetailContent.tsx", import.meta.url), "utf8");
-  assert.match(detail, /Assign outside Katalist/);
-  assert.match(detail, /caps\?\.isOwner && !terminal/);
-  assert.match(detail, /rpcAssignOutsideKatalist/);
-  assert.match(detail, /Copy link/);
-  assert.equal(detail.includes("toast.success(\"Bridge opened") && detail.includes("setBridgePath(result.path)"), true);
+  // D23 (decision T-23): the Thing detail no longer contains the "Assign outside Katalist" block.
+  assert.doesNotMatch(detail, /Assign outside Katalist/);
+  assert.doesNotMatch(detail, /rpcAssignOutsideKatalist/);
+  assert.doesNotMatch(detail, /Copy link/);
+  assert.equal(detail.includes("setBridgePath"), false);
 });
 
 test("Demo List shred: getListById hides for A, other members still see, Restore returns", () => {

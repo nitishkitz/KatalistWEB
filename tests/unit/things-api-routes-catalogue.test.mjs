@@ -168,12 +168,9 @@ test("ACT-005: /api/things/reopen returns 400 when the Thing is not cancelled", 
 test("ACT-005: /api/things/reopen reopens a cancelled Thing for its Owner", async () => {
   const result = await reopen(authed({ thingId: THING }));
   assert.equal(result.ok, true);
-  assert.equal(world.adminUpdates.length, 1);
-  const [table, patch] = world.adminUpdates[0];
-  assert.equal(table, "things");
-  assert.equal(patch.work_status, "not_started");
-  assert.equal(patch.cancelled_at, null);
-  assert.equal(patch.acknowledgement, "waiting_for_catch");
+  // Reopen runs through the reopen_thing RPC on the caller's own session, never through an admin-client update (T-9).
+  assert.deepEqual(world.rpcCalls, [["reopen_thing", { p_thing_id: THING }]]);
+  assert.deepEqual(world.adminUpdates, []);
 });
 
 /* FILE-003 */

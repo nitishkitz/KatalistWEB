@@ -330,9 +330,14 @@ test("RPC-110: only the Thing Owner can issue, list or revoke Bridge grants", as
   } finally {
     await h.asAdmin((s) => s.exec("ALTER TABLE public.thing_assignments ENABLE TRIGGER trg_assignments_require_connection"));
   }
-  const grant = await h.asUser(o.id, (s) => s.value("SELECT grant_id FROM issue_bridge_grant($1)", [t]));
-  assert.ok(grant, "the owner can issue");
-  assert.equal((await h.probe({ user: x.id }, (s) => s.query("SELECT * FROM issue_bridge_grant($1)", [t]))).ok, false, "non-owner issue");
+  // D23 retires the Bridge entry point: a signed-in user, the owner included, can no longer issue a grant (T-14).
+  assert.match(errorOf(await h.probe({ user: o.id }, (s) => s.query("SELECT * FROM issue_bridge_grant($1)", [t]))) ?? "", /permission denied/, "the owner is refused");
+  assert.match(errorOf(await h.probe({ user: x.id }, (s) => s.query("SELECT * FROM issue_bridge_grant($1)", [t]))) ?? "", /permission denied/, "non-owner issue");
+  // Later steps need a grant, so it is seeded server-side (old links still answer through the bridge_* functions).
+  // katalist_priv.mint_bridge_grant is not executable by service_role either, so the seed runs as the database owner.
+  const held = await h.asAdmin((s) => s.one("SELECT current_assignment_id AS assignment, current_assignee_actor_id AS assignee FROM public.things WHERE id = $1", [t]));
+  const grant = await h.asAdmin((s) => s.value("SELECT grant_id FROM katalist_priv.mint_bridge_grant($1, $2, $3, $4)", [t, held.assignment, held.assignee, o.actorId]));
+  assert.ok(grant, "the grant is seeded server-side");
   const listed = await h.probe({ user: x.id }, (s) => s.query("SELECT * FROM list_bridge_grants($1)", [t]));
   assert.ok(!listed.ok || listed.result.length === 0, "non-owner list");
   assert.match(errorOf(await h.probe({ user: x.id }, (s) => s.query("SELECT revoke_bridge_grant($1)", [grant]))) ?? "", /not found/);

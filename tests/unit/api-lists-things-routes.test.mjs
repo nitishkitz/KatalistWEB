@@ -254,25 +254,29 @@ test("API-096: /api/things/sign-attachments refuses a path outside things/ and s
 
 // ── API-097 ────────────────────────────────────────────────────────────────────────────────────────────────
 
-function reopenWorld(thing, update = { data: { id: THING, work_status: "not_started" }, error: null }) {
+// Reopen runs through the reopen_thing RPC on the caller's own session, never through an admin-client update (T-9).
+function reopenWorld(thing, reopened = { data: { id: THING, work_status: "not_started" }, error: null }) {
   world.query = (ctx) => {
     if (ctx.table === "actors") return { data: { id: MY_ACTOR }, error: null };
     if (ctx.table === "things" && ctx.op === "select") return { data: thing, error: null };
-    if (ctx.table === "things" && ctx.op === "update") return update;
     return { data: null, error: null };
   };
+  world.rpc = ({ name }) => (name === "reopen_thing" ? reopened : { data: null, error: null });
 }
+const reopenCalls = () => world.log.filter((e) => e.kind === "rpc" && e.name === "reopen_thing");
 
 test("API-097: /api/things/reopen from a non-owner returns 403 and writes nothing", async () => {
   reopenWorld({ id: THING, owner_actor_id: OTHER_ACTOR, work_status: "cancelled" });
   const res = await post(reopen, "/api/things/reopen", { thingId: THING });
   assert.equal(res.status, 403);
   assert.equal(world.log.filter((e) => e.op === "update").length, 0);
+  assert.equal(reopenCalls().length, 0);
 });
 
 test("API-097: /api/things/reopen for an unknown Thing returns 404", async () => {
   reopenWorld(null);
   assert.equal((await post(reopen, "/api/things/reopen", { thingId: THING })).status, 404);
+  assert.equal(reopenCalls().length, 0);
 });
 
 test("API-097: /api/things/reopen of a cancelled Thing that the database refuses has a defined, neutral outcome (no raw trigger text)", async () => {
@@ -283,6 +287,7 @@ test("API-097: /api/things/reopen of a cancelled Thing that the database refuses
   const res = await post(reopen, "/api/things/reopen", { thingId: THING });
   assert.ok(res.status >= 400, "a refused reopen is not reported as success");
   assert.ok(!(await bodyText(res)).includes(RAW), "the transition trigger's raw text must not reach the client");
+  assert.equal(reopenCalls().length, 1, "the reopen goes through the RPC");
 });
 
 // ── API-098 ────────────────────────────────────────────────────────────────────────────────────────────────

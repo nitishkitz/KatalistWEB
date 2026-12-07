@@ -53,7 +53,7 @@ test.describe("Catalogue 04 · Coey, nudges and Team on a Demo Persona", () => {
     const contacts = page.getByRole("button", { name: "Contacts", exact: true });
     await expect(newGroup).toBeVisible();
     await expect(contacts).toBeVisible();
-    let reached = { newGroup: false, contacts: false };
+    const reached = { newGroup: false, contacts: false };
     for (let i = 0; i < 60 && !(reached.newGroup && reached.contacts); i += 1) {
       await page.keyboard.press("Tab");
       if (await newGroup.evaluate((el) => el === document.activeElement)) reached.newGroup = true;

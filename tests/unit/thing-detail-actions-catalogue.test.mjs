@@ -544,50 +544,26 @@ test("ACT-010: the default detail's remove chip and Bucket picker toggle members
   assert.deepEqual(state.notices.success.map((a) => a[0]), ["Removed from Bucket.", "Added to Bucket."]);
 });
 
-test("ACT-011: Assign outside Katalist surfaces the missing email-or-phone error and issues no link", async () => {
-  state.impl.rpcAssignOutsideKatalist = async () => { throw new Error("An email or phone number is required."); };
+// D23 retires the Bridge entry point (decision T-14): the button and its form are gone for everyone, owners included.
+test("ACT-011: the owner of a Thing held by someone else sees no Assign outside Katalist button", async () => {
   await mount(ownedHeldByRavi(), { variant: "default" });
   await openMore();
-  await click(button(/Assign outside Katalist/));
-  await act(async () => { fireEvent.change(screen.getByPlaceholderText("Display name"), { target: { value: "Dr Rao" } }); });
-  await click(button("Create Bridge link"));
+  assert.equal(button(/Assign outside Katalist/), null, "the button is absent");
+  assert.equal(button("Create Bridge link"), null, "no Bridge form to submit");
+  assert.equal(screen.queryByPlaceholderText("Display name"), null);
+  assert.equal(screen.queryByPlaceholderText("Phone"), null);
+  assert.equal(callsOf("rpcAssignOutsideKatalist").length, 0);
+});
+
+test("ACT-011: no Bridge link, Copy link or Bridge notice is ever shown on the detail", async () => {
+  await mount(ownedHeldByRavi(), { variant: "default" });
+  await openMore();
   await settle();
-  assert.deepEqual(callsOf("rpcAssignOutsideKatalist").map((c) => c[1]), [{ thingId: THING_ID, displayName: "Dr Rao", email: "", phone: "" }]);
-  assert.deepEqual(state.notices.error.map((a) => a[0]), ["An email or phone number is required."]);
   assert.equal(button("Copy link"), null, "no Bridge link shown");
-});
-
-test("ACT-011: Assign outside Katalist surfaces the missing display-name error", async () => {
-  state.impl.rpcAssignOutsideKatalist = async () => { throw new Error("A display name is required."); };
-  await mount(ownedHeldByRavi(), { variant: "default" });
-  await openMore();
-  await click(button(/Assign outside Katalist/));
-  await act(async () => { fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "rao@example.test" } }); });
-  await click(button("Create Bridge link"));
-  await settle();
-  assert.deepEqual(state.notices.error.map((a) => a[0]), ["A display name is required."]);
-});
-
-test("ACT-011: a valid outside assignment shows the Bridge link and Copy link copies it (\"Bridge link copied.\")", async () => {
-  const copied = [];
-  Object.defineProperty(globalThis.navigator, "clipboard", {
-    configurable: true,
-    value: { writeText: async (t) => { copied.push(t); } },
-  });
-  await mount(ownedHeldByRavi(), { variant: "default" });
-  await openMore();
-  await click(button(/Assign outside Katalist/));
-  await act(async () => {
-    fireEvent.change(screen.getByPlaceholderText("Display name"), { target: { value: "Dr Rao" } });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), { target: { value: "+919000000009" } });
-  });
-  await click(button("Create Bridge link"));
-  await settle();
-  assert.ok(screen.getByText("/bridge/tok-1"));
-  await click(button("Copy link"));
-  await settle();
-  assert.deepEqual(copied, [`${window.location.origin}/bridge/tok-1`]);
-  assert.deepEqual(state.notices.success.map((a) => a[0]), ["Bridge opened. Share this link.", "Bridge link copied."]);
+  assert.equal(screen.queryByText(/\/bridge\//), null);
+  assert.deepEqual(state.notices.success, []);
+  assert.deepEqual(state.notices.error, []);
+  assert.equal(callsOf("rpcAssignOutsideKatalist").length, 0);
 });
 
 test("ACT-011: Assign outside Katalist is not offered to a non-owner or on a terminal Thing", async () => {

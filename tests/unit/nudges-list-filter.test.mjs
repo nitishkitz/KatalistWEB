@@ -36,7 +36,11 @@ test("\"Nudge settings\" is replaced with a real How-nudges-work explanation of 
   assert.doesNotMatch(page, />\s*Nudge settings\s*</);
   assert.match(page, /How nudges work/);
   assert.match(page, /setHowNudgesWorkOpen\(true\)/);
-  assert.match(page, /At most one automatic nudge per Thing every 24 hours/);
+  // B7 wording (decision T-27): one manual nudge a day, a second tap waits for the next working morning.
+  assert.match(page, /You can nudge a Thing once a day/);
+  assert.match(page, /A second tap waits until the next working morning/);
+  assert.match(page, /never during their quiet hours/);
+  assert.doesNotMatch(page, /every 24 hours/);
 });
 
 test("\"See all\" is a real toggle over already-loaded data, not an inert span, and only appears when there's more to show", () => {
