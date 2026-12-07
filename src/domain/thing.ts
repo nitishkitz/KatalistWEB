@@ -89,7 +89,11 @@ export function coeyLane(thing: Thing, now = Date.now()) {
   if (!view) return null;
   // The personal snooze lens hides snoozed Things separately; here the lane is the waking lane.
   const decision = computeHolderLane({ ...view.schedule, snoozeUntil: null }, view.holderCal, now);
-  if (thing.personalCourtLane && view.schedule.holderProfileId === view.viewerProfileId
+  // D21 (decision T-22): the holder cannot lower something the sender marked Urgent, so a personal Next or Later
+  // placement on a sender-Urgent Thing is ignored. Same rule as mobile coeyLane in lib/domain/thing.dart.
+  const loweredUrgent = thing.personalCourtLane != null && thing.personalCourtLane !== "now"
+    && view.schedule.pace === "urgent" && view.schedule.senderProfileId !== view.viewerProfileId;
+  if (thing.personalCourtLane && !loweredUrgent && view.schedule.holderProfileId === view.viewerProfileId
     && !view.schedule.privateWait && !["blocked", "with_sender", "sorted"].includes(view.schedule.state)
     && thing.workStatus !== "sorted" && thing.workStatus !== "cancelled" && !thing.cancelledAt
     && decision.lane !== "none" && decision.lane !== "hidden") {

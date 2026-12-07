@@ -24,31 +24,31 @@ type Env = Record<string, string | undefined>;
 
 let warnedFixedCodeInProduction = false;
 
-/** True for a production deployment. A fixed or test sign-in code is never accepted there. */
+/** True for a production deployment. The browser test code is never accepted there. */
 function isProduction(env: Env): boolean {
-  return (env.KATALIST_ENV ?? env.VITE_KATALIST_ENV) === "production";
+  return (env.KATALIST_ENV || env.VITE_KATALIST_ENV) === "production" || env.NODE_ENV === "production";
 }
 
 export function phoneAuthConfig(env: Env = process.env): { mode: PhoneAuthMode; staticCode: string | null } {
   const requested = (env.KATALIST_PHONE_AUTH_MODE ?? "").trim().toLowerCase();
   if (requested === "sms") return { mode: "sms", staticCode: null };
   const disabled = env.KATALIST_STATIC_LOGIN_DISABLED === "true";
-  const code = env.KATALIST_STATIC_LOGIN_CODE?.trim() ?? "";
-  const devCodeConfigured = /^\d{6}$/.test(code) || /^\d{6}$/.test(env.VITE_KATALIST_FIXED_OTP?.trim() ?? "");
-  if (isProduction(env)) {
-    if (devCodeConfigured && !warnedFixedCodeInProduction) {
-      warnedFixedCodeInProduction = true;
-      console.error("[phone-auth] A fixed sign-in code is configured in production and is being ignored. Use KATALIST_PHONE_AUTH_MODE=sms.");
-    }
-    return { mode: "off", staticCode: null };
-  }
+  // The explicit server-side static mode (KATALIST_PHONE_AUTH_MODE=static with KATALIST_STATIC_LOGIN_CODE) keeps its
+  // earlier behaviour in every environment, so a deployment that uses it today keeps sign-in (decision T-25).
   if (requested === "static") {
+    const code = env.KATALIST_STATIC_LOGIN_CODE?.trim() ?? "";
     return !disabled && /^\d{6}$/.test(code) ? { mode: "static", staticCode: code } : { mode: "off", staticCode: null };
   }
-  // Local development keeps working with the older test variable, never in production.
-  const environment = env.KATALIST_ENV || env.VITE_KATALIST_ENV;
+  // The older browser test variable VITE_KATALIST_FIXED_OTP works in local development only, never in production.
   const devCode = env.VITE_KATALIST_FIXED_OTP?.trim() ?? "";
-  if (!requested && !disabled && environment !== "production" && env.NODE_ENV !== "production" && /^\d{6}$/.test(devCode)) {
+  if (!requested && !disabled && /^\d{6}$/.test(devCode)) {
+    if (isProduction(env)) {
+      if (!warnedFixedCodeInProduction) {
+        warnedFixedCodeInProduction = true;
+        console.error("[phone-auth] VITE_KATALIST_FIXED_OTP is set in production and is ignored. Use KATALIST_PHONE_AUTH_MODE=sms.");
+      }
+      return { mode: "off", staticCode: null };
+    }
     return { mode: "static", staticCode: devCode };
   }
   return { mode: "off", staticCode: null };

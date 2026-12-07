@@ -19,8 +19,8 @@ function normalizeForLookup(value: unknown): string | null {
 /** Exact match on the normalised E.164 number, never a suffix match. Returns null when no account
  * has the number or when more than one account does, so a number is never guessed.
  *
- * The profile phone field is checked first, but a profile hit counts only when the Auth user's own
- * (verified) phone is the same number: a profile row alone does not prove ownership. A legacy
+ * The profile phone field is checked first, but a profile hit never counts when the Auth user's own
+ * (verified) phone is a different number: a profile row alone does not prove ownership. A legacy
  * paginated Auth scan covers older accounts whose profile was never filled in. */
 export async function findAuthUserByPhone(admin: SupabaseClient, phone: string): Promise<User | null> {
   const target = normalizeForLookup(phone);
@@ -45,7 +45,9 @@ export async function findAuthUserByPhone(admin: SupabaseClient, phone: string):
       if (error) throw error;
       return data.user;
     }, "lookup-user");
-    if (user && normalizeForLookup(user.phone) === target) return user;
+    // A user whose Auth phone is a different number is never returned. A legacy account with no Auth phone at
+    // all keeps matching through its profile; the profile guard now stops anyone from claiming a number there.
+    if (user && (!user.phone || normalizeForLookup(user.phone) === target)) return user;
   }
 
   let found: User | null = null;
