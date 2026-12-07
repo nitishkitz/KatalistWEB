@@ -25,7 +25,7 @@ import {
   type CoeyEvent,
   type CoeyResultFacts,
   type TurnTimings,
-} from "./assistant-turn";
+} from "../../src/domain/assistant/assistant-turn";
 import type { AssistantConversationTurn } from "./assistant";
 import { groundWindow, loadSchedulesForFacts, mergeFollowUp, nudgeAnswer, parseStructuredQuery, progressAnswer, structuredAnswer, type StructuredQuery } from "./coey/ask";
 import { interpretLine } from "./coey/interpret";

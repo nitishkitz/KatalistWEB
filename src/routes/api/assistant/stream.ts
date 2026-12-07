@@ -16,7 +16,7 @@ import {
   runCoeyTurn,
   type TurnInput,
 } from "../../../../server/lib/assistant-stream";
-import { makeTurnId } from "../../../../server/lib/assistant-turn";
+import { makeTurnId } from "@/domain/assistant/assistant-turn";
 
 /**
  * Streaming twin of /api/assistant/query. The JSON route stays in place until

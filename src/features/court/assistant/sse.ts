@@ -1,4 +1,4 @@
-import { decodeCoeyEvent, type CoeyEvent } from "../../../../server/lib/assistant-turn";
+import { decodeCoeyEvent, type CoeyEvent } from "@/domain/assistant/assistant-turn";
 
 /**
  * Incremental Server-Sent Events parser. Feed decoded text chunks; it returns

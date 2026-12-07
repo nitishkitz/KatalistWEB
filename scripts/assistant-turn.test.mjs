@@ -6,7 +6,7 @@ import {
   makeTimer,
   makeTurnEmitter,
   makeTurnId,
-} from "../server/lib/assistant-turn.ts";
+} from "../src/domain/assistant/assistant-turn.ts";
 import { applyCoeyEvent, initialTurnState, startTurn } from "../src/features/court/assistant/turn-state.ts";
 
 const answer = { intent: "scope_summary", answer_markdown: "ok", actions: [], citations: [] };

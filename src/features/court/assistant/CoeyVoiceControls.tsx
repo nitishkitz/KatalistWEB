@@ -1,7 +1,7 @@
 import { Loader2, Mic, MicOff, Square } from "lucide-react";
 import { useId, useState } from "react";
 import type { CoeyVoice } from "./use-coey-voice";
-import type { VoicePhase } from "../../../../server/lib/assistant-voice-protocol";
+import type { VoicePhase } from "@/domain/assistant/assistant-voice-protocol";
 
 const LABEL: Record<VoicePhase, string> = {
   idle: "Voice off",

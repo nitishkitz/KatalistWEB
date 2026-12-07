@@ -1,4 +1,4 @@
-import type { AssistantAnswer, AssistantFacts } from "./assistant";
+import type { AssistantAnswer, AssistantFacts } from "../../../server/lib/assistant";
 
 /**
  * Typed event envelope for one Coey turn. `answer` is authoritative; `text_delta`

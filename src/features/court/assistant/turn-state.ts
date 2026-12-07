@@ -1,4 +1,4 @@
-import type { CoeyEvent, CoeyResultFacts, CoeyStage } from "../../../../server/lib/assistant-turn";
+import type { CoeyEvent, CoeyResultFacts, CoeyStage } from "@/domain/assistant/assistant-turn";
 import type { AssistantAnswer } from "../../../../server/lib/assistant";
 
 export type CoeyTurnState = {

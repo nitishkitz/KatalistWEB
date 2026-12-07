@@ -10,7 +10,7 @@ mock.module("@/integrations/supabase/client", { namedExports: { supabase: { auth
 mock.module("@/lib/authed-fetch", { namedExports: { authedFetch: async () => Response.json({ enabled: true }) } });
 const { useCoeyVoice } = await import("../src/features/court/assistant/use-coey-voice.ts");
 const { CoeyVoiceControls } = await import("../src/features/court/assistant/CoeyVoiceControls.tsx");
-const { encodeAudioFrame } = await import("../server/lib/assistant-voice-protocol.ts");
+const { encodeAudioFrame } = await import("../src/domain/assistant/assistant-voice-protocol.ts");
 
 function makeEnv(over = {}) {
   const env = {

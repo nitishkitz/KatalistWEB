@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authedFetch } from "@/lib/authed-fetch";
-import type { CoeyEvent, CoeyResultFacts } from "../../../../server/lib/assistant-turn";
+import type { CoeyEvent, CoeyResultFacts } from "@/domain/assistant/assistant-turn";
 import type { AssistantAnswer } from "../../../../server/lib/assistant";
 import { applyCoeyEvent, initialTurnState, type CoeyTurnState } from "./turn-state";
 import { createSseParser } from "./sse";

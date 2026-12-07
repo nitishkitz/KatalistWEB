@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createCoeyEventStream, runCoeyTurn } from "../server/lib/assistant-stream.ts";
-import { decodeCoeyEvent } from "../server/lib/assistant-turn.ts";
+import { decodeCoeyEvent } from "../src/domain/assistant/assistant-turn.ts";
 import { DeadlineError } from "../server/lib/assistant-limits.ts";
 import { applyCoeyEvent, initialTurnState } from "../src/features/court/assistant/turn-state.ts";
 

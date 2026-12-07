@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AssistantAnswer, AssistantConversationTurn } from "./assistant";
 import { runCoeyTurn, defaultTurnDeps, type TurnInput } from "./assistant-stream";
-import type { CoeyEvent } from "./assistant-turn";
+import type { CoeyEvent } from "../../src/domain/assistant/assistant-turn";
 import {
   VOICE_LIMITS,
   VOICE_PROTOCOL_VERSION,
@@ -23,7 +23,7 @@ import {
   type VoiceErrorCode,
   type VoiceResult,
   type VoiceSession,
-} from "./assistant-voice-protocol";
+} from "../../src/domain/assistant/assistant-voice-protocol";
 
 /** Persistent per-session speech-to-text connection. Transcripts are tagged by the bridge, never trusted as ids. */
 export type SttConnection = {

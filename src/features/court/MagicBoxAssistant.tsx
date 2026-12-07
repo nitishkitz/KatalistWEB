@@ -33,7 +33,7 @@ import {
   type OpenTarget,
   type VisibleProposal,
 } from "./assistant/voice-actions";
-import { isLocalReply } from "../../../server/lib/assistant-voice-protocol";
+import { isLocalReply } from "@/domain/assistant/assistant-voice-protocol";
 import { useLists } from "@/features/lists/use-lists";
 import { toProxiedUrl } from "@/integrations/supabase/proxy";
 import type { ThingFile, Thing } from "@/domain/thing";

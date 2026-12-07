@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   VOICE_LIMITS, acquireVoiceSlot, encodeAudioFrame, markDone, markSpeaking, mayDeliver, newVoiceSession,
   onAudioFrame, onClientControl, onTranscriptFinal, parseBinaryFrame, releaseVoiceSlot, validateStart,
-} from "../server/lib/assistant-voice-protocol.ts";
+} from "../src/domain/assistant/assistant-voice-protocol.ts";
 
 const pcm = (n = 3200) => new Uint8Array(n);
 const mkId = (() => { let i = 0; return () => `turn-${++i}`; })();

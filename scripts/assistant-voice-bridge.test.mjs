@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createVoiceBridge, speechTextFromAnswer } from "../server/lib/assistant-voice-bridge.ts";
-import { AUDIO_CHUNK, encodeAudioFrame } from "../server/lib/assistant-voice-protocol.ts";
+import { AUDIO_CHUNK, encodeAudioFrame } from "../src/domain/assistant/assistant-voice-protocol.ts";
 
 const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 const START = { type: "start", v: 1, codec: "pcm_s16le", sampleRate: 16000, context: "work", token: "t".repeat(40) };

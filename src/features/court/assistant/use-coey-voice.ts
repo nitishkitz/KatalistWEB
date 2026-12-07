@@ -7,7 +7,7 @@ import {
   encodeAudioFrame,
   type ServerControl,
   type VoicePhase,
-} from "../../../../server/lib/assistant-voice-protocol";
+} from "@/domain/assistant/assistant-voice-protocol";
 import { applyCoeyEvent, initialTurnState, type CoeyTurnState } from "./turn-state";
 import {
   createPcmPlayer,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { interpretSpokenReply, readbackText, resultText } from "../src/features/court/assistant/voice-actions.ts";
-import { isLocalReply } from "../server/lib/assistant-voice-protocol.ts";
+import { isLocalReply } from "../src/domain/assistant/assistant-voice-protocol.ts";
 
 const NOW = 1_000_000;
 const proposal = { proposalId: "p1", sessionId: "s1", expiresAt: NOW + 60_000 };
