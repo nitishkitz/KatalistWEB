@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createHarness, randomUuid } from "../../support/supabase-rls-harness.mjs";
+import { connect } from "./_fixtures.mjs";
 
 /**
  * Catalogue 06: database rows that point at objects in `list-chat`, `hub-files` and `list-covers`.
@@ -21,6 +22,7 @@ before(async () => {
   otherOwner = await h.createUser("Other");
   listA = await h.asUser(owner.id, (s) => s.value("SELECT (public.create_list('A', 'work', NULL, NULL)).id"));
   listB = await h.asUser(otherOwner.id, (s) => s.value("SELECT (public.create_list('B', 'work', NULL, NULL)).id"));
+  await connect(h, owner, collab); // add_list_member requires a connection (decision T-4)
   await h.asUser(owner.id, (s) => s.query("SELECT public.add_list_member($1, $2, 'collaborator')", [listA, collab.id]));
 });
 after(async () => { await h?.close(); });

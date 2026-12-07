@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createHarness, randomUuid } from "../../support/supabase-rls-harness.mjs";
+import { connect } from "./_fixtures.mjs";
 
 /**
  * Catalogue 06, `thing-attachments`: staging and final-path storage policies by role, and the
@@ -26,6 +27,8 @@ before(async () => {
   outsider = await h.createUser("Outsider");
   removed = await h.createUser("Removed");
   listId = await h.asUser(owner.id, (s) => s.value("SELECT (public.create_list('Uploads', 'work', NULL, NULL)).id"));
+  // add_list_member requires a connection (decision T-4): the owner connects to every person added.
+  for (const person of [member, viewer, removed]) await connect(h, owner, person);
   await h.asUser(owner.id, async (s) => {
     await s.query("SELECT public.add_list_member($1, $2, 'collaborator')", [listId, member.id]);
     await s.query("SELECT public.add_list_member($1, $2, 'view_only')", [listId, viewer.id]);

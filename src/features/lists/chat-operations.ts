@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { callUngeneratedRpc } from "@/integrations/supabase/rpcs";
 import { isEpochCurrent, registerIdentityDisposer } from "@/features/realtime/identity-cache-policy";
 import type { ChatAttachment } from "./use-list-messages";
 import { chatSchema, isMissingSchemaError } from "./chat-schema";
@@ -116,7 +117,16 @@ function sameMessage(row: {
     JSON.stringify(row.thing_reference_ids ?? []) === JSON.stringify(input.thingReferenceIds ?? []);
 }
 
+/** Call-history lines are written by a database function, never by a direct insert (CHAT-033, RLS-102). */
+async function postSystemEvent(input: ChatSendInput): Promise<ChatSendResult> {
+  const { data, error } = await callUngeneratedRpc("post_list_system_event", { p_list_id: input.listId, p_body: input.body });
+  if (error) throw error;
+  const row = data as { id?: string } | null;
+  return { id: row?.id ?? input.id, inserted: true };
+}
+
 async function insertOrRecover(input: ChatSendInput): Promise<ChatSendResult> {
+  if (input.kind === "system") return postSystemEvent(input);
   const row = {
     id: input.id,
     list_id: input.listId,

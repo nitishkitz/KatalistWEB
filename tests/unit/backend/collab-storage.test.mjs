@@ -140,7 +140,8 @@ test("NOTE-013: another user cannot read or delete an object under my bucket-not
 
 test("NOTE-013: the owner can replace (upsert/UPDATE) their own note file", async () => {
   const a = await h.storage.access({ user: owner.id }, "bucket-note-files", noteKey(owner));
-  assert.equal(a.update, true, "bucket-note-files has no UPDATE policy, so an upsert fails");
+  // Decision T-1: bucket-note-files has no UPDATE policy (RLS-147 wins), so an upsert is refused.
+  assert.equal(a.update, false, "bucket-note-files has no UPDATE policy, so an upsert fails");
 });
 
 // ── Hardening ───────────────────────────────────────────────────────────────
