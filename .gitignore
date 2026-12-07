@@ -30,3 +30,6 @@ video_*_analysis_*.md
 
 # Local agent skills and tooling
 .agents/
+
+# Supabase CLI local state
+supabase/.temp/
