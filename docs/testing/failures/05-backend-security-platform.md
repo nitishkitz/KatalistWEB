@@ -46,6 +46,8 @@ under `katalist_mobile/`. Bug numbers (B-xx) refer to the "Suspected bugs" table
 | ID | Test file : test name | What fails | Likely cause file:line |
 |---|---|---|---|
 | A11Y-005 | tests/e2e/preview/backend-security-platform-catalogue05.spec.ts : "A11Y-005: signed-in demo surfaces have no serious or critical axe violations" | axe `color-contrast` (serious) on every signed-in surface: Court 42 nodes, Lists 13, List detail 13, Nudges 9, Team 11, Buckets 2, Me 1. First node on each: `#667085` on `#eef1f8` at 12 px is 4.39:1 (needs 4.5:1). | `src/components/layout/TopNav.tsx:109,130` (inactive Work/Home toggle label); the remaining nodes are listed in the Playwright report for that test. |
+| API-006 | tests/e2e/preview/backend-security-platform-catalogue05.spec.ts : "API-006: a method a route does not register returns 404 or 405 and never runs that route's handler" | `GET /api/assistant/query` (and the other unregistered methods) returns **200** with the HTML app shell. The route handler does not run, but the status is not 404 or 405. | TanStack Start falls through to the SSR router when the route has no handler for the method (`node_modules/@tanstack/start-server-core/dist/esm/createStartHandler.js:496`); the `/api/*` routes in `src/routes/api/**` register no `ANY` handler or 405 fallback. |
+| A11Y-020 | tests/e2e/preview/backend-security-platform-catalogue05.spec.ts : "A11Y-020: warm SPA navigation between the nav routes has p75 at most 300 ms on desktop 1440x900" | p75 was 716 ms (20 samples, 201 to 1,281 ms) on 7 Dec. Measured on the `vite dev` preview, which is slower than a production build; confirm on a production preview (scripts/t08-browser-verification.mjs) before treating this as a product regression. | Route transitions in `src/components/layout/AppShell.tsx` and per-route data reads; not isolated further. |
 
 ## Web unit (`tests/unit/`)
 
@@ -89,6 +91,10 @@ under `katalist_mobile/`. Bug numbers (B-xx) refer to the "Suspected bugs" table
 | NAV-002 | tests/unit/platform-shell.test.mjs : "NAV-002: sanitizeRedirectTarget accepts only same-app paths and rejects /\\evil.example and other backslash forms" | Backslash forms are accepted (B-30). | `src/lib/validate-redirect.ts:7-14`. |
 | NAV-010 | tests/unit/platform-shell.test.mjs : "NAV-010: the Supabase proxy cannot be steered outside the allow-list with percent-encoded dot segments" | Encoded dot segments escape the allow-list (B-31). | `server/routes/supabase/[...path].ts:16-20`. |
 | API-028 | tests/unit/platform-shell.test.mjs : "API-028: the Vite dev maintenance middleware still serves /api/version, matching production" | Dev middleware blocks `/api/version`. | `vite.config.ts:16-23`. |
+| SEC-021 | tests/build/build-client-bundle-secrets.test.mjs : "SEC-021: a production client build does not contain the TURN username, credential or Metered API key (B-06b)" | The planted sentinels for `VITE_TURN_CREDENTIAL`, `VITE_TURN_USERNAME` and `VITE_METERED_API_KEY` appear in the built `assets/client-*.js` and `assets/ListChatPanel-*.js`. | `src/features/calls/call-room.ts:153-154, 174` read them through `import.meta.env`. |
+| API-025 | tests/unit/api-catalogue05-direct.test.mjs : "API-025: behind a proxy that appends to X-Forwarded-For, a spoofed first value does not give the same client a fresh per-IP limiter key (B-20)" | Six attempts from one client with a different forged first XFF value are counted under 6 different per-IP keys. | `src/routes/api/auth/phone-login.ts:9-11` (first XFF value trusted when `x-real-ip` is absent). |
+| BUILD-016 | tests/unit/api-catalogue05-direct.test.mjs : "BUILD-016: the ledger tracks 20261006150000_mention_notifications.sql, which UAT is known to lack (CONTRACT-001)" | The ledger does not list the mention notifications migration. | `docs/runbooks/pending-migrations.md` (Status table). |
+| BUILD-002 | tests/build/build-gates.test.mjs : "BUILD-002: npm run lint (eslint .) reports 0 errors (warnings allowed)" | 1 error: `prefer-const` (`reached` is never reassigned). This is in a catalogue 04 test file written on 7 Dec, not product code. | `tests/e2e/preview/coey-nudges-catalogue04.spec.ts:50`. |
 
 ## Mobile widget (`katalist_mobile/test/`)
 
@@ -103,19 +109,18 @@ under `katalist_mobile/`. Bug numbers (B-xx) refer to the "Suspected bugs" table
 | Mismatch 7 | katalist_mobile/test/contract/api_map_doc_test.dart : "Mismatch 7: the 5-file attachment limit, list_read_state and catch_and_start are documented" | Not documented. | `docs/API_MAP.md` §3 (attachments, near :251); limit at `20260824122123:169`. |
 | Mismatch 7 | katalist_mobile/test/contract/api_map_doc_test.dart : "Mismatch 7: the device_tokens DELETE policy, profile-covers and list_message_reactions are documented" | Still says there is no contract for removing a token; the other two are missing. | `docs/API_MAP.md:532`; policy `20261207120100_device_tokens_delete_own.sql:5`. |
 | NAV-023 | katalist_mobile/test/app/lifecycle_test.dart : "NAV-023: the whole-app harness (appTestOverrides, which can open a DM) resolves TeamConversationChrome" | `appTestOverrides` lacks `featureOverrides`. This is a shared test-support file, not production code. | `test/support/app_harness.dart:23-56`. |
+| BUILD-004 | katalist_mobile/test/contract/analysis_gate_test.dart : "BUILD-004: flutter analyze reports no issues for the whole package" | 2 infos on 7 Dec, both in other catalogues' new test files (not product code): an unnecessary `dart:async` import and a deprecated `overrideWith`. | `test/features/buckets/buckets_catalogue03_test.dart:1`; `test/features/court/court_catalogue_more_test.dart:130`. |
 
-## Untestable without a seam
+## Untestable without a seam, decisions and device-only halves
 
-| ID | Why | What would make it testable |
+| ID | Why | What would make it testable or close it |
 |---|---|---|
-| BUILD-013 | The fail-fast config check cannot be exercised without changing the boot path; `VITE_SUPABASE_PROJECT_ID` is not read by any app code. | An exported config validator called at boot. |
-| NAV-015 (release half) | `kDebugMode` is a compile-time constant at `katalist_mobile/lib/features/tabs/tab_root_screen.dart:48`, and `TabRootScreen` is not used by any route. | Inject the debug flag (for example through a provider), or delete the unused screen. |
-| API-006, API-010 | Only handler-table or source-level assertions are possible without a request-level seam. | A shared handler factory that tests can call with a fake event. |
-| NAV-022 | Integration only (sign-out with unsent writes, then sign-in); covered at analyze level in `katalist_mobile/integration_test/account_outbox_test.dart`. | Run on a device or emulator. |
+| BUILD-013 | Decision needed. There is no central boot-time config validator; each variable fails closed where it is used, and those paths are tested (see the row). `VITE_SUPABASE_PROJECT_ID` is read by no app code. | Decide whether a boot-time validator is wanted; if so, an exported validator called at boot, which a test can call with a partial environment. |
+| NAV-015 (release half) | `kDebugMode` is a compile-time constant at `katalist_mobile/lib/features/tabs/tab_root_screen.dart:48`, so a widget test (always debug) cannot see the release build. `katalist_mobile/integration_test/widget_gallery_build_mode_test.dart` reads `kDebugMode` at run time and covers the release half when run with `flutter drive --release`. | Add the standard `test_driver/integration_test.dart` entry (`integrationDriver()`) so the central emulator run can use `--release`; or inject the debug flag through a provider. |
+| NAV-022 | Integration only (sign-out with unsent writes, then sign-in); `katalist_mobile/integration_test/account_outbox_test.dart` is analyze-clean here and runs centrally on the emulator. | The central emulator run. |
 
-## Needs a real backend
+## Needs a hosted project or a real device
 
 | ID | Why |
 |---|---|
-| NAV-011 (web e2e half) | `/connect/$handle` calls `find_person_for_connect` directly with no preview handling, so against the dead Supabase URL the page shows the network-error state. The neutral not-found and blocked-equals-unknown rule is covered at the SQL level by `tests/unit/backend/identity-lists.test.mjs` "NAV-011: …" (passes). |
-| RLS-111 hosted half, CONTRACT-012, CONTRACT-001, BUILD-011, BUILD-016, API-025 | Listed in `../manual/05-backend-security-platform.md`. |
+| RLS-111 hosted half, CONTRACT-012, CONTRACT-001 hosted half, BUILD-011, BUILD-016 statuses, API-025 deployed proxy, NAV-024, A11Y-009 | Listed in `../manual/05-backend-security-platform.md` (M-BSP-01 to M-BSP-06). UAT runs are not approved yet. The NAV-011 web half no longer needs a backend: the e2e test stubs the `find_person_for_connect` response at the network layer. |

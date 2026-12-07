@@ -760,3 +760,26 @@ test("Thing detail: linked designs keep the exact frame link; empty and failed r
   await waitFor(() => assert.match(screen.getByRole("alert").textContent, /Linked designs could not be loaded/));
   assert.ok(screen.getByRole("button", { name: "Retry" }));
 });
+
+test("DES-025: a view_only member sees no add, edit, archive or restore control in the Active view, the Archived view or the viewer, and favourites stay available in the Active view", async () => {
+  setup();
+  await mount("view_only");
+  const forbidden = [/Add design/, /New folder/, /^Edit /, /^Archive /, /^Restore /];
+  const noManagerControls = (where) => {
+    for (const name of forbidden) assert.equal(screen.queryAllByRole("button", { name }).length, 0, `${where}: ${name}`);
+  };
+  noManagerControls("Active view");
+  assert.ok(screen.getByRole("button", { name: "Add Checkout flow to favorites" }), "Active view keeps the favourite star");
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "View Checkout flow" })); });
+  noManagerControls("viewer");
+  cleanup();
+
+  setup();
+  world.pages.first = { items: [resource(1, { title: "Checkout flow", archivedAt: "2026-10-09T10:00:00.000Z" })], nextCursor: undefined };
+  await mount("view_only");
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Archived" })); });
+  await waitFor(() => assert.ok(calls.some((c) => c[0] === "page" && JSON.stringify(c[1]).includes("true")), "the Archived view was requested"));
+  assert.ok(await screen.findByRole("button", { name: "View Checkout flow" }), "the archived design is listed and viewable");
+  noManagerControls("Archived view");
+  // Archived rows show no favourite star for any role (DesignRow.tsx:148), so favourites are checked in the Active view only.
+});

@@ -16,6 +16,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 8080",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --experimental-test-module-mocks --experimental-loader ./scripts/alias-loader.mjs --test 'tests/unit/**/*.test.mjs'",
+    "test:build": "node --experimental-strip-types --experimental-test-module-mocks --experimental-loader ./scripts/alias-loader.mjs --test 'tests/build/**/*.test.mjs'",
     "test:e2e": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write ."

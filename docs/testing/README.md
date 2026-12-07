@@ -25,6 +25,7 @@ Started 7 December 2026 on branch `test/full-coverage-20261207` in both reposito
 | Layer | Where | Command |
 | --- | --- | --- |
 | web-unit | `tests/unit/**/*.test.mjs` | `npm test` |
+| build gates | `tests/build/**` (typecheck, lint, a production client build checked for leaked secrets; slow, 2–3 min) | `npm run test:build` |
 | backend-sql | `tests/unit/backend/**` (in-memory PGLite with all migrations; no Docker, no network) | `npm test` |
 | web-e2e | `tests/e2e/preview/*.spec.ts` | `KATALIST_INCLUDE_PHONE_VIEWPORT=true npx playwright test` |
 | mob-widget | `katalist_mobile/test/**` | `flutter test` |
