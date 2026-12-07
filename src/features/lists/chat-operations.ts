@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isEpochCurrent, registerIdentityDisposer } from "@/features/realtime/identity-cache-policy";
 import type { ChatAttachment } from "./use-list-messages";
+import { chatSchema, isMissingSchemaError } from "./chat-schema";
 
 export type ChatSendInput = {
   id: string;
@@ -14,6 +15,8 @@ export type ChatSendInput = {
   mentionedProfileIds: string[];
   /** Source Thing IDs, in display order. Separate from people mentions; sending them notifies no one. */
   thingReferenceIds: string[];
+  /** The message this one replies to; null when not a reply or the database has no reply column. */
+  replyToMessageId?: string | null;
   /** Two mounted composers submitting one draft revision are one operation. */
   draftRevision?: number;
 };
@@ -127,7 +130,13 @@ async function insertOrRecover(input: ChatSendInput): Promise<ChatSendResult> {
     mentioned_profile_ids: input.mentionedProfileIds,
     thing_reference_ids: input.thingReferenceIds ?? [],
   };
-  const { error } = await supabase.from("list_messages").insert(row);
+  const reply = input.replyToMessageId && chatSchema.replies ? { reply_to_message_id: input.replyToMessageId } : {};
+  let { error } = await supabase.from("list_messages").insert({ ...row, ...reply } as typeof row);
+  if (error && "reply_to_message_id" in reply && isMissingSchemaError(error)) {
+    // The database predates replies: send the message without the quote.
+    chatSchema.replies = false;
+    ({ error } = await supabase.from("list_messages").insert(row));
+  }
   if (!error) return { id: input.id, inserted: true };
 
   // A lost HTTP response can arrive after the INSERT committed. A retry uses

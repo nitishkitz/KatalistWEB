@@ -1,6 +1,14 @@
 import { makeThingReference } from "@/features/thing-references/thing-reference";
 import type { ChatOperation } from "./chat-operations";
-import type { ListChatMessage } from "./use-list-messages";
+import type { ChatReplyQuote, ListChatMessage } from "./use-list-messages";
+
+function quoteFor(id: string | null | undefined, byId: Map<string, ListChatMessage>): ChatReplyQuote | null {
+  if (!id) return null;
+  const original = byId.get(id);
+  return original
+    ? { id, author: original.author, authorId: original.authorId, body: original.body || original.attachment?.name || "", deleted: false }
+    : { id, author: "", authorId: null, body: "", deleted: false };
+}
 
 /** The authoritative server row wins when realtime/refetch beats HTTP send
  * settlement. One UUID always renders as one timeline item. */
@@ -24,6 +32,8 @@ export function mergeChatFeed(
       pinnedAt: null,
       mentionedProfileIds: operation.input.mentionedProfileIds,
       thingReferences: (operation.input.thingReferenceIds ?? []).flatMap((id) => makeThingReference(id) ?? []),
+      replyToId: operation.input.replyToMessageId ?? null,
+      replyTo: quoteFor(operation.input.replyToMessageId, byId),
       delivery: operation.delivery,
       error: operation.error,
     });

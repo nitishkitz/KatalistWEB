@@ -22,6 +22,9 @@ import {
   PinOff,
   ArrowDown,
   Send,
+  Reply,
+  SmilePlus,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PersonAvatar } from "@/components/katalist/PersonAvatar";
@@ -49,6 +52,7 @@ import { formatFileSize } from "@/lib/file-utils";
 import { describeUploadError } from "@/lib/upload-errors";
 import { domainErrorMessage } from "@/lib/domain-error";
 import { cn } from "@/lib/utils";
+import { QUICK_REACTIONS } from "@/features/lists/chat-schema";
 
 const MAX_CHAT_FILE_BYTES = 50 * 1024 * 1024;
 
@@ -205,6 +209,9 @@ export const ListChatPanel = forwardRef<
   const [searchOpen, setSearchOpen] = useState(false);
   const [focusedResult, setFocusedResult] = useState<ListChatMessage | null>(null);
   const [uploading, setUploading] = useState(false);
+  // Reply target (cleared on send/cancel) and the message whose quick-reaction row is open.
+  const [replyingTo, setReplyingTo] = useState<ListChatMessage | null>(null);
+  const [reactingTo, setReactingTo] = useState<string | null>(null);
   useBlockWhile(
     Boolean(msg.trim()) || Boolean(stagedAttachment) || referenceDraft.references.length > 0 || uploading || chat.send.isPending,
     "list-chat-draft",
@@ -296,6 +303,15 @@ export const ListChatPanel = forwardRef<
     return () => clearTimeout(timer);
   }, [search]);
   const searchQuery = useListMessageSearch(listId, debouncedSearch);
+
+  const toggleReaction = (messageId: string, emoji: string) => {
+    setReactingTo(null);
+    void chat.react.mutateAsync({ messageId, emoji }).catch((err: unknown) => toast.error(domainErrorMessage(err)));
+  };
+  const startReply = (message: ListChatMessage) => {
+    setReplyingTo(message);
+    requestAnimationFrame(() => msgInputRef.current?.focus());
+  };
 
   const togglePin = async (messageId: string, pinned: boolean) => {
     try {
@@ -629,6 +645,23 @@ export const ListChatPanel = forwardRef<
                       </span>
                       {m.pinnedAt ? <Pin className="h-3 w-3 shrink-0 text-[#975ee2]" /> : null}
                     </div>
+                    {m.replyTo ? (
+                      <button
+                        type="button"
+                        onClick={() => !m.replyTo!.deleted && scrollToMessage(m.replyTo!.id)}
+                        aria-label={m.replyTo.deleted ? "Reply to a deleted message" : `Reply to ${m.replyTo.authorId === user?.id ? "you" : m.replyTo.author}`}
+                        className="mb-1 block w-full rounded-md border-l-2 border-[#a77ae2] bg-[#faf8fc] px-2 py-1 text-left text-[12px] text-[#675a73]"
+                      >
+                        {m.replyTo.deleted ? (
+                          <span className="italic text-[#757b9e]">Message deleted</span>
+                        ) : (
+                          <>
+                            <span className="block font-medium">{m.replyTo.authorId === user?.id ? "You" : m.replyTo.author}</span>
+                            <span className="block truncate">{m.replyTo.body}</span>
+                          </>
+                        )}
+                      </button>
+                    ) : null}
                     {m.body ? (
                       <MessageBody
                         body={m.body}
@@ -639,6 +672,45 @@ export const ListChatPanel = forwardRef<
                     ) : null}
                     {m.attachment ? <ChatAttachmentView attachment={m.attachment} /> : null}
                     {m.thingReferences?.length ? <ThingReferenceList references={m.thingReferences} className="mt-1 grid gap-2" /> : null}
+                    {m.reactions?.length ? (
+                      <div className={cn("mt-1 flex flex-wrap gap-1", m.authorId === user?.id && "justify-end")}>
+                        {m.reactions.map((r) => {
+                          const mine = Boolean(user?.id && r.profileIds.includes(user.id));
+                          return (
+                            <button
+                              key={r.emoji}
+                              type="button"
+                              disabled={viewOnly || !chat.supportsReactions}
+                              onClick={() => toggleReaction(m.id, r.emoji)}
+                              aria-pressed={mine}
+                              aria-label={`${r.emoji} ${r.profileIds.length}${mine ? ", including you" : ""}`}
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[12px] text-[#675a73]",
+                                mine ? "border-[#a77ae2] bg-[#f0e9fb]" : "border-[#ebecf7] bg-white",
+                              )}
+                            >
+                              <span aria-hidden="true">{r.emoji}</span>
+                              <span>{r.profileIds.length}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                    {reactingTo === m.id ? (
+                      <div role="group" aria-label="Quick reactions" className="mt-1 inline-flex gap-1 rounded-full border border-[#ebecf7] bg-white px-1.5 py-1 katalist-elevation-card">
+                        {QUICK_REACTIONS.map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => toggleReaction(m.id, emoji)}
+                            aria-label={`React ${emoji}`}
+                            className="rounded-full px-1 text-[16px] leading-none hover:bg-[#f0e9fb]"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                     {m.delivery === "pending" ? (
                       <p className="text-[12px] text-[#8487a7]">Sending…</p>
                     ) : null}
@@ -666,6 +738,33 @@ export const ListChatPanel = forwardRef<
                       </div>
                     ) : null}
                   </div>
+                  {!viewOnly && m.delivery !== "pending" && m.delivery !== "failed" && (chat.supportsReplies || chat.supportsReactions) ? (
+                    <div className="flex shrink-0 flex-col items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      {chat.supportsReplies ? (
+                        <button
+                          type="button"
+                          onClick={() => startReply(m)}
+                          title="Reply"
+                          aria-label="Reply to message"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#8487a7] hover:bg-[#f0e9fb] hover:text-[#975ee2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Reply className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                      {chat.supportsReactions ? (
+                        <button
+                          type="button"
+                          onClick={() => setReactingTo((current) => (current === m.id ? null : m.id))}
+                          title="React"
+                          aria-label="React to message"
+                          aria-expanded={reactingTo === m.id}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#8487a7] hover:bg-[#f0e9fb] hover:text-[#975ee2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <SmilePlus className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {!viewOnly ? (
                     <button
                       type="button"
@@ -728,6 +827,23 @@ export const ListChatPanel = forwardRef<
               </button>
             </div>
           ) : null}
+          {replyingTo && chat.supportsReplies ? (
+            <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-[#a77ae2] bg-[#faf8fc] px-3 py-2 text-xs text-[#3d3f74]" role="status">
+              <Reply className="h-3.5 w-3.5 shrink-0 text-[#975ee2]" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">
+                Replying to <span className="font-medium">{replyingTo.authorId === user?.id ? "yourself" : replyingTo.author}</span>
+                {replyingTo.body ? `: ${replyingTo.body}` : ""}
+              </span>
+              <button
+                type="button"
+                onClick={() => setReplyingTo(null)}
+                aria-label="Cancel reply"
+                className="text-[#8487a7] hover:text-[#000533]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : null}
           <ThingReferenceDraftTray references={referenceDraft.references} onRemove={referenceDraft.remove} />
           {mentionTrigger && mentionMatches.length > 0 ? (
             <MentionMenu
@@ -758,6 +874,8 @@ export const ListChatPanel = forwardRef<
               ];
               draft.clear();
               referenceDraft.clear();
+              const replyToMessageId = replyingTo && chat.supportsReplies ? replyingTo.id : null;
+              setReplyingTo(null);
               const draftRevision = getDraftRevision(qc, "list-chat", listId);
               void chat.send
                 .mutateAsync({
@@ -765,6 +883,7 @@ export const ListChatPanel = forwardRef<
                   attachment: stagedAttachment,
                   mentionedProfileIds,
                   thingReferences: stagedReferences,
+                  replyToMessageId,
                   draftRevision,
                 })
                 .catch((err) => toast.error(domainErrorMessage(err)));
@@ -799,6 +918,11 @@ export const ListChatPanel = forwardRef<
               aria-controls="list-chat-mention-menu"
               aria-activedescendant={mentionTrigger && mentionMatches.length > 0 ? `list-chat-mention-menu-option-${activeMentionIndex}` : undefined}
               onKeyDown={(e) => {
+                if (e.key === "Escape" && !mentionTrigger && replyingTo) {
+                  e.preventDefault();
+                  setReplyingTo(null);
+                  return;
+                }
                 if (!mentionTrigger) return;
                 handleMentionKey(
                   e,

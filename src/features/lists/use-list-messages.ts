@@ -19,6 +19,8 @@ import {
 } from "./chat-operations";
 import { mergeChatFeed } from "./chat-feed-model";
 import { sanitizeThingReferences, type ThingReference } from "@/features/thing-references/thing-reference";
+import { acquireListReactionsChannel } from "./list-chat-channel-registry";
+import { chatSchema, isMissingSchemaError, reactionWrite } from "./chat-schema";
 
 const CHAT_BUCKET = "list-chat";
 const isConfirmedAccessLoss = (error: unknown) => error != null &&
@@ -33,6 +35,12 @@ export type ChatAttachment = {
   url?: string;
 };
 
+/** One emoji on one message and who chose it (one reaction per person per message). */
+export type ChatReaction = { emoji: string; profileIds: string[] };
+
+/** What a reply shows of the message it quotes. `deleted` when the original is gone. */
+export type ChatReplyQuote = { id: string; author: string; authorId: string | null; body: string; deleted: boolean };
+
 export type ListChatMessage = {
   id: string;
   body: string;
@@ -45,6 +53,10 @@ export type ListChatMessage = {
   pinnedAt: string | null;
   mentionedProfileIds: string[];
   thingReferences: ThingReference[];
+  /** The message this one replies to (migration 20261207110000; null when unsupported). */
+  replyToId?: string | null;
+  replyTo?: ChatReplyQuote | null;
+  reactions?: ChatReaction[];
   delivery?: "pending" | "sent" | "failed";
   error?: string | null;
 };
@@ -54,6 +66,8 @@ export type SendMessageRequest = {
   attachment?: ChatAttachment | null;
   mentionedProfileIds?: string[];
   thingReferences?: ThingReference[];
+  /** Reply to this message (ignored when the database has no reply column yet). */
+  replyToMessageId?: string | null;
   /** The draft revision captured when the composer cleared its submitted text. */
   draftRevision?: number;
 };
@@ -110,6 +124,37 @@ export function useListMessages(listId: string) {
     });
   }, [listId, preview, hidden, accessLost, qc]);
 
+  // Reactions change without a message change: listen to the table itself (only once the
+  // database is known to have it, so an older schema never breaks the chat channel).
+  useEffect(() => {
+    if (!listId || preview || hidden || accessLost || !chatSchema.reactions) return;
+    return acquireListReactionsChannel(listId, () => {
+      void qc.invalidateQueries({ queryKey: ["list-messages", listId] });
+    });
+  }, [listId, preview, hidden, accessLost, qc]);
+
+  const react = useMutation({
+    /** Toggles [emoji] for me: the same emoji again removes it; another emoji replaces mine. */
+    mutationFn: async ({ messageId, emoji }: { messageId: string; emoji: string }) => {
+      const epoch = getIdentityEpoch(qc).epoch;
+      const targetListId = listId;
+      if (hidden || accessLost) throw new Error("That List isn’t available.");
+      if (preview || !chatSchema.reactions) throw new Error("Reactions aren’t available yet.");
+      if (!user?.id) throw new Error("Sign in to react.");
+      const message = flattenHistory(query.data?.pages).find((m) => m.id === messageId);
+      const table = supabase.from("list_message_reactions" as never);
+      const { error } = reactionWrite(message?.reactions, user.id, emoji) === "remove"
+        ? await table.delete().eq("message_id", messageId).eq("profile_id", user.id)
+        : await table.upsert({ message_id: messageId, profile_id: user.id, list_id: targetListId, emoji } as never, { onConflict: "message_id,profile_id" });
+      if (error) {
+        if (isMissingSchemaError(error)) chatSchema.reactions = false;
+        throw error;
+      }
+      return { epoch, targetListId };
+    },
+    onSuccess: ({ epoch, targetListId }) => invalidate(targetListId, epoch),
+  });
+
   const notifyMessage = (input: ChatSendInput) => {
     const token = session?.access_token;
     if (!token || !isEpochCurrent(qc, input.epoch)) return;
@@ -138,6 +183,7 @@ export function useListMessages(listId: string) {
     const mentionedProfileIds = typeof request === "string" ? [] : request.mentionedProfileIds ?? [];
     const thingReferences = typeof request === "string" ? [] : sanitizeThingReferences(request.thingReferences);
     const draftRevision = typeof request === "string" ? undefined : request.draftRevision;
+    const replyToMessageId = typeof request === "string" ? null : request.replyToMessageId ?? null;
     const targetListId = listId;
     const epoch = getIdentityEpoch(qc).epoch;
     if (hidden || accessLost) return Promise.reject(new Error("That List isn’t available."));
@@ -152,6 +198,7 @@ export function useListMessages(listId: string) {
       body: body.trim(), kind: "message", attachment,
       mentionedProfileIds: [...new Set(mentionedProfileIds)], draftRevision,
       thingReferenceIds: thingReferences.map((ref) => ref.thingId),
+      replyToMessageId: chatSchema.replies ? replyToMessageId : null,
     };
     return execute(input).catch((error: unknown) => {
       if (draftRevision !== undefined && isEpochCurrent(qc, epoch) &&
@@ -243,6 +290,10 @@ export function useListMessages(listId: string) {
     },
     removeFailed: (id: string) => removeChatOperation(qc, id),
     pin,
+    react,
+    /** Replies and reactions need migration 20261207110000; the UI hides them when it is missing. */
+    supportsReplies: !preview && chatSchema.replies,
+    supportsReactions: !preview && chatSchema.reactions,
     uploadAttachment,
     accessLost,
     isLoading: !preview && !hidden && query.isLoading,

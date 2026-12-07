@@ -83,3 +83,42 @@ export function debugRegistryState(listId: string): { refCount: number; channelO
   const entry = registry.get(listId);
   return { refCount: entry?.refCount ?? 0, channelOpen: Boolean(entry) };
 }
+
+const reactionRegistry = new Map<string, RegistryEntry>();
+
+/**
+ * Same reference-counted pattern for `list_message_reactions` changes of one List (Realtime
+ * postgres_changes, filtered by list_id). A separate channel, so a database without the reactions
+ * table can never break the `list-chat:` broadcast channel.
+ */
+export function acquireListReactionsChannel(listId: string, onChanged: () => void): () => void {
+  let entry = reactionRegistry.get(listId);
+  if (!entry) {
+    const listeners = new Set<() => void>();
+    const channel = supabase
+      .channel(`list-reactions:${listId}`)
+      .on(
+        "postgres_changes" as never,
+        { event: "*", schema: "public", table: "list_message_reactions", filter: `list_id=eq.${listId}` },
+        () => {
+          for (const listener of listeners) listener();
+        },
+      )
+      .subscribe();
+    entry = { channel, refCount: 0, listeners };
+    reactionRegistry.set(listId, entry);
+  }
+  entry.refCount += 1;
+  entry.listeners.add(onChanged);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    entry!.listeners.delete(onChanged);
+    entry!.refCount -= 1;
+    if (entry!.refCount <= 0) {
+      reactionRegistry.delete(listId);
+      void supabase.removeChannel(entry!.channel);
+    }
+  };
+}
