@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { WorkingTimeSettings } from "@/features/me/WorkingTimeSettings";
 import { CoeyPresenceSettings } from "@/features/me/CoeyPresenceSettings";
 import { useProfileCover } from "@/features/me/use-profile-cover";
+import { TourSettings } from "@/features/me/TourSettings";
 import { useRef, useState } from "react";
 import {
   Bell,
@@ -30,6 +31,7 @@ import {
   Shield,
   CheckCircle2,
   Copy,
+  Compass,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
@@ -134,7 +136,8 @@ type SettingsTabId =
   | "appearance"
   | "privacy"
   | "integrations"
-  | "devices";
+  | "devices"
+  | "tours";
 
 const settingsRows = [
   {
@@ -184,6 +187,12 @@ const settingsRows = [
     title: "Logged-in devices",
     body: "See and sign out of devices using your account",
     icon: Monitor,
+  },
+  {
+    id: "tours" as const,
+    title: "Help & tours",
+    body: "Replay the Katalist tour",
+    icon: Compass,
   },
 ];
 
@@ -923,6 +932,8 @@ function MePage() {
                   <WorkingTimeSettings />
                 </div>
               )}
+
+              {activeTab === "tours" && <TourSettings />}
 
               {activeTab === "coey" && (
                 <div className="rounded-2xl border border-border/70 bg-card p-6 shadow-sm">

@@ -84,12 +84,13 @@ export function TopNav() {
 
       {/* Right */}
       <div className="flex min-w-0 shrink-0 items-center gap-1.5 lg:gap-2.5">
-        <div className="hidden xl:block">
+        <div data-tour="catchup-capsule" className="hidden xl:block">
           <CatchUpNavCapsule />
         </div>
         <div
           role="group"
           aria-label="Work and Home context"
+          data-tour="context-switch"
           className="relative inline-flex h-9 w-[146px] shrink-0 items-center overflow-hidden rounded-full border border-[#e5e8f2] bg-[#eef1f8] p-0.5 shadow-sm lg:w-[156px]"
         >
           <span
@@ -147,6 +148,7 @@ export function TopNav() {
 
         <Link
           to="/me"
+          data-tour="me-avatar"
           className="flex items-center gap-1 rounded-full pl-0.5 pr-1 py-0.5 hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <PersonAvatar name={name} initials={initials} src={avatarUrl} size={28} />

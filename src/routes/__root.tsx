@@ -22,6 +22,7 @@ import { MotionPreferenceApplier } from "@/components/layout/MotionPreferenceApp
 import { applyFontPreference, useStoredFontPreference } from "@/hooks/use-font-preference";
 import { InteractionBlockerProvider } from "@/components/katalist/InteractionBlockerProvider";
 import { ActiveChatOperationBlocker } from "@/features/lists/ActiveChatOperationBlocker";
+import { TourProvider } from "@/features/tour/TourProvider";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -207,7 +208,10 @@ function RootComponent() {
                 register against instead of inventing their own. */}
             <InteractionBlockerProvider>
               <ActiveChatOperationBlocker />
-              <Outlet />
+              {/* Product tour: offered once on Court, replayable from Me → Help & tours. */}
+              <TourProvider>
+                <Outlet />
+              </TourProvider>
               <CallRingProvider />
               <PushRegistrar />
               <Toaster />

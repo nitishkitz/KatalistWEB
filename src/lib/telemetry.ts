@@ -22,7 +22,13 @@ export type TelemetryCategory =
   | "brief_claim"
   | "brief_presentation"
   | "brief_dismiss"
-  | "brief_action";
+  | "brief_action"
+  | "tour_offer"
+  | "tour_start"
+  | "tour_step"
+  | "tour_skip"
+  | "tour_complete"
+  | "tour_cta";
 
 export type TelemetryOutcome = "success" | "failure" | "timeout";
 
@@ -44,7 +50,10 @@ export type TelemetryScope =
   | "other"
   | "realtime"
   | "morning-brief"
-  | "morning-brief-manual";
+  | "morning-brief-manual"
+  | "tour-auto"
+  | "tour-settings"
+  | "tour-link";
 
 export type TelemetryEvent = {
   category: TelemetryCategory;
@@ -52,6 +61,8 @@ export type TelemetryEvent = {
   /** Non-identifying scope tag (e.g. a page/feature name), never content. */
   scope?: TelemetryScope;
   durationMs?: number;
+  /** Product tour step index (a small integer, never content). */
+  step?: number;
   at: number;
 };
 
@@ -61,6 +72,7 @@ const ALLOWED_SCOPES = new Set<TelemetryScope>([
   "court", "auth", "welcome", "onboarding", "lists", "list-detail",
   "buckets", "bucket-detail", "hub", "team", "me", "nudges", "bridge",
   "other", "realtime", "morning-brief", "morning-brief-manual",
+  "tour-auto", "tour-settings", "tour-link",
 ]);
 
 /** Convert a router pathname to a fixed route-family tag; never retain IDs,
@@ -95,6 +107,7 @@ export function logTelemetryEvent(event: Omit<TelemetryEvent, "at">): void {
     outcome: event.outcome,
     scope: safeScope(event.scope),
     durationMs: Number.isFinite(event.durationMs) ? Math.max(0, Math.round(event.durationMs!)) : undefined,
+    step: Number.isInteger(event.step) && event.step! >= 0 && event.step! < 100 ? event.step : undefined,
     at: Date.now(),
   };
   buffer.push(full);
@@ -105,6 +118,7 @@ export function logTelemetryEvent(event: Omit<TelemetryEvent, "at">): void {
   console.info("[telemetry]", full.category, full.outcome, {
     scope: full.scope,
     durationMs: full.durationMs,
+    ...(full.step !== undefined ? { step: full.step } : {}),
   });
 }
 
