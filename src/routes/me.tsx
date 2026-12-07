@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { WorkingTimeSettings } from "@/features/me/WorkingTimeSettings";
 import { CoeyPresenceSettings } from "@/features/me/CoeyPresenceSettings";
-import { useProfileCover } from "@/features/me/use-profile-cover";
+import { coverFileProblem, useProfileCover, useRemoveCover, useUploadCover } from "@/features/me/use-profile-cover";
 import { TourSettings } from "@/features/me/TourSettings";
 import { useRef, useState } from "react";
 import {
@@ -82,6 +82,10 @@ export const Route = createFileRoute("/me")({
   }),
   component: MePage,
 });
+
+/** Photo actions in the cover popover, matching the theme tiles beside them. */
+const coverActionClass =
+  "flex items-center justify-center gap-2 rounded-xl border border-border/60 p-2 text-[12px] font-medium text-foreground transition-all hover:border-border hover:bg-muted/50 disabled:opacity-50";
 
 /** Curated, atmospheric mesh gradient presets for the profile cover banner. */
 const COVER_THEMES = [
@@ -202,6 +206,9 @@ function MePage() {
   const qc = useQueryClient();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const { data: coverPhoto } = useProfileCover();
+  const uploadCover = useUploadCover();
+  const removeCover = useRemoveCover();
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
   const uploadAvatar = useUploadAvatar();
   const updateProfile = useUpdateProfile();
   const {
@@ -356,14 +363,48 @@ function MePage() {
     if (!avatarAttempt) return;
     submitAvatarFile(avatarAttempt.file);
   };
+  const onCoverFile = (file?: File | null) => {
+    if (!file) return;
+    const problem = coverFileProblem(file);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    const epoch = getIdentityEpoch(qc).epoch;
+    uploadCover.mutate(file, {
+      onSuccess: () => {
+        if (!isEpochCurrent(qc, epoch)) return;
+        setCoverOpen(false);
+        toast.success("Cover photo updated.");
+      },
+      onError: (err) => {
+        if (isEpochCurrent(qc, epoch)) toast.error(err instanceof Error ? err.message : "Couldn’t save cover.");
+      },
+    });
+  };
+  const removeCoverPhoto = () => {
+    const epoch = getIdentityEpoch(qc).epoch;
+    removeCover.mutate(undefined, {
+      onSuccess: () => {
+        if (isEpochCurrent(qc, epoch)) toast.success("Cover photo removed.");
+      },
+      onError: (err) => {
+        if (isEpochCurrent(qc, epoch)) toast.error(err instanceof Error ? err.message : "Couldn’t remove cover photo.");
+      },
+    });
+  };
   const saveCover = (key: string) => {
     setCoverOpen(false);
     const epoch = getIdentityEpoch(qc).epoch;
+    const hadPhoto = Boolean(coverPhoto);
     updateProfile.mutate(
       { cover_theme: key },
       {
         onSuccess: () => {
-          if (isEpochCurrent(qc, epoch)) toast.success("Cover theme updated.");
+          if (!isEpochCurrent(qc, epoch)) return;
+          toast.success("Cover theme updated.");
+          // A photo covers the theme, so picking a theme goes back to it (as on mobile).
+          if (hadPhoto) removeCover.mutate();
         },
         onError: (err) => {
           if (isEpochCurrent(qc, epoch))
@@ -603,6 +644,50 @@ function MePage() {
                         align="end"
                         className="w-80 rounded-2xl border border-border/80 bg-white p-4 shadow-xl"
                       >
+                        <div className="mb-3">
+                          <p className="text-[13px] font-semibold text-foreground">Cover photo</p>
+                          <p className="text-[12px] text-muted-foreground mt-0.5">
+                            JPEG, PNG or WebP, up to 2 MB
+                          </p>
+                        </div>
+                        <input
+                          ref={coverInputRef}
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          aria-label="Choose cover photo"
+                          className="sr-only"
+                          tabIndex={-1}
+                          onChange={(e) => {
+                            onCoverFile(e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
+                        />
+                        <div className="mb-4 grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={uploadCover.isPending}
+                            onClick={() => coverInputRef.current?.click()}
+                            className={cn(coverActionClass, coverPhoto ? "" : "col-span-2")}
+                          >
+                            {uploadCover.isPending ? (
+                              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+                            ) : (
+                              <Camera aria-hidden="true" className="h-3.5 w-3.5" />
+                            )}
+                            <span>{uploadCover.isPending ? "Uploading…" : coverPhoto ? "Replace photo" : "Upload photo"}</span>
+                          </button>
+                          {coverPhoto ? (
+                            <button
+                              type="button"
+                              disabled={removeCover.isPending}
+                              onClick={removeCoverPhoto}
+                              className={coverActionClass}
+                            >
+                              <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                              <span>Remove photo</span>
+                            </button>
+                          ) : null}
+                        </div>
                         <div className="mb-3">
                           <p className="text-[13px] font-semibold text-foreground">Ambient Cover Themes</p>
                           <p className="text-[11.5px] text-muted-foreground mt-0.5">
