@@ -943,22 +943,10 @@ export async function rpcAddListMember(
           p_role: role,
         });
 
+        // No client write to list_members: signed-in users can only read it, so the RPC is the
+        // one way in and a refusal ends here with the generic message below.
         if (!error && data) {
           return data as never;
-        }
-
-        if (error) {
-          const { error: upsertError } = await supabase.from("list_members").upsert(
-            {
-              list_id: listId,
-              profile_id: profId,
-              role,
-            },
-            { onConflict: "list_id,profile_id" },
-          );
-          if (!upsertError) {
-            return null as never;
-          }
         }
       }
 

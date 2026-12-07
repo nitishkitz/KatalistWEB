@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComposerSelections, Interpretation } from "@/domain/coey/contract";
 import { buildDraftPlan, commitPath, paceResolutionOf, type DraftPlan } from "@/domain/coey/draft";
+import { senderInputs } from "@/domain/coey/sender-inputs";
 import type { Check, Fix, FixOption } from "@/domain/coey/validation";
+import { useCourt } from "../use-court";
 import { rpcSendContactRequest } from "@/features/hub/rpc";
 import { recordDismissal, useCoeyContext } from "./use-coey-context";
 import { useCoeyInterpretation, type InterpretationState } from "./use-coey-interpretation";
@@ -34,6 +36,14 @@ function newKey() {
  */
 export function useCoeyComposer({ text, mode, enabled }: { text: string; mode: "work" | "home"; enabled: boolean }) {
   const ctx = useCoeyContext();
+  // S1 holder load, V4.5 duplicates and S2 urgency inflation read the Things the sender already sent
+  // (the Court's With Others list). The key keeps the inputs stable between renders.
+  const { theirs } = useCourt();
+  const viewerProfileId = ctx.viewer?.profileId ?? null;
+  const senderInputsNow = viewerProfileId ? senderInputs(theirs, viewerProfileId, new Date()) : null;
+  const senderInputsKey = JSON.stringify(senderInputsNow);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- senderInputsKey is the content of senderInputsNow
+  const sender = useMemo(() => senderInputsNow ?? {}, [senderInputsKey]);
   const interpretation = useCoeyInterpretation(text, mode, enabled);
   const [selections, setSelections] = useState<ComposerSelections>({});
   const [pausedForSend, setPausedForSend] = useState(false);
@@ -58,9 +68,9 @@ export function useCoeyComposer({ text, mode, enabled }: { text: string; mode: "
       now: Date.now(),
       cal: ctx.calendar,
       holderCals: ctx.holderCals,
-      validation: { dismissedCounts: ctx.dismissedCounts },
+      validation: { dismissedCounts: ctx.dismissedCounts, ...sender },
     });
-  }, [ctx.viewer, ctx.candidates, ctx.calendar, ctx.holderCals, ctx.dismissedCounts, mode]);
+  }, [ctx.viewer, ctx.candidates, ctx.calendar, ctx.holderCals, ctx.dismissedCounts, sender, mode]);
 
   const current = interpretation.isCurrent(interpretation.state) ? interpretation.state : null;
   const plan = useMemo(() => (current ? buildPlan(current, selections) : null), [current, selections, buildPlan]);
