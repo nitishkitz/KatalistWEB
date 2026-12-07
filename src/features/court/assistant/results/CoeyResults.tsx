@@ -223,7 +223,7 @@ export function RecordRow({ record, row, onRun, onOpenThing }: { record: CoeyRec
             {record.file_count ? <><span aria-hidden="true">·</span><span className="inline-flex items-center gap-0.5"><Paperclip className="h-3 w-3" aria-hidden="true" />{record.file_count} {record.file_count === 1 ? "file" : "files"}</span></> : null}
           </p>
           <div className="mt-1 flex flex-wrap gap-1.5">
-            {record.due_at ? <Badge tone={dueSoon ? "red" : "slate"} icon={Clock}>{overdue ? "Overdue · " : "Due "}{when(record.due_at)}</Badge> : null}
+            {record.due_at ? <Badge tone={dueSoon ? "red" : "slate"} icon={Clock}>{overdue ? "Past its date · " : "Due "}{when(record.due_at)}</Badge> : null}
             {record.snoozed_until ? <Badge tone="violet" icon={Moon}>Snoozed until {when(record.snoozed_until)}</Badge> : null}
             {record.promise_at ? <Badge tone="slate" icon={CalendarDays}>Promised {when(record.promise_at)}</Badge> : null}
             {record.follow_up && record.lifecycle !== "sorted" ? <Badge tone="amber" icon={Clock}>{record.follow_up}</Badge> : null}

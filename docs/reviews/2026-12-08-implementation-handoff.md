@@ -168,6 +168,50 @@ Commits: mobile `7030d5a`, web (this commit). Another session was committing B8 
 - Any mobile test that pumps `SessionEndedState`, `NotFoundScreen` or `KtEmptyState` and relies on the old layout; any test that reads `SystemCopy.sessionTitle` as the old sentence.
 - A test that counts `device_tokens` upserts during a sign-in flow may now see one more, because `DataLifecycle` registers on sign-in when the permission is already granted (PUSH-012 expects exactly one at launch).
 
+## B7: copy and rules
+
+House wording used throughout: "Past its date" for Overdue, "In your court" for Assigned to you, "A gentle tap on “{title}”" for nudged you, "{name} needs a bit more time" for the sender-visible snooze.
+
+### Web
+
+- `src/features/things/coey-status-summary.ts`: badge is "Past its date" (text `Past its date · {span}`); the old quip "Running late…" is now "Past its date. Let’s not let it grow roots."
+- `src/features/catchup/catchup-logic.ts`, `digest-categories.ts`, `CatchUpOverlay.tsx`: category label and empty-state text say "Past its date".
+- `src/features/court/assistant/results/CoeyResults.tsx`, `AssistantThingRow.tsx`, `CourtDesktop.tsx`, `MagicBoxAssistant.tsx`: Overdue strings changed; the chip reads "What is past its date?".
+- `server/lib/assistant.ts`: the overdue-intent pattern also matches "past its/their/the/my/your date(s)", so the new chip still routes to the overdue intent. Behaviour for the old words is unchanged.
+- `src/features/notifications/NotificationPanel.tsx`: nudge row reads `A gentle tap on “{title}”`, or "A gentle tap from Coey" when there is no title.
+- `src/features/catchup/CatchUpNavCapsule.tsx`, `ThingStatusCapsule.tsx`: same nudge wording; "A new Thing was assigned to you" is now "A new Thing is in your court".
+- `src/routes/me.tsx`: "Nudges & Reminders" is now "Gentle Taps" (decision: the plan banned "Reminder" and gave no replacement for this heading).
+- `src/features/things/local-state.ts`: title "Assigned to you" is now "In your court" (two places).
+- `src/features/demo/seed.ts`, `arjun-workspace.ts`: demo nudge titles are "A gentle tap from Coey".
+- `src/routes/nudges.tsx`: the "How nudges work" dialog now lists the five rules from the plan.
+
+### Mobile
+
+- `brief_model.dart`, `brief_digest_screen.dart`: "Past its date" in both places; digest line reads "Work that is due or past its date stays on your Court."
+- `notification_model.dart`: `notificationTitle` takes a `thingTitle`; the nudged kind returns `A gentle tap on “{title}”` (or "A gentle tap from Coey"); the assigned kind label is "In your court".
+- `hand_off.dart`: snooze text is the exact time for the assignee and "{name} needs a bit more time" for anyone else.
+- `nudges_screen.dart`: rules list replaced with the five plan rules; the old description and the 24 h line are replaced by "Coey follows the same rules for everyone."
+- `thing_copy.dart`: activity line is "{actor} gave {you/name} a gentle tap" ("{actor} sent a gentle tap" with no recipient). The plan did not give this sentence; I chose it to stay close to "gentle tap".
+
+### Found but not changed (decisions)
+
+- Server-side Ask answer text still says "overdue" (`server/lib/assistant-fast-answer.ts` and nearby). The plan says to search `src/` only; changing it needs its own pass and tests.
+- Web `use-nudges.ts` and the nudges page still use the 2 h cooldown (`COOLDOWN_MS`, "In cooldown after a recent nudge"); mobile `nudgeCooldown` (120 min) is also unchanged. The plan did not change the cooldown, and B3 already enforces one manual nudge per day on the server. Reviewer to decide whether the screens should show the daily rule instead.
+- Mobile `coey_results.dart` "Snoozed until" badge in Ask results is the receiver’s own view, so it was left as is.
+- The sender-visible snooze sentence was changed on mobile only; no web screen shows it.
+- B5.11 UPL-THING-004 (zero-byte attachment check) was not added; the plan item did not specify the message.
+- `rpcComment` accepts a `clientToken`, but the retrying callers were not wired to pass one. Each call still gets its own token, so a user retry is not deduplicated yet.
+- Server comments and variable names that contain "overdue" (for example the `overdue` intent and `overdue_thing_count`) are code identifiers, not user copy, and stay.
+
+### Tests that may fail or need a decision because of B7
+
+- Mobile `nudges_data` tests that pin the 120 min cooldown and web `tests/unit/nudges-history-window.test.mjs` lines 19–26 (120 min) still pass because the cooldown was not changed.
+- Any test outside the files listed below that reads the old strings.
+
+### Analyzers for B7
+
+`npm run typecheck` is clean. `flutter analyze` shows only the two pre-existing infos in test files (`buckets_catalogue03_test.dart:1`, `court_catalogue_more_test.dart:130`).
+
 ## Test files changed
 
 - `tests/unit/backend/upload-list-keys-sql.test.mjs`: connect owner and collaborator before `add_list_member` (T-4).
@@ -175,6 +219,10 @@ Commits: mobile `7030d5a`, web (this commit). Another session was committing B8 
 - `tests/unit/backend/collab-storage.test.mjs`: NOTE-013 expects `update === false` (T-1).
 - B3: `tests/unit/push-routes-catalogue04.test.mjs` (T-7, one assertion), `tests/unit/backend/collab-people-dm.test.mjs` (T-2, TEAM-029 first part), `tests/unit/nudges-misc-catalogue04.test.mjs` and `tests/unit/thing-actions-rpc-catalogue.test.mjs` (RPC name only).
 - B4: none.
+- B5: none edited. Known failures left as is: AUTH-025 (the test expects the first X-Forwarded-For hop; the plan requires the right-most) and API-090 (the test pins 403 for an unknown add-item error; the plan says 500, and 403 with a generic message was kept to leave behaviour unchanged).
+- B6: none.
+- B7 web (string expectations only, to match the new wording): `tests/unit/nudges-history-window.test.mjs`, `tests/unit/nudge-route-catalogue04.test.mjs`, `tests/e2e/preview/coey-nudges-catalogue04.spec.ts`, `tests/unit/auth-me-page-catalogue01.test.mjs` ("Gentle Taps"), `tests/unit/catchup-logic.test.mjs`, `tests/unit/assistant-rows.test.mjs`, `tests/unit/coey-status-summary.test.mjs`, `tests/unit/catchup-catalogue.test.mjs`.
+- B7 mobile (string expectations only): `test/features/thing/thing_copy_test.dart`, `thing_thread_test.dart`, `hand_off_test.dart`, `test/features/notifications/notifications_screen_test.dart`, `test/features/court/court_pages_test.dart`.
 
 ## Checkpoint after B4 (Claude, 8 Dec 2026)
 

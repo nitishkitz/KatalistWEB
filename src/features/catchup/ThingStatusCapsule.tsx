@@ -76,10 +76,12 @@ function eventMessage(item: NotificationItem, things: Thing[]) {
     .find(
       (person) => person.id === item.actorId || (item.actorId && person.actorId === item.actorId),
     );
-  if (item.kind.toLowerCase().includes("nudge"))
-    return actor ? `${actor.name} nudged you` : "You were nudged";
+  if (item.kind.toLowerCase().includes("nudge")) {
+    const tapped = things.find((thing) => thing.id === item.thingId);
+    return tapped?.title ? `A gentle tap on “${tapped.title}”` : "A gentle tap from Coey";
+  }
   if (item.kind === "thing_assigned")
-    return actor ? `${actor.name} assigned you a Thing` : "A new Thing was assigned to you";
+    return actor ? `${actor.name} assigned you a Thing` : "A new Thing is in your court";
   return item.title || "A new update on this Thing";
 }
 function sentenceFor(thing: Thing, actorId: string | null) {

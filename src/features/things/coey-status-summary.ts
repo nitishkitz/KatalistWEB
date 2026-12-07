@@ -12,7 +12,7 @@ export type StatusEvent = { event: string; at: string };
 /**
  * `quip` is Coey's light one-line opener; `current`/`next` stay plain facts.
  * `mood` drives the card's colour intensity and `badge` is its short label
- * ("Overdue · 2h late", "Due in 3h", "In progress").
+ * ("Past its date · 2h", "Due in 3h", "In progress").
  */
 export type CoeyStatusSummary = {
   current: string;
@@ -35,7 +35,7 @@ const QUIPS: Record<CoeyMood, readonly string[]> = {
   snoozed: ["Having a little nap. I’ll wake it on time.", "Snoozed. Even Things need rest."],
   with_sender: ["The ball is back in the sender’s court.", "Bounced back. Their serve now."],
   waiting_for_catch: ["Tossed, not caught yet. The ball is mid-air.", "Waiting for a catch. Good hands, please."],
-  overdue: ["Past due. The clock noticed first.", "Running late. Let’s not let it grow roots."],
+  overdue: ["Past due. The clock noticed first.", "Past its date. Let’s not let it grow roots."],
   due_soon: ["Due soon. The clock is politely clearing its throat.", "Deadline’s close. No pressure, just a little pressure."],
   in_progress: ["Moving nicely. Keep the momentum.", "In motion. I like where this is going."],
   not_started: ["In hand, not in motion yet.", "Caught and warming up."],
@@ -67,7 +67,7 @@ const BADGES: Record<CoeyMood, string> = {
   snoozed: "Snoozed",
   with_sender: "With sender",
   waiting_for_catch: "Waiting for catch",
-  overdue: "Overdue",
+  overdue: "Past its date",
   due_soon: "Due soon",
   in_progress: "In progress",
   not_started: "Not started",
@@ -75,7 +75,7 @@ const BADGES: Record<CoeyMood, string> = {
 
 function badgeFor(mood: CoeyMood, thing: Thing, now: number): string {
   const due = thing.dueAt ? Date.parse(thing.dueAt) : NaN;
-  if (mood === "overdue" && Number.isFinite(due)) return `Overdue · ${span(now - due)} late`;
+  if (mood === "overdue" && Number.isFinite(due)) return `Past its date · ${span(now - due)}`;
   if (mood === "due_soon" && Number.isFinite(due)) return `Due in ${span(due - now)}`;
   return BADGES[mood];
 }

@@ -178,7 +178,7 @@ export function CatchUpOverlay({
             isEmpty={isEmpty}
             hasFetchedOnce={hasFetchedOnce}
             emptyTitle="No Catch Up moments"
-            emptyDescription="Catch Up is for nudges to you, woken snoozes, and follow-ups on Things others hold. Due and overdue work stays on your Court."
+            emptyDescription="Catch Up is for nudges to you, woken snoozes, and follow-ups on Things others hold. Work that is due or past its date stays on your Court."
             loadingContent={<LoadingSkeleton />}
           >
             {(data) =>

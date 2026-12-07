@@ -32,7 +32,7 @@ const { CatchUpOverlay } = await import("@/features/catchup/CatchUpOverlay");
 
 afterEach(() => cleanup());
 
-const DUES_ON_COURT = /dues stay on Court|Due and overdue work stays on your Court/i;
+const DUES_ON_COURT = /dues stay on Court|Work that is due or past its date stays on your Court/i;
 
 function makeThing(id, overrides = {}) {
   return {

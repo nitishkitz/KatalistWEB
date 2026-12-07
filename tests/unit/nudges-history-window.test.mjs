@@ -41,11 +41,11 @@ test("the eligibility-checking placeholder announces itself to assistive tech", 
   assert.match(page, /role="status"[\s\S]{0,40}aria-live="polite"/);
 });
 
-test("the How-nudges-work dialog discloses both the manual and automated limits, and drops the fictional upgrade nudge", () => {
-  assert.match(page, /Pressing "Nudge" yourself is capped at once per Thing every 2 hours/);
-  assert.match(page, /At most one automatic nudge per Thing every 24 hours/);
+test("the How-nudges-work dialog states the once-a-day rule and the quiet-hours rule, and drops the fictional upgrade nudge", () => {
+  assert.match(page, /You can nudge a Thing once a day\. A second tap waits until the next working morning of the person holding it\./);
+  assert.match(page, /Coey follows up only during their working hours, and never during their quiet hours\./);
   assert.doesNotMatch(page, /upgrade nudge/i);
-  // Quiet hours must be scoped to automated nudges, not stated as universal.
-  assert.match(page, /Coey's automatic nudges pause/);
-  assert.match(page, /never\s+blocked by quiet hours/);
+  // The retired two-hour and nine-to-eight wording must not come back.
+  assert.doesNotMatch(page, /capped at once per Thing every 2 hours/);
+  assert.doesNotMatch(page, /never\s+blocked by quiet hours/);
 });

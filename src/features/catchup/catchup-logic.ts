@@ -91,7 +91,7 @@ const NUDGE_REASON_LABEL: Record<string, string> = {
   waiting_for_catch: "Waiting for Catch",
   quiet: "No movement",
   due_soon: "Due soon",
-  overdue: "Overdue",
+  overdue: "Past its date",
   stale: "Gone stale",
   repeated_handoff: "Handed off repeatedly",
 };

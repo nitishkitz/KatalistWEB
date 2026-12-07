@@ -25,7 +25,7 @@ test.describe("Catalogue 04 · Coey, nudges and Team on a Demo Persona", () => {
     await page.getByRole("button", { name: "How nudges work" }).click();
     const dialog = page.getByRole("dialog", { name: "How nudges work" });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText("once per Thing every 2 hours");
+    await expect(dialog).toContainText("You can nudge a Thing once a day.");
     await expect(dialog).not.toContainText("automatic nudge per Thing every 24 hours");
     await expect(dialog).not.toContainText("Reactivation nudges");
     await page.keyboard.press("Escape");

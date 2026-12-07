@@ -25,7 +25,7 @@ function severityFor(kind: CatchUpMomentKind | undefined) {
 
 function momentLabel(moment: CatchUpMoment) {
   return moment.kind === "nudge"
-    ? moment.actor?.name ? `${moment.actor.name} nudged you` : "Someone nudged you"
+    ? "A gentle tap from Coey"
     : reasonLabelFor(moment.kind, moment.reason);
 }
 

@@ -515,20 +515,15 @@ function NudgesPage() {
           <DialogHeader>
             <DialogTitle>How nudges work</DialogTitle>
             <DialogDescription>
-              Coey's nudging rules are fixed server-side, not a per-user setting.
+              Coey follows the same rules for everyone.
             </DialogDescription>
           </DialogHeader>
           <ul className="space-y-2.5 text-[13px] text-[#3d3f74]">
-            <li>• Pressing "Nudge" yourself is capped at once per Thing every 2 hours.</li>
-            <li>• At most one automatic nudge per Thing every 24 hours — a separate, longer limit from the manual one above.</li>
-            <li>
-              • Quiet hours (9 PM–8 AM, if enabled on your profile): Coey's automatic nudges pause
-              during this window. Pressing "Nudge" yourself is a deliberate action and is never
-              blocked by quiet hours.
-            </li>
-            <li>• A Morning Brief digest is sent at most once per morning.</li>
-            <li>• A weekly "spring clean" digest is capped at once per week.</li>
-            <li>• Reactivation nudges for a fully stale Thing stop after two attempts (3-day, then 7-day).</li>
+            <li>• You can nudge a Thing once a day. A second tap waits until the next working morning of the person holding it.</li>
+            <li>• Coey follows up only during their working hours, and never during their quiet hours.</li>
+            <li>• Coey doesn’t follow up on something that is waiting on someone else or back with you.</li>
+            <li>• The Morning Brief comes at most once a morning, at the start of their day.</li>
+            <li>• A spring-clean prompt comes at most once a week.</li>
           </ul>
         </DialogContent>
       </Dialog>

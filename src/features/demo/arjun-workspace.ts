@@ -668,7 +668,7 @@ export const ARJUN_NOTIFICATIONS: SeedArjunNotification[] = [
   note("1", "Rahul tossed you a Thing", "Review Rahul's checkout flow wireframes", ago(2), "thing_assigned", "aj-now-1", false),
   note("2", "Sarah tossed you a Thing", "Sign off the launch banner artwork", ago(0, 3), "thing_assigned", "aj-now-4", false),
   note("3", "New message in New Flat Hunt", "Neha: Two months. Broker says it is negotiable.", ago(0, 0, 45), "list_message", undefined, false),
-  note("4", "Mike nudged you", "Fix the spacing tokens flagged in QA", ago(0, 5), "nudged", "aj-now-3", false),
+  note("4", "A gentle tap from Coey", "Fix the spacing tokens flagged in QA", ago(0, 5), "nudged", "aj-now-3", false),
   note("5", "Priya commented", "Final illustrations are in. Please approve by end of day.", ago(1, 3), "thing_comment", "aj-now-2"),
   note("6", "Neha caught your Thing", "Share the research session recordings", ago(7), "thing_caught", "aj-out-3"),
   note("7", "Mike caught your Thing", "Export the Android icon sizes", ago(2), "thing_caught", "aj-out-2"),

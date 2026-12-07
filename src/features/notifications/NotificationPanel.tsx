@@ -112,7 +112,7 @@ export function NotificationBell() {
       : sorted && person ? `${person.name} sorted your Thing`
       : item.kind === "thing_caught" && person ? `${person.name} caught your Thing`
       : item.kind === "thing_reassigned" && person ? `${person.name} reassigned your Thing`
-      : item.kind === "nudged" && person ? `${person.name} nudged you`
+      : item.kind === "nudged" ? (thing?.title ? `A gentle tap on “${thing.title}”` : "A gentle tap from Coey")
       : brief ? "Your morning brief" : item.title;
     return (
       <li key={item.id} className={cn("rounded-xl px-3 py-3.5", !item.read ? "bg-[#f7f4fd]" : "bg-white")}>

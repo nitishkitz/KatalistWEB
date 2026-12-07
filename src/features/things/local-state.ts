@@ -266,7 +266,7 @@ export function tossLocalThing(input: {
   if (thing.assignee.id !== me.id) {
     pushNotification({
       recipientActorId: thing.assignee.id,
-      title: "Assigned to you",
+      title: "In your court",
       body: thing.title,
       thingId: thing.id,
       type: "ASSIGNED",
@@ -296,7 +296,7 @@ export function reassignLocal(id: string, assigneeId: string) {
   if (thing && assigneeId !== currentDemoActorId()) {
     pushNotification({
       recipientActorId: assigneeId,
-      title: "Assigned to you",
+      title: "In your court",
       body: thing.title,
       thingId: id,
       type: "ASSIGNED",

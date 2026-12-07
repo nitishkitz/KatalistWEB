@@ -173,7 +173,7 @@ test("the card's intensity follows urgency, and a sorted Thing gets a short succ
   const now = Date.parse("2026-10-25T10:00:00Z");
   const overdue = summarizeThingStatus({ ...thing, dueAt: "2026-10-25T08:00:00Z", dueHasTime: true }, [], [], now);
   assert.equal(overdue.mood, "overdue");
-  assert.equal(overdue.badge, "Overdue · 2h late");
+  assert.equal(overdue.badge, "Past its date · 2h");
   assert.equal(summarizeThingStatus({ ...thing, dueAt: "2026-10-25T13:00:00Z" }, [], [], now).badge, "Due in 3h");
   const overdueHtml = renderToStaticMarkup(createElement(CoeyStatusComment, { summary: overdue }));
   assert.match(overdueHtml, /data-mood="overdue"/);

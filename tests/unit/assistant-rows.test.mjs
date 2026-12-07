@@ -133,6 +133,6 @@ test("rows show the assignee's avatar and an overdue due date", async () => {
   const view = mount({ current: baseThing({ dueAt: "2026-10-01T09:00:00Z" }) });
   await view.findByText("Review the deck");
   await waitFor(() => assert.ok(view.container.querySelector("img[src='https://example.test/me-actor.png']")));
-  assert.match(view.container.textContent, /You·Due Oct 1 · Overdue/);
+  assert.match(view.container.textContent, /You·Due Oct 1 · Past its date/);
   cleanup(); clients.splice(0).forEach((c) => c.clear());
 });

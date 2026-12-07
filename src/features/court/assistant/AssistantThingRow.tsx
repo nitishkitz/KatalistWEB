@@ -139,7 +139,7 @@ export function AssistantThingRow({
           {due ? (
             <span className={cn("font-medium", overdue ? "text-red-600" : "text-slate-500")}>
               Due {due.label}
-              {overdue ? " · Overdue" : ""}
+              {overdue ? " · Past its date" : ""}
             </span>
           ) : (
             <span>{state}</span>

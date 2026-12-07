@@ -238,7 +238,7 @@ test("NOTIF-003: Enable Push Notifications maps each registration result to its 
 test("NOTIF-008: the Notifications panel lists the four in-app triggers", async () => {
   await renderMe();
   await openTab("Notifications");
-  for (const title of ["Things Assigned", "Things Caught", "Nudges & Reminders", "Court Movement"]) assert.ok(screen.getByText(title), title);
+  for (const title of ["Things Assigned", "Things Caught", "Gentle Taps", "Court Movement"]) assert.ok(screen.getByText(title), title);
 });
 
 test("PROF-002: while the profile loads, the Me page shows the skeleton and no profile details", async () => {

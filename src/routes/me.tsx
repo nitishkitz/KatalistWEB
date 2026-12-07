@@ -1115,7 +1115,7 @@ function MePage() {
                       {[
                         { title: "Things Assigned", desc: "When someone assigns or delegates a task to you" },
                         { title: "Things Caught", desc: "When a colleague picks up a task you created" },
-                        { title: "Nudges & Reminders", desc: "Gentle reminders when things need your attention" },
+                        { title: "Gentle Taps", desc: "When Coey gives you a gentle tap about something that needs your attention" },
                         { title: "Court Movement", desc: "When items are sorted, resolved, or cancelled" },
                       ].map((item) => (
                         <div key={item.title} className="p-3 rounded-xl border border-border/50 bg-muted/20">

@@ -54,7 +54,7 @@ test("NUDGE-021: 'How nudges work' does not promise the retired automatic-nudge 
   const source = readFileSync(new URL("../../src/routes/nudges.tsx", import.meta.url), "utf8");
   const dialog = source.slice(source.indexOf("How nudges work</DialogTitle>"), source.indexOf("</DialogContent>", source.indexOf("How nudges work</DialogTitle>")));
   assert.ok(dialog.length > 0);
-  assert.match(dialog, /once per Thing every 2 hours/, "the manual cooldown is still described");
+  assert.match(dialog, /You can nudge a Thing once a day\./, "the once-a-day manual rule (D25) is described");
   assert.doesNotMatch(dialog, /automatic nudge per Thing every 24 hours/, "describes the retired 24 h auto-nudge");
   assert.doesNotMatch(dialog, /Reactivation nudges/, "describes reactivation, which is never computed");
   assert.doesNotMatch(dialog, /automatic nudges pause\s+during this window/, "says quiet hours pause automatic nudges, which follow-ups ignore");

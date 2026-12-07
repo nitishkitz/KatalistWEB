@@ -713,7 +713,7 @@ export function MagicBoxAssistant({
                           </span>
                           <span className="block text-xs text-slate-500">
                             {eligibleThings.length} Thing{eligibleThings.length === 1 ? "" : "s"} to
-                            follow up{overdueCount ? ` · ${overdueCount} overdue` : ""}
+                            follow up{overdueCount ? ` · ${overdueCount} past their date` : ""}
                           </span>
                         </span>
                         <span className="text-xs font-semibold text-violet-600">
@@ -795,7 +795,7 @@ export function MagicBoxAssistant({
                                         className={`mt-1 block text-xs ${thing.is_overdue ? "text-red-600" : "text-slate-500"}`}
                                       >
                                         {thing.is_overdue
-                                          ? "Overdue"
+                                          ? "Past its date"
                                           : thing.acknowledgement === "waiting_for_catch"
                                             ? "Waiting for Catch"
                                             : "Ready for a follow-up"}
@@ -885,7 +885,7 @@ export function MagicBoxAssistant({
                   : answer.intent === "unsupported" || answer.intent === "clarification"
                     ? [
                         "Who needs a nudge?",
-                        "What is overdue?",
+                        "What is past its date?",
                         "What needs my attention?",
                         "What changed this week?",
                       ]

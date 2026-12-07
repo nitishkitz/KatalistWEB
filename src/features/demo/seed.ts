@@ -117,7 +117,7 @@ export type SeedNotification = {
 const BASE_NOTIFICATIONS: SeedNotification[] = [
   { id: "seed-n0", recipientActorId: "p-priya", title: "Your morning brief is ready", body: "3 Things need you today, 2 are waiting on others.", at: minutesAgo(3), type: "morning_brief" },
   { id: "seed-n1", recipientActorId: "p-priya", title: "Rahul tossed you a Thing", body: "Approve the final release checklist", at: minutesAgo(6), thingId: "now-more-0", type: "thing_assigned" },
-  { id: "seed-n2", recipientActorId: "p-priya", title: "Rahul nudged you", body: "Resolve the checkout analytics gap", at: minutesAgo(18), thingId: "now-more-1", type: "nudged" },
+  { id: "seed-n2", recipientActorId: "p-priya", title: "A gentle tap from Coey", body: "Resolve the checkout analytics gap", at: minutesAgo(18), thingId: "now-more-1", type: "nudged" },
   { id: "seed-n3", recipientActorId: "p-priya", title: "Sarah caught your Thing", body: "Publish the beta feedback summary", at: minutesAgo(44), thingId: "next-more-0", type: "thing_caught" },
   { id: "seed-n4", recipientActorId: "p-priya", title: "New message in Family Trip to Goa", body: "Neha: Flights look cheapest on the 19th", at: minutesAgo(95), type: "list_message" },
   { id: "seed-n5", recipientActorId: "p-priya", title: "Mike sorted a Thing", body: "Pick tiles for the bathroom", at: minutesAgo(240), type: "thing_sorted" },

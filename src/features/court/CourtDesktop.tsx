@@ -856,7 +856,7 @@ export function CourtDesktop({
                 value={filters.due}
                 options={[
                   ["any", "Any due state"],
-                  ["overdue", "Overdue"],
+                  ["overdue", "Past its date"],
                   ["today", "Today"],
                   ["this_week", "This week"],
                   ["no_due", "No due date"],

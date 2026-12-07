@@ -139,7 +139,7 @@ test("reasonLabelFor and relativeTimeLabel produce readable text", () => {
   assert.equal(reasonLabelFor("nudge", "waiting_for_catch"), "Waiting for Catch");
   assert.equal(reasonLabelFor("snooze_ended", "snooze_ended"), "Snooze ended");
   assert.equal(reasonLabelFor("follow_up", "due_soon"), "Due soon");
-  assert.equal(reasonLabelFor("follow_up", "overdue"), "Overdue");
+  assert.equal(reasonLabelFor("follow_up", "overdue"), "Past its date");
 
   const now = Date.now();
   assert.equal(relativeTimeLabel(new Date(now - 10 * 60 * 1000).toISOString(), now), "10 min ago");

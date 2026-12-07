@@ -183,7 +183,7 @@ export function classifyAssistantIntent(question: string): AssistantIntent {
     /\b(who|whom|which|most|needs|need)\b/.test(q)
   )
     return "nudge_recommendation";
-  if (/\b(overdue|late|past due|due today)\b/.test(q)) return "overdue_items";
+  if (/\b(overdue|late|past due|past (its|their|the|my|your) dates?|due today)\b/.test(q)) return "overdue_items";
   if (/\b(attention|focus|next|urgent|should i|need me|waiting for me)\b/.test(q))
     return "attention_items";
   if (
