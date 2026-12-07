@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { keys } from "@/domain/query-keys";
-import type { ListRow } from "./fixtures";
+import type { ListRow } from "@/domain/list";
 
 /** Viewer-relative fields must come from this profile's current context. */
 export function getListDetailSeed(

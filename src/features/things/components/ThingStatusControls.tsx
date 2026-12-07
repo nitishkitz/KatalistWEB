@@ -13,7 +13,7 @@ import { PersonAvatar } from "@/components/katalist/PersonAvatar";
 import { PersonCell } from "@/components/katalist/PersonCell";
 import type { Pace, Person, Thing, WorkStatus } from "@/domain/thing";
 import type { getThingCapabilities } from "@/domain/capabilities";
-import type { BucketCard } from "@/features/buckets/fixtures";
+import type { BucketCard } from "@/domain/bucket";
 import { SNOOZE_OPTIONS, type SnoozeOption } from "../personal-snooze";
 import { cn } from "@/lib/utils";
 import { PaceSegmentedControl } from "./PaceSegmentedControl";

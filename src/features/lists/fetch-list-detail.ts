@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { mapDbListRows, type DbListRow } from "./map-list-rows";
-import type { ListRow } from "./fixtures";
+import type { ListRow } from "@/domain/list";
 import { withReadDeadline } from "@/lib/read-request";
 
 const COLUMNS = "id,name,context,owner_profile_id,updated_at,description,cover_storage_path";

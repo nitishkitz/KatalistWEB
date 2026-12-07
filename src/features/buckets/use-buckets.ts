@@ -9,7 +9,7 @@ import { getBuckets } from "@/features/things/local-state";
 import { useLocalVersion } from "@/features/things/use-local-version";
 import { rpcCreateBucket, rpcDeleteBucket, rpcRenameBucket } from "@/features/things/rpc";
 import { fetchBuckets } from "./fetch-buckets";
-import type { BucketCard } from "./fixtures";
+import type { BucketCard } from "@/domain/bucket";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
 import { withReadDeadline } from "@/lib/read-request";
 

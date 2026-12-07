@@ -7,7 +7,7 @@ import { getBucketRefs } from "@/features/things/local-state";
 import { useLocalVersion } from "@/features/things/use-local-version";
 import { CourtFocusView } from "./CourtFocusView";
 import { CourtPreviewProvider, type CourtPreviewData } from "./CourtChipPreview";
-import type { BucketCard } from "@/features/buckets/fixtures";
+import type { BucketCard } from "@/domain/bucket";
 import { CourtLaneStack, type CourtLaneStackHandle } from "./CourtLaneStack";
 import type { CourtFocusSelection, FocusViewTabId } from "./court-stack-model";
 import type { CourtLaneId } from "./court-view-model";

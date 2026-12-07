@@ -21,7 +21,7 @@ import { AsyncState } from "@/components/katalist/AsyncState";
 import { supabase } from "@/integrations/supabase/client";
 import { rpcSetListCover, rpcSetListDescription } from "@/features/things/rpc";
 import { isPreviewMode } from "@/lib/session-mode";
-import { type ListRow } from "@/features/lists/fixtures";
+import type { ListRow } from "@/domain/list";
 import { useLocalVersion } from "@/features/things/use-local-version";
 import { useAppContext } from "@/features/context/use-app-context";
 import { useLists } from "@/features/lists/use-lists";

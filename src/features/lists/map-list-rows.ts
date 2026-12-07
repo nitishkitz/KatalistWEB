@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { callUngeneratedRpc } from "@/integrations/supabase/rpcs";
 import { fetchProfileIdentitiesByIds, matchAvatarByName } from "../people/directory";
 import { DEMO_ACTOR_BY_KEY } from "../demo/identities";
-import type { ListRow, ListMember } from "./fixtures";
+import type { ListRow, ListMember } from "@/domain/list";
 
 const COLORS = ["bg-violet-500", "bg-sky-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500"];
 

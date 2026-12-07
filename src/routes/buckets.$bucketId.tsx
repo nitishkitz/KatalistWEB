@@ -35,7 +35,7 @@ import { classifyAsyncError } from "@/lib/query-policy";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { laneOf, type Thing } from "@/domain/thing";
-import type { ListRow } from "@/features/lists/fixtures";
+import type { ListRow } from "@/domain/list";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Dialog,

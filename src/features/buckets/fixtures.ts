@@ -1,34 +1,5 @@
 import { ARJUN_BUCKETS } from "@/features/demo/arjun-workspace";
-
-export type BucketCard = {
-  id: string;
-  name: string;
-  description: string;
-  color: string;
-  pinned: boolean;
-  thingCount: number;
-  listCount: number;
-  progressCompleted?: number;
-  progressTotal?: number;
-  updatedAt: string;
-  ownerActorId?: string;
-  context: "work" | "home";
-  thingIds?: string[];
-  tags?: string[];
-  collaborators?: {
-    id: string;
-    name: string;
-    avatarUrl?: string | null;
-    initials: string;
-  }[];
-  previews: {
-    title: string;
-    kind: "thing" | "list";
-    state?: string;
-    thingId?: string;
-    listId?: string;
-  }[];
-};
+import type { BucketCard } from "@/domain/bucket";
 
 const baseBucketFixtures: BucketCard[] = [
   {

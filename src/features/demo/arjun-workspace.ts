@@ -10,8 +10,8 @@
  * Images live in public/demo/arjun and are shown as attachments only.
  */
 import type { Person, Thing, ThingFile } from "@/domain/thing";
-import type { BucketCard } from "@/features/buckets/fixtures";
-import type { ListMember, ListRole, ListRow } from "@/features/lists/fixtures";
+import type { BucketCard } from "@/domain/bucket";
+import type { ListMember, ListRole, ListRow } from "@/domain/list";
 import type { ChatAttachment } from "@/features/lists/use-list-messages";
 
 const HOUR = 3_600_000;

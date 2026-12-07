@@ -1,4 +1,4 @@
-import type { ListRole } from "@/features/lists/fixtures";
+import type { ListRole } from "@/domain/list";
 import type { Importance } from "@/domain/thing";
 import { CODE_ACTIVITY_LIMITS } from "./limits";
 

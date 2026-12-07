@@ -14,7 +14,7 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { NudgesSkeleton } from "@/components/katalist/ScreenSkeletons";
 import { AsyncState } from "@/components/katalist/AsyncState";
-import { type NudgeGroup } from "@/features/nudges/fixtures";
+import type { NudgeGroup } from "@/domain/nudge";
 import { useNudges } from "@/features/nudges/use-nudges";
 import { useCourt } from "@/features/court/use-court";
 import { useLists } from "@/features/lists/use-lists";

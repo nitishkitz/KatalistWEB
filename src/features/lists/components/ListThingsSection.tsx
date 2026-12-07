@@ -7,7 +7,7 @@ import { PDFViewer, type ThingFile } from "@/features/things/PDFViewer";
 import { ThingDetailContent } from "@/features/things/ThingDetailContent";
 import { formatCourtDue } from "@/features/court/court-view-model";
 import type { Thing } from "@/domain/thing";
-import type { ListRow } from "@/features/lists/fixtures";
+import type { ListRow } from "@/domain/list";
 import type { ListThingFilter } from "@/features/lists/use-list-things-filter";
 import { Shimmer } from "@/components/katalist/ScreenSkeletons";
 import { cn } from "@/lib/utils";

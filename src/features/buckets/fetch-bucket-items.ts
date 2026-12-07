@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Thing } from "@/domain/thing";
-import type { ListRow } from "@/features/lists/fixtures";
+import type { ListRow } from "@/domain/list";
 import { mapDbListRows, type DbListRow } from "@/features/lists/map-list-rows";
 import { mapDbThingRows, THING_OVERVIEW_COLUMNS, type DbThingRow } from "@/features/things/map-thing-rows";
 import { getActorId } from "@/features/people/actor-query";

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, Eye, Plus, Search, Users, X } from "lucide-react";
 import type { Person } from "@/domain/thing";
-import type { ListRow } from "@/features/lists/fixtures";
+import type { ListRow } from "@/domain/list";
 import { PersonAvatar } from "@/components/katalist/PersonAvatar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";

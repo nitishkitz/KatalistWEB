@@ -17,7 +17,7 @@ import {
 import { mapDbListRows, type DbListRow } from "./map-list-rows";
 import { fetchListDetail } from "./fetch-list-detail";
 import { getListDetailSeed } from "./list-detail-seed";
-import type { ListRow } from "./fixtures";
+import type { ListRow } from "@/domain/list";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
 import { withReadDeadline } from "@/lib/read-request";
 

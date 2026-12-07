@@ -4,7 +4,7 @@ import { callUngeneratedRpc } from "@/integrations/supabase/rpcs";
 import { mapDbThingRows, THING_OVERVIEW_COLUMNS, type DbThingRow } from "@/features/things/map-thing-rows";
 import { getActorId } from "@/features/people/actor-query";
 import { mapDbListRows, type DbListRow } from "@/features/lists/map-list-rows";
-import type { BucketCard } from "./fixtures";
+import type { BucketCard } from "@/domain/bucket";
 import { withReadDeadline } from "@/lib/read-request";
 
 const COLORS = ["bg-violet-500", "bg-sky-500", "bg-emerald-500", "bg-amber-500", "bg-rose-500"];

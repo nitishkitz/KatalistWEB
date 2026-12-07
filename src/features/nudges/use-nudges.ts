@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCourt } from "@/features/court/use-court";
 import { isActiveThing, theirStateFor, type Thing } from "@/domain/thing";
 import { getThingCapabilities } from "@/domain/capabilities";
-import type { NudgeGroup, NudgeRow, RecentNudge } from "./fixtures";
+import type { NudgeGroup, NudgeRow, RecentNudge } from "@/domain/nudge";
 import { isRecentlyNudged, canNudge as demoCanNudge } from "@/features/things/local-state";
 import { useLocalVersion } from "@/features/things/use-local-version";
 import { supabase } from "@/integrations/supabase/client";

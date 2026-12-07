@@ -1,5 +1,5 @@
 import type { Thing } from "./thing";
-import type { ListRole } from "../features/lists/fixtures";
+import type { ListRole } from "./list";
 
 export function getListCapabilities(input: {
   currentProfileId?: string | null;

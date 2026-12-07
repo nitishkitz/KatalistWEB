@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import type { ListMember, ListRole, ListRow } from "@/features/lists/fixtures";
+import type { ListMember, ListRole, ListRow } from "@/domain/list";
 
 export type MemberRoleFilter = "all" | ListRole;
 

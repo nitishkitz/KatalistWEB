@@ -38,7 +38,7 @@ import { ListChatPanel } from "@/features/lists/ListChatPanel";
 import { ListInviteDialog, type ListInviteRole } from "@/features/lists/components/ListInviteDialog";
 import { ListMembersSection, type MemberRoleFilter } from "@/features/lists/components/ListMembersSection";
 import { ListThingsSection, type ListLaneId } from "@/features/lists/components/ListThingsSection";
-import type { ListMember } from "@/features/lists/fixtures";
+import type { ListMember } from "@/domain/list";
 import { domainErrorMessage, extractErrorMessage } from "@/lib/domain-error";
 import { classifyAsyncError } from "@/lib/query-policy";
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";

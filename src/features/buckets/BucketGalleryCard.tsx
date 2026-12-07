@@ -1,6 +1,6 @@
 import { PersonAvatar } from "@/components/katalist/PersonAvatar";
 import { cn } from "@/lib/utils";
-import type { BucketCard } from "./fixtures";
+import type { BucketCard } from "@/domain/bucket";
 import bucketArt1 from "@/assets/buckets/bucket-1.png";
 import bucketArt2 from "@/assets/buckets/bucket-2.png";
 import bucketArt3 from "@/assets/buckets/bucket-3.png";

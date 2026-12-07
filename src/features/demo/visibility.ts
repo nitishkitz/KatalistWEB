@@ -1,5 +1,5 @@
 import type { Thing } from "@/domain/thing";
-import type { ListRow } from "@/features/lists/fixtures";
+import type { ListRow } from "@/domain/list";
 
 /** Demo visibility: Owner, current Assignee, or eligible List access. Creator is provenance only. */
 export function canDemoActorViewThing(thing: Thing, actorId: string, lists: ListRow[]): boolean {

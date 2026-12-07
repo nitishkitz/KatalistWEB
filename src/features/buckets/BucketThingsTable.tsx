@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Thing } from "@/domain/thing";
-import type { ListRow } from "@/features/lists/fixtures";
+import type { ListRow } from "@/domain/list";
 import { useListThings } from "@/features/lists/use-list-things";
 import { cn } from "@/lib/utils";
 import type { BucketItem } from "./fetch-bucket-items";
