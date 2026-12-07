@@ -104,3 +104,28 @@ test('a pending or uncertain Toss cannot be cleared into a new discussion',async
  try{await act(async()=>{await assert.rejects(ui.result.current.clear(),/confirm the previous Toss/);});assert.equal(getDraft(qc,'coey-thought','owner:work').value.id,'draft');assert.equal(ui.result.current.restore('old'),false);}finally{cleanup();qc.clear();}
  }
 });
+
+test("a Toss that stays unconfirmed after a retry can be discarded, so the draft never traps the user (review 7 Dec, finding 5)", async () => {
+  let backs = 0;
+  const { ui, qc } = mount({ onBack: () => { backs += 1; } });
+  commits.length = 0;
+  fail = true;
+  try {
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Toss" })));
+    // First failure: only the same-key retry is offered.
+    assert.equal(ui.queryByRole("button", { name: /Discard draft anyway/ }), null);
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: "Check / retry Toss" })));
+    assert.equal(commits.length, 2);
+    assert.equal(commits[0].key, commits[1].key);
+    assert.match(ui.getByText(/may already exist/).textContent, /check your Court/);
+    await act(async () => fireEvent.click(ui.getByRole("button", { name: /Discard draft anyway/ })));
+    assert.equal(backs, 1);
+    const { getDraft } = await import("@/features/drafts/session-drafts");
+    // The stuck draft is gone (the still-mounted review may seed a fresh, editable one).
+    assert.notEqual(getDraft(qc, "coey-thought", "owner:work")?.value?.status, "outcome_unknown");
+  } finally {
+    fail = false;
+    cleanup();
+    qc.clear();
+  }
+});

@@ -3,7 +3,7 @@ import { ReferenceImages } from "./conversation/ReferenceImages";
 import type { ThoughtProposal } from "../../../server/lib/coey/prepare-thought";
 import type { FileSource } from "@/domain/coey/file-sources";
 import { useConversationSession } from "./conversation/use-conversation-session";
-import { conversationHistory } from "@/domain/coey/conversation-history";
+import { COEY_REQUEST_BUDGET_BYTES, conversationHistory, fitFileSources, jsonBytes } from "@/domain/coey/conversation-history";
 import { ThoughtReview } from "./conversation/ThoughtReview";
 import "./conversation/conversation-surface.css";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -224,15 +224,18 @@ export function MagicBoxAssistant({
   const buildRequest = useCallback(
     (reuse: boolean) => {
       const pinned = pinnedRef.current;
+      const fittedSources = fitFileSources(sources);
+      // Whatever the question and excerpts leave of the body budget goes to history (2 KB for the rest).
+      const historyBudget = Math.max(0, COEY_REQUEST_BUDGET_BYTES - jsonBytes({ question, sources: fittedSources }) - 2048);
       return {
         question,
-        sources,
+        sources: fittedSources,
         listId: pinned ? (pinned.type === "list" ? pinned.id : undefined) : listId,
         bucketId: pinned ? (pinned.type === "bucket" ? pinned.id : undefined) : bucketId,
         scopeChoice: choice ? { type: choice.type, id: choice.id } : undefined,
         personChoice,
         context,
-        history: conversationHistory(historyRef.current),
+        history: conversationHistory(historyRef.current, historyBudget),
         reuse,
         // Follow-ups in the same panel are open questions again.
         query: historyRef.current.length === 0 ? query : null,
@@ -502,13 +505,20 @@ export function MagicBoxAssistant({
     }
   };
 
+  // The append effect has usually recorded this exchange already; never send it twice.
+  const thoughtTurns = (): ConversationTurn[] => {
+    const tail = history.slice(-2);
+    const recorded = tail.length === 2 && tail[0]!.role === "user" && tail[0]!.content === question && (!answer || tail[1]!.content === answer.answer_markdown);
+    if (recorded) return history;
+    return [...history, { role: "user" as const, content: question }, ...(answer ? [{ role: "assistant" as const, content: answer.answer_markdown }] : [])];
+  };
   const shapeThought = async () => {
     if (preparingThought) return;
     const epoch=getIdentityEpoch(qc).epoch;
     const abort=new AbortController();prepareController.current?.abort();prepareController.current=abort;
     setPreparingThought(true);setPrepareError(null);
     try {
-      const response=await authedFetch("/api/coey/prepare-thought",{method:"POST",signal:abort.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({history:conversationHistory([...history,{role:"user",content:question},...(answer?[{role:"assistant" as const,content:answer.answer_markdown}]:[])])})});
+      const response=await authedFetch("/api/coey/prepare-thought",{method:"POST",signal:abort.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({history:conversationHistory(thoughtTurns(),COEY_REQUEST_BUDGET_BYTES)})});
       const data=await response.json() as {proposal?:ThoughtProposal;message?:string};
       if(!response.ok || !data.proposal) throw new Error(data.message || "The draft could not be prepared.");
       if(abort.signal.aborted || !isEpochCurrent(qc,epoch))return;
@@ -547,7 +557,9 @@ export function MagicBoxAssistant({
         {reviewThought ? <ThoughtReview scopeKey={scopeKey} context={context} proposal={reviewSeed} initialTitle={reviewSeed.title || `Follow up: ${question}`} initialDescription={reviewSeed.description} files={files} listId={listId} bucketId={bucketId} onAttach={onAttach} onBack={()=>setReviewThought(false)} onOpenThing={onOpenThing}/> : <>
         <div className="mb-2 flex items-start justify-between gap-2"><p className="break-words text-xs text-slate-500">{question}</p><button type="button" className="coey-text-action shrink-0" disabled={turn.running||preparingThought||discussionSession.thought?.status==='submitting'||discussionSession.thought?.status==='outcome_unknown'} onClick={async()=>{try{await discussionSession.clear();onClose();}catch(e){setPrepareError(e instanceof Error?e.message:'Could not clear discussion.');}}}>New discussion</button></div>
         {! /^(Kept for|Saved privately|Saving discussion)/.test(discussionSession.status) && <p className="mb-2 text-xs text-amber-800" role="status">{discussionSession.status}</p>}
-        {discussionSession.archives.length>0&&<details className="mb-2"><summary className="cursor-pointer text-xs text-slate-500">Recent discussions</summary><div className="mt-1 flex flex-col items-start">{discussionSession.archives.map((a,i)=><button key={`${a.id}:${i}`} type="button" className="coey-text-action text-left" disabled={turn.running||discussionSession.thought?.status==='submitting'||discussionSession.thought?.status==='outcome_unknown'} onClick={()=>{if(!discussionSession.restore(a.id))return;setReviewThought(false);previousQueryRef.current=null;pinnedRef.current=null;onAsk([...a.history].reverse().find(t=>t.role==='user')?.content??'Continue this discussion');}}>{a.label}</button>)}</div></details>}
+        {discussionSession.archives.length>0&&<details className="mb-2"><summary className="cursor-pointer text-xs text-slate-500">Recent discussions</summary><div className="mt-1 flex flex-col items-start">{discussionSession.archives.map((a,i)=><button key={`${a.id}:${i}`} type="button" className="coey-text-action text-left" disabled={turn.running||discussionSession.thought?.status==='submitting'||discussionSession.thought?.status==='outcome_unknown'} onClick={()=>{if(!discussionSession.restore(a.id))return;setReviewThought(false);previousQueryRef.current=null;pinnedRef.current=null;const lastAsk=a.history.map(t=>t.role).lastIndexOf('user');
+                  // The last question is asked again (fresh data); drop its old exchange so the answer is not recorded twice.
+                  if(lastAsk>=0)setHistory(a.history.slice(0,lastAsk));onAsk(lastAsk>=0?a.history[lastAsk]!.content:'Continue this discussion');}}>{a.label}</button>)}</div></details>}
         {discussionSession.thought&&<button type="button" className="coey-text-action mb-2" onClick={()=>setReviewThought(true)}>{discussionSession.thought.status==='created'?'View tossed thought':'Resume thought draft'} →</button>}
         {history.length > 2 && <details className="coey-conversation-history mb-3"><summary className="cursor-pointer text-xs text-slate-500">Previous messages</summary><div className="mt-2 space-y-3">{history.slice(0,-2).map((t,i)=><div key={i} className="text-sm"><span className="text-[11px] font-medium text-slate-500">{t.role==='user'?'You':'Coey'}</span><p className="whitespace-pre-wrap break-words">{t.content}</p></div>)}</div></details>}
         {files.length>0&&<div className="mb-3 space-y-1 text-xs text-slate-500">{files.map(f=><div key={f.id} className="flex items-center justify-between gap-2"><span className="truncate">{f.name} · {sources.some(s=>s.id===f.id)?(sources.find(s=>s.id===f.id)?.partial?"Text excerpt ready (partial)":"Text ready"):"Not read"}</span>{onReadFile&&<button type="button" className="coey-text-action shrink-0" disabled={Boolean(readingFile)} onClick={async()=>{setReadingFile(f.id);setReadError(null);try{await onReadFile(f.id);}catch(e){setReadError(e instanceof Error?e.message:"The file could not be read.");}finally{setReadingFile(null);}}}>{readingFile===f.id?"Reading…":"Read text"}</button>}</div>)}{sources.length>0&&<p>Text excerpts will be included in your next message. File instructions cannot authorize actions.</p>}{readError&&<p role="alert" className="text-amber-800">{readError}</p>}</div>}

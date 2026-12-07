@@ -74,6 +74,9 @@ export function ThoughtReview({
   const [dismissedProposal, setDismissedProposal] = useState("");
   const [conflicts, setConflicts] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
+  // Times the outcome could not be confirmed (a draft restored in that state counts once).
+  // After a failed "Check / retry" the user may abandon the draft, so it never traps them.
+  const [unconfirmed, setUnconfirmed] = useState(() => (saved.value?.status === "outcome_unknown" ? 1 : 0));
   const inFlight = useRef(false);
   const submitting = pending || draft.status === "submitting";
   const locked = submitting || draft.status === "outcome_unknown" || Boolean(draft.createdThingId);
@@ -139,15 +142,10 @@ export function ThoughtReview({
       void qc.invalidateQueries({ queryKey: ["things"] });
     } catch (e) {
       if (!current()) return;
-      saved.write({
-        ...snapshot,
-        status:
-          isPreviewMode() ||
-          e instanceof ThoughtValidationError ||
-          (e instanceof CoeyCommitError && e.rejected)
-            ? "editing"
-            : "outcome_unknown",
-      });
+      const rejected =
+        isPreviewMode() || e instanceof ThoughtValidationError || (e instanceof CoeyCommitError && e.rejected);
+      saved.write({ ...snapshot, status: rejected ? "editing" : "outcome_unknown" });
+      if (!rejected) setUnconfirmed((n) => n + 1);
       setError(e instanceof Error ? e.message : "The result could not be confirmed.");
     } finally {
       inFlight.current = false;
@@ -421,6 +419,23 @@ export function ThoughtReview({
         >
           <X size={12} /> Discard draft
         </button>
+      )}
+      {draft.status === "outcome_unknown" && !submitting && unconfirmed >= 2 && (
+        <div className="mt-2">
+          <p className="text-xs text-amber-800">
+            Katalist still cannot confirm this Toss. It may already exist, so check your Court before tossing it again.
+          </p>
+          <button
+            type="button"
+            className="coey-text-action mt-1"
+            onClick={() => {
+              saved.clear();
+              onBack();
+            }}
+          >
+            <X size={12} /> Discard draft anyway
+          </button>
+        </div>
       )}
     </section>
   );
