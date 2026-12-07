@@ -123,14 +123,34 @@ export function claimsDone(answer: string): boolean {
   return /^\W*(done|all set)\b|\bI(?:'ve| have| just)? (moved|nudged|sorted|snoozed|caught|reassigned|sent|promised|commented|marked|booked|paid|created|assigned|uploaded|generated)\b/im.test(answer);
 }
 
-const OTHER_PERSON_LOAD = /\b\d+\s+(?:things?|tasks?|items?)\b|\b(?:average|usually takes|responds in|faster than|slower than)\b/i;
+const PRIVACY_ISSUE = "Do not state how many Things another person has, how long they take or how fast they respond, and do not compare people. Speak only about the Things the user shares with them.";
 
-/** True when the draft names someone other than the viewer and states their workload, speed or a comparison (PRIV-004). */
+/** Speed claims and comparisons about people. A figure about how fast someone works is never shown (PRIV-004). */
+const OTHER_PERSON_SPEED = /\b(?:on average|average|usually takes?|typically takes?|responds? in|replies in|response time|faster than|slower than)\b/i;
+/** A count the draft hands to a person as their own load ("Ravi has 7 tasks"), as opposed to Things the viewer shares with them. */
+const SHARED_COUNT_TAIL = "(?!\\s+(?:of\\s+yours?|from\\s+you|with\\s+you|that\\s+you|you\\s+(?:sent|gave|share|tossed)))";
+
+/** True when the draft states a load or speed figure about someone other than the viewer (decisions PRIV-004, T-26).
+ *  A count of the Things the viewer shares with that person ("3 Things with Ravi") is not a load figure. */
 export function revealsOtherPerson(answer: string, others: string[]): boolean {
-  if (!OTHER_PERSON_LOAD.test(answer)) return false;
-  const text = fold(answer);
-  const mentions = (word: string) => word.length > 2 && new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(text);
-  return others.some((n) => { const full = fold(n); return mentions(full) || mentions(full.split(" ")[0] ?? ""); });
+  const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const sentences = answer.split(/(?<=[.!?\n])/).map((x) => fold(x)).filter(Boolean);
+  const subjects = others.flatMap((n) => { const full = fold(n); return [full, full.split(" ")[0] ?? ""]; }).filter((w) => w.length > 2);
+  return sentences.some((sentence) => subjects.some((w) => {
+    const who = `\\b${escape(w)}(?:\\s+s)?`;
+    if (!new RegExp(who).test(sentence)) return false;
+    if (OTHER_PERSON_SPEED.test(sentence)) return true;
+    const count = `\\b\\d+\\s+(?:open\\s+|active\\s+|other\\s+)?(?:things?|tasks?|items?)\\b${SHARED_COUNT_TAIL}`;
+    return [
+      // "Ravi has 7 things", "Ravi is handling 7 tasks"
+      new RegExp(`${who}\\s+(?:currently\\s+|already\\s+)?(?:has|have|holds?|owns?|is\\s+(?:handling|carrying|juggling|holding|working\\s+on))\\b[^.]{0,60}?${count}`),
+      // "7 tasks on Ravi's plate"
+      new RegExp(`${count}[^.]{0,40}?\\b(?:on|in)\\s+${who}\\s+(?:plate|list|queue|desk|workload)`),
+      // "Ravi's workload", "Ravi is overloaded", "Ravi has the most things"
+      new RegExp(`${who}\\s+(?:workload|load|plate|queue|backlog)\\b`),
+      new RegExp(`${who}\\b[^.]{0,40}\\b(?:busiest|overloaded|swamped|overworked|most\\s+(?:things|tasks)|fewest\\s+(?:things|tasks)|more\\s+(?:things|tasks)\\s+than|fewer\\s+(?:things|tasks)\\s+than)\\b`),
+    ].some((re) => re.test(sentence));
+  }));
 }
 
 export function blames(answer: string, names: string[]): boolean {
@@ -257,7 +277,7 @@ export async function runAgent(
     const out: string[] = [];
     if (extra.length) out.push(`These numbers were not in any tool result: ${extra.join(", ")}. Use only numbers from the tool results.`);
     if (blames(answer!, names)) out.push("Do not make a person the subject of a failure; speak about the Thing and whose court it is in.");
-    if (revealsOtherPerson(answer!, [...names, ...personArgs])) out.push("Do not state how many Things another person has, how long they take or how fast they respond, and do not compare people. Speak only about the Things the user shares with them.");
+    if (revealsOtherPerson(answer!, [...names, ...personArgs])) out.push(PRIVACY_ISSUE);
     // Any Thing a tool returned (rows, history, comments) or an earlier answer named.
     const readText = fold(`${toolTexts.join(" ")} ${earlier}`);
     const knownTitles = ws.things.map((t) => t.title).filter((title) => title.length > 2 && readText.includes(fold(title)));
@@ -275,8 +295,20 @@ export async function runAgent(
   let issues = validationIssues();
   deps.debug?.("draft", { answer, issues });
   if (issues.length) {
-    const msg = await chat(deps, [...messages, { role: "assistant", content: answer }, { role: "user", content: `Rewrite your answer. ${issues.join(" ")}` }], signal, false);
-    answer = strip(msg.content ?? "") || answer;
+    let rewritten: string | null = null;
+    try {
+      const msg = await chat(deps, [...messages, { role: "assistant", content: answer }, { role: "user", content: `Rewrite your answer. ${issues.join(" ")}` }], signal, false);
+      rewritten = strip(msg.content ?? "") || answer;
+    } catch (error) {
+      // Only the privacy check is answered without the model: its replacement is the standard answer, never an empty one (T-26).
+      if (signal.aborted || !issues.every((i) => i === PRIVACY_ISSUE)) throw error;
+    }
+    if (rewritten === null) {
+      const who = [...new Set([...personArgs, ...names.filter((n) => fold(answer!).includes(fold(n)))].map((n) => n.split(" ")[0]!))];
+      answer = who.length ? `Here are the Things you share with ${who.join(" and ")}.` : "Here are the shared Things I found.";
+    } else {
+      answer = rewritten;
+    }
     issues = validationIssues();
     deps.debug?.("rewrite", { answer, issues });
     if (issues.length) {
