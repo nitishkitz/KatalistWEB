@@ -1,12 +1,17 @@
 import { findReferenceImages, parseReferenceImages, type ReferenceImage } from "./reference-images";
 const EMPEROR_SOURCE = "https://www.kunaicho.go.jp/en/learn/about/history/history01.html";
+const OFFICE = String.raw`(?:president|prime minister|emperor|empress|monarch|king|queen|head of state|head of government|ceo|chief executive)`;
+/**
+ * "Who is the (current) <office> of <place or organisation>?" and "current <office> of <X>".
+ * The office must be followed by "of"/"for", so work questions that merely mention an office
+ * ("who is handling the CEO deck?", "current status of the CEO visit prep") are not hijacked.
+ */
+const LEADERSHIP_QUESTION = new RegExp(
+  String.raw`\b(?:who(?:'s|’s| is| was)\s+(?:the\s+)?(?:current\s+|present\s+|new\s+)?|(?:the\s+)?current\s+)${OFFICE}\s+(?:of|for)\s+\S`,
+  "i",
+);
 export function isCurrentLeadershipQuestion(question: string): boolean {
-  return (
-    /\b(?:who is|who's|current)\b/i.test(question) &&
-    /\b(?:president|prime minister|emperor|monarch|head of state|head of government|ceo)\b/i.test(
-      question,
-    )
-  );
+  return LEADERSHIP_QUESTION.test(question);
 }
 export function emperorNameFromOfficialHtml(html: string): string | null {
   for (const m of html.matchAll(/<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/gi)) {

@@ -231,7 +231,6 @@ export function MagicBox({
   const plan = composer.plan;
   // An instruction about a Thing the person already has goes to Coey, not into a new Thing.
   const commandToCoey = !isPreviewMode() && isCoeyCommand(value, courtTitles(qc));
-  const readsAsQuestion = plan?.court.kind === "answer" || commandToCoey || isResearchRequest(value);
 
   // Completion may arrive after the user starts their next capture in this
   // same destination. A successful old request must never erase newer edits.
@@ -251,6 +250,10 @@ export function MagicBox({
     [composer.ctx.candidates],
   );
   void extraPeople;
+  // Everyone the composer can toss to (connected or not): naming one keeps the line a Toss.
+  const knownNames = useMemo(() => composer.ctx.candidates.map((c) => c.name), [composer.ctx.candidates]);
+  const researchRequest = isResearchRequest(value, knownNames);
+  const readsAsQuestion = plan?.court.kind === "answer" || commandToCoey || researchRequest;
   const { lists } = useLists();
   const { buckets } = useBuckets();
 
@@ -640,7 +643,7 @@ export function MagicBox({
 
   const mutation = useMutation({
     mutationFn: async (input: { privateCapture?: boolean; selections?: ComposerSelections; calculationNote?: string } = {}): Promise<SendResult> => {
-      if ((assistantQuestion || isResearchRequest(value)) && !input.privateCapture && !input.calculationNote) return { kind: "ask", question: value.trim(), query: null };
+      if ((assistantQuestion || researchRequest) && !input.privateCapture && !input.calculationNote) return { kind: "ask", question: value.trim(), query: null };
       const files = attachedFiles.length > 0 ? attachedFiles : undefined;
       // Live saves upload real attachments after the Thing exists; only files whose
       // original is gone (a restored draft) fall back to the inline file list.
@@ -1324,6 +1327,8 @@ export function MagicBox({
             ref={inputRef}
             rows={1}
             value={value}
+            // Coey follow-ups are capped at 800 characters by /api/assistant/stream.
+            maxLength={assistantQuestion ? 800 : undefined}
             onPaste={handlePaste}
             onBeforeInput={(e) => {
               if (!suppressPasteTextRef.current) return;

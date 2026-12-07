@@ -10,8 +10,29 @@ test('only explicit public-photo requests auto-search, private task photos do no
  assert.equal(referenceImageQuery('What is Bengaluru?'),null);
 });
 
-test('implicit public visual requests auto-load images without intercepting private/task/live-data requests',()=>{
- assert.equal(referenceImageQuery('show me plant photosynthesis'),'plant photosynthesis');
- assert.equal(isResearchRequest('show me plant photosynthesis'),true);
+test('free "show me X" text never triggers an automatic public image lookup (privacy)',()=>{
+ for(const q of ['show me plant photosynthesis','show me Ramesh salary slip','show me what Ravi sent','Show me the Q3 budget'])assert.equal(referenceImageQuery(q),null,q);
  for(const q of ['show me pending tasks','show me flights from Hyderabad','show me my files','show me overdue'])assert.equal(referenceImageQuery(q),null,q);
+ assert.equal(referenceImageQuery('Show me pictures of the Taj Mahal'),'the Taj Mahal');
+});
+
+test('delegated flight or photo work stays a Toss (review 7 Dec, finding 1)',()=>{
+ const people=['Rohit Verma','Priya Sharma','Sudheer'];
+ for(const q of [
+  'Check flights for the Pune visit with @Rohit by Friday',
+  'Find flight options Hyd to Dubai for Priya\'s trip',
+  'check flights to Goa by tomorrow',
+  'Compare flight tickets and assign to Sudheer',
+  'Get photos of the venue by 5pm',
+ ])assert.equal(isResearchRequest(q,people),false,q);
+ // Without a known person, a possessive name alone is not a delegation cue.
+ assert.equal(isResearchRequest('Find flight options Hyd to Dubai for Priya\'s trip'),true);
+ // Plain research still opens a discussion.
+ for(const q of ['check flights from hyd to bengaluru','compare flight tickets','Show me photos of Japan'])assert.equal(isResearchRequest(q,people),true,q);
+});
+
+test('known-person matching uses whole words only',()=>{
+ assert.equal(isResearchRequest('check flights to Rome',['Ro']),true);
+ assert.equal(isResearchRequest('check flights to Rome',['Rom']),true);
+ assert.equal(isResearchRequest('check flights for Rohit',['Rohit Verma']),false);
 });

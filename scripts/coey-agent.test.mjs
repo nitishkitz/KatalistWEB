@@ -251,8 +251,10 @@ test('explicit reference-photo requests cannot produce contradictory model capab
  assert.equal(calls,0);assert.match(answer.answer_markdown,/image panel/);assert.doesNotMatch(answer.answer_markdown,/can't pull|cannot retrieve|images loaded/i);assert.deepEqual(answer.actions,[]);
 });
 
-test('implicit visual explanations cannot fall through to a contradictory no-image-tool answer',async()=>{
+// Only explicit photo requests open the image panel now (free "show me X" text never leaves the app,
+// review 7 Dec finding 2); when the panel opens, the answer must not deny showing images.
+test('explicit photo requests cannot fall through to a contradictory no-image-tool answer',async()=>{
  const {fetchImpl}=sarvam([{content:"I don't have a tool to fetch or display live images."},{content:"I cannot display photos."}]);
- const answer=await runAgent({question:'show me plant photosynthesis',history:[],mode:'work'},{client:null,userId:'me',apiKey:'k',model:'m',fetchImpl,workspace:workspace()},()=>{},new AbortController().signal);
+ const answer=await runAgent({question:'show me photos of plant photosynthesis',history:[],mode:'work'},{client:null,userId:'me',apiKey:'k',model:'m',fetchImpl,workspace:workspace()},()=>{},new AbortController().signal);
  assert.ok(answer);assert.doesNotMatch(answer.answer_markdown,/don't have|cannot display|reference images control/i);
 });

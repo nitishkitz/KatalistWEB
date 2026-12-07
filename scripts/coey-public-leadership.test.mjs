@@ -17,3 +17,8 @@ test('a changed official page or unavailable portrait never yields an invented p
  assert.match(r.text,/Naruhito/);assert.deepEqual(r.images,[]);
  const unsupported=await verifiedLeadershipAnswer('Who is the president of Exampleland?',new AbortController().signal,async()=>{throw new Error('No unconfigured external lookup');});assert.match(unsupported.text,/can’t verify/);
 });
+
+test('work questions that mention an office are not treated as leadership lookups (review 7 Dec, finding 3)',()=>{
+ for(const q of ['who is handling the CEO deck?','current status of the CEO visit prep','Who is presenting to the president tomorrow?','who\'s on the CEO review list'])assert.equal(isCurrentLeadershipQuestion(q),false,q);
+ for(const q of ['Who is the president of Japan?','who\'s the current prime minister of India','Who is the CEO of Infosys?','current emperor of Japan'])assert.equal(isCurrentLeadershipQuestion(q),true,q);
+});
