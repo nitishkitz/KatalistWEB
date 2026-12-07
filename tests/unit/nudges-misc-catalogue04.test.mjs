@@ -23,7 +23,9 @@ let previewMode = false;
 let courtState;
 let nudgeable = { data: [], error: null };
 let history = { data: [], error: null };
-let nudgeRpc = () => Promise.resolve({ data: { id: "nudge-1" }, error: null });
+// The nudge_thing_v2 answer for a tap that was sent now (decision T-8).
+const SENT_ANSWER = { status: "sent", nudge_id: "nudge-1", holder_first_name: "Ravi" };
+let nudgeRpc = () => Promise.resolve({ data: SENT_ANSWER, error: null });
 const rpcCalls = [];
 const toasts = [];
 let fetches = [];
@@ -126,7 +128,7 @@ function resetWorld(things = []) {
   courtState = { isLoading: false, hasFetchedOnce: true, error: null, preview: false, theirs: things, all: things, myActorId: ME, refetch: () => {} };
   nudgeable = { data: things.map((t) => ({ thing_id: t.id, reason: "waiting_on_catch" })), error: null };
   history = { data: [], error: null };
-  nudgeRpc = () => Promise.resolve({ data: { id: "nudge-1" }, error: null });
+  nudgeRpc = () => Promise.resolve({ data: SENT_ANSWER, error: null });
   rpcCalls.length = 0;
   toasts.length = 0;
   fetches = [];
@@ -150,7 +152,7 @@ async function mountNudgesPage() {
 test("NUDGE-014: while one nudge is in flight, other Nudge buttons do nothing; success toasts and invalidates nudges, nudge-history, thing, thing-activity and notifications", async () => {
   resetWorld([thing(T1, "Price list"), thing(T2, "GST file")]);
   let release;
-  nudgeRpc = () => new Promise((r) => { release = () => r({ data: { id: "nudge-1" }, error: null }); });
+  nudgeRpc = () => new Promise((r) => { release = () => r({ data: SENT_ANSWER, error: null }); });
   const { ui, invalidated, done } = await mountNudgesPage();
   try {
     const buttons = await ui.findAllByRole("button", { name: "Nudge" });
@@ -237,7 +239,7 @@ test("NUDGE-037 (web): a successful nudge_thing fires POST /api/nudges/notify {t
 test("NUDGE-037 (web): a notify call that answers 500 never fails the nudge; a refused nudge sends no notify", async () => {
   resetWorld();
   respond = () => json(500, { message: "push failed" });
-  assert.deepEqual(await rpcNudgeThing(T1), { id: "nudge-1" });
+  assert.equal((await rpcNudgeThing(T1)).status, "sent");
   fetches = [];
   respond = null;
   nudgeRpc = () => Promise.resolve({ data: null, error: { message: "nudged recently" } });
@@ -245,10 +247,17 @@ test("NUDGE-037 (web): a notify call that answers 500 never fails the nudge; a r
   assert.deepEqual(fetches, [], "a notify call was made for a refused nudge");
 });
 
+test("NUDGE-037 (web): a queued tap (second tap, or outside the holder's hours) returns the queued shape and sends no notify", async () => {
+  resetWorld();
+  nudgeRpc = () => Promise.resolve({ data: { status: "queued", reason: "second_tap", deliver_at: "2026-12-09T03:30:00Z", holder_first_name: "Ravi" }, error: null });
+  assert.deepEqual(await rpcNudgeThing(T1), { status: "queued", reason: "second_tap", holderFirstName: "Ravi", deliverAt: "2026-12-09T03:30:00Z" });
+  assert.deepEqual(fetches, [], "a notify call was made for a queued tap");
+});
+
 test("NUDGE-037 (web): a notify call that cannot reach the network is swallowed: the nudge resolves and no unhandled rejection escapes", async () => {
   resetWorld();
   respond = () => Promise.reject(new TypeError("Failed to fetch"));
-  assert.deepEqual(await rpcNudgeThing(T1), { id: "nudge-1" });
+  assert.equal((await rpcNudgeThing(T1)).status, "sent");
   // An escaped rejection from the best-effort push fails this test through the runner's unhandledRejection hook.
   await new Promise((r) => setTimeout(r, 20));
 });
