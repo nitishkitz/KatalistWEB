@@ -1,6 +1,6 @@
 # Pending Supabase migrations
 
-**Last updated:** 7 December 2026, from the code review follow-up.
+**Last updated:** 8 December 2026, with the security and Coey batch added below.
 
 This ledger tracks migrations that exist in the repository but have not been applied everywhere. The Supabase migration history (`supabase migration list`) is unreliable for this project because local and remote history diverged. Apply files one at a time and record each result here.
 
@@ -55,3 +55,23 @@ Afterwards, run the database tests locally. They replay every migration into PGl
 ```sh
 node --experimental-strip-types --experimental-test-module-mocks --experimental-loader ./scripts/alias-loader.mjs --test tests/unit/review-2d-sql.test.mjs
 ```
+
+## 8 Dec 2026 security and Coey batch
+
+None of these files has been applied to any database. They were written and replayed only in the local PGlite harness. Apply each file with `supabase db query --linked --file <path>`, one at a time, in the order below, after approval, and **never** with `supabase db push` (the local and remote history diverged, so `db push` fails). Run the "Check after" query for a file before moving to the next one, and record the result in the table at the top of this runbook. Production needs its own approval.
+
+The four October files that this batch sits on top of (`20261014120000`, `20261014140000`, `20261014160000`, `20261016120000`) were made re-runnable on 8 Dec, so applying them again on a database that already has them is safe.
+
+| # | File | What it changes | Check after (read-only) |
+|---|---|---|---|
+| 1 | `20261208100000_storage_access.sql` | Bucket size and type limits. Storage policies that tie List files to List membership. Path checks on chat attachments and Hub files. Chat posting limited to writers. `post_list_system_event`. Cover checks on `set_list_cover` and `create_list`. | `SELECT count(*) FROM storage.buckets WHERE file_size_limit IS NOT NULL` is at least 8 and includes `avatars`, `profile-covers`, `list-covers`, `design-covers`, `list-chat`, `hub-files`, `thing-attachments` and `bucket-note-files`. `SELECT policyname FROM pg_policies WHERE schemaname = 'storage' AND policyname LIKE 'kt %'` lists the new policies. |
+| 2 | `20261208110000_identity_membership.sql` | Profile identity guard (phone and email only through sign-in). Sign-up no longer lets a number from user metadata displace another profile. `add_list_member` needs a connection. A List's kind cannot change. | `SELECT tgname FROM pg_trigger WHERE tgname = 'trg_profiles_identity_guard'` returns one row. |
+| 3 | `20261208115900_activity_event_reopened.sql` | Adds the `reopened` activity event. Must be applied on its own, before file 4. | `SELECT enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname = 'activity_event' AND enumlabel = 'reopened'` returns one row. |
+| 4 | `20261208120000_permissions_and_nudges.sql` | Null-safe permission checks in seven RPCs. A working Reopen. Directory and identity privacy. Deleted comment text is blanked. `nudge_thing_v2`, `nudge_queue` and the delivery job (one manual nudge per Thing per day, a second queued). | `SELECT jobname FROM cron.job` includes `katalist-queued-nudges` (only where pg_cron is installed). `SELECT to_regclass('public.nudge_queue')` is not null. |
+| 5 | `20261208130000_coey_trust.sql` | Quiet hours use the holder's time zone with a safe fallback. Morning briefs run hourly in each person's morning. Follow-up budget counts pushes only. Schedules visible only to sender and holder. | `SELECT jobname FROM cron.job` includes `katalist-morning-briefs`. `SELECT policyname FROM pg_policies WHERE tablename = 'thing_schedules'` includes `schedules for sender and holder`. |
+| 6 | `20261208130100_daily_backstop_guard.sql` | The daily 14:00 UTC run does nothing while the `katalist-morning-briefs` job is active, so it no longer sends evening briefs. Apply after file 5. | Run only on a database where pg_cron is installed: `SELECT public.run_daily_maintenance()` as the service role returns 0 while `katalist-morning-briefs` is scheduled. |
+| 7 | `20261208140000_coey_decisions.sql` | Written in B8. A holder cannot lower a sender-Urgent Thing to Next or Later (`promise_instead`). `coey_promise` refuses a blocked or with-sender Thing. The Bridge RPCs are closed to signed-in users and active bridge grants are revoked. | `SELECT has_function_privilege('authenticated', 'public.issue_bridge_grant(uuid)', 'EXECUTE')` returns false. |
+| 8 | `20261208150000_sender_relays_and_doorman.sql` | Written in B10. Sender relay notifications and Doorman candidates. Confirm that the file exists in `supabase/migrations/` before applying. If an optional `20261208145900_notification_kind_relay.sql` exists, apply it first. | Read the check at the foot of the file once it exists. |
+| 9 | `20261208190000_final_acl_sweep.sql` | Written in B10, and always last. Revokes PUBLIC and anon execute on every function and re-grants the intended roles. Confirm that the file exists before applying. | List the functions that `anon` can still execute (`SELECT routine_schema, routine_name FROM information_schema.routine_privileges WHERE grantee = 'anon' AND routine_schema IN ('public', 'katalist_priv')`). Only functions that are meant to be public may appear; compare with the exception list in the file. |
+
+Rollback is by a new forward migration, not by editing an applied file. If any step fails, stop and report the error text instead of retrying with a changed file.

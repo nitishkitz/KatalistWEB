@@ -1,13 +1,13 @@
 -- Rich descriptions are independent of legacy notes (which also carry attachment data).
 ALTER TYPE public.activity_event ADD VALUE IF NOT EXISTS 'description_updated';
 ALTER TABLE public.things
-  ADD COLUMN description_document jsonb,
-  ADD COLUMN description_revision integer NOT NULL DEFAULT 0,
-  ADD COLUMN description_updated_at timestamptz,
-  ADD COLUMN description_updated_by uuid REFERENCES public.profiles(id);
+  ADD COLUMN IF NOT EXISTS description_document jsonb,
+  ADD COLUMN IF NOT EXISTS description_revision integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS description_updated_at timestamptz,
+  ADD COLUMN IF NOT EXISTS description_updated_by uuid REFERENCES public.profiles(id);
 
 -- Accept a bounded, inert rich-text schema, never HTML or arbitrary editor extensions.
-CREATE FUNCTION katalist_priv.valid_description_node(n jsonb, depth integer DEFAULT 0)
+CREATE OR REPLACE FUNCTION katalist_priv.valid_description_node(n jsonb, depth integer DEFAULT 0)
 RETURNS boolean LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog AS $$
 DECLARE child jsonb; mark jsonb; kind text := n->>'type';
 BEGIN
@@ -45,7 +45,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION katalist_priv.valid_description_node(jsonb,integer) FROM PUBLIC, anon, authenticated;
 
-CREATE FUNCTION public.set_thing_description(p_thing_id uuid, p_document jsonb, p_expected_revision integer)
+CREATE OR REPLACE FUNCTION public.set_thing_description(p_thing_id uuid, p_document jsonb, p_expected_revision integer)
 RETURNS public.things LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public, katalist_priv AS $$
 DECLARE t public.things; actor uuid := katalist_priv.current_actor_id();

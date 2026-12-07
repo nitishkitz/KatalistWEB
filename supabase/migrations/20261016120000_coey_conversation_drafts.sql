@@ -11,11 +11,15 @@ CREATE TABLE IF NOT EXISTS public.coey_conversations (
 ALTER TABLE public.coey_conversations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.coey_conversations FROM PUBLIC,anon;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.coey_conversations TO authenticated;
+DROP POLICY IF EXISTS coey_conversations_read ON public.coey_conversations;
 CREATE POLICY coey_conversations_read ON public.coey_conversations FOR SELECT TO authenticated USING (owner_profile_id=auth.uid() AND expires_at>now());
+DROP POLICY IF EXISTS coey_conversations_insert ON public.coey_conversations;
 CREATE POLICY coey_conversations_insert ON public.coey_conversations FOR INSERT TO authenticated WITH CHECK (owner_profile_id=auth.uid());
+DROP POLICY IF EXISTS coey_conversations_update ON public.coey_conversations;
 CREATE POLICY coey_conversations_update ON public.coey_conversations FOR UPDATE TO authenticated USING (owner_profile_id=auth.uid() AND expires_at>now()) WITH CHECK (owner_profile_id=auth.uid());
+DROP POLICY IF EXISTS coey_conversations_delete ON public.coey_conversations;
 CREATE POLICY coey_conversations_delete ON public.coey_conversations FOR DELETE TO authenticated USING (owner_profile_id=auth.uid());
-CREATE INDEX coey_conversations_expiry ON public.coey_conversations(expires_at);
+CREATE INDEX IF NOT EXISTS coey_conversations_expiry ON public.coey_conversations(expires_at);
 CREATE OR REPLACE FUNCTION public.coey_save_conversation(p_id uuid,p_context text,p_expected_revision integer,p_state jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
 DECLARE v public.coey_conversations;

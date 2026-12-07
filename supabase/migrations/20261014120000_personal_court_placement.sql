@@ -1,5 +1,5 @@
 -- A viewer-local lane is organization, not a shared pace or completion promise.
-CREATE TABLE public.thing_court_placement (
+CREATE TABLE IF NOT EXISTS public.thing_court_placement (
   profile_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   thing_id uuid NOT NULL REFERENCES public.things(id) ON DELETE CASCADE,
   assignee_actor_id uuid NOT NULL REFERENCES public.actors(id) ON DELETE CASCADE,
@@ -10,6 +10,7 @@ ALTER TABLE public.thing_court_placement ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.thing_court_placement FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.thing_court_placement TO authenticated;
 GRANT ALL ON public.thing_court_placement TO service_role;
+DROP POLICY IF EXISTS "current holder reads own Court placement" ON public.thing_court_placement;
 CREATE POLICY "current holder reads own Court placement" ON public.thing_court_placement
   FOR SELECT TO authenticated USING (
     profile_id = auth.uid() AND katalist_priv.can_view_thing(thing_id)
@@ -61,6 +62,7 @@ AS $$ BEGIN
   END IF;
   RETURN NEW;
 END; $$;
+DROP TRIGGER IF EXISTS clear_personal_court_placement ON public.things;
 CREATE TRIGGER clear_personal_court_placement AFTER UPDATE OF current_assignee_actor_id, work_status, cancelled_at
   ON public.things FOR EACH ROW EXECUTE FUNCTION katalist_priv.clear_personal_court_placement();
 
