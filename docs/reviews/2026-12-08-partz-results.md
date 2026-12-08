@@ -2,6 +2,93 @@
 
 Measurement only. No code and no tests were changed. Baselines: web `93f4a836`, mobile `54a35e6`. Branch: web `3b36ab3a`, mobile `4c68d31`, both on `fix/security-and-coey-20261208`. Raw logs and the comparison script were kept outside both repositories and removed after this file was written.
 
+## 0. Final results at the end of Part Z (web `e4dfd4fc` plus this commit, mobile after `e10983e` plus its follow-up)
+
+This section replaces the branch columns of sections 1 to 7, which record the first measurement and stay below as history. Baselines are web `93f4a836` and mobile `54a35e6`.
+
+| Suite | Tests | Passed | Failed |
+| --- | ---: | ---: | ---: |
+| Web, baseline `93f4a836` | 4,098 | 3,679 | 419 |
+| Web, final | 4,113 | 3,810 | 303 |
+| Mobile, baseline `54a35e6` | 3,513 | 3,329 | 184 |
+| Mobile, final | 3,513 | 3,348 | 165 |
+
+| Gate | Result |
+| --- | --- |
+| `npm run typecheck` | Passes. |
+| `npm run build` | Passes. |
+| `npm run test:build` | 7 of 7 pass (SEC-021 and BUILD-002 now pass). |
+| `flutter analyze` | Exit 1 with the same 2 infos in test files that existed before this work. No errors or warnings. |
+
+Comparison with the baseline:
+
+- Web: 121 tests failed at the baseline and pass now; 299 fail at both; 4 passed at the baseline and fail now (listed below).
+- Mobile: 19 tests failed at the baseline and pass now; 165 fail at both; no test that passed at the baseline fails now.
+- The remaining baseline failures are outside the scope of Part Z (decision T-18) and were left as they are.
+
+### 0.1 Web tests that passed at the baseline and fail now
+
+| Test | Cause | Status |
+| --- | --- | --- |
+| XC-STO-001 "hub files updatable by owner": only the uploader can replace a hub file | The 8 Dec storage migration lets any List writer update and delete a hub file, as the plan specifies. The baseline allowed only the uploader. | For Claude (item 1 below). |
+| HUB-030: folders cannot carry a storage path | The new hub path trigger answers "This file does not belong to this List." before the table check `hub_files_folder_no_path` runs. | For Claude (item 2). |
+| STOR-003: `set_list_cover` refuses a path outside the List | The function now answers "List not found" for another List's path, before the `lists_cover_private_path` check. | For Claude (item 3). |
+| RLS-101: a view_only member may post a chat message | B1.1(g) limits chat posting to writers, which also follows CHAT-029. | For Claude (item 4). |
+
+### 0.2 Tests edited in Part Z, by decision
+
+| Decision | Repo | Tests |
+| --- | --- | --- |
+| T-8 | web | NUDGE-006 (two tests), NUDGE-007, NUDGE-011, QUIET-006, NUDGE-037 (`nudges-misc-catalogue04`) |
+| T-9 | web | ACT-005, API-097 (`reopen_thing` RPC, no admin update) |
+| T-10 | web | `coey-followup-sql` budget-0 test |
+| T-11 | web | QUIET-002 |
+| T-12 | web | `court-things-rls` setup |
+| T-13 | web | AUTH-025 |
+| T-14 | web | RPC-110, the three ACT-011 button tests |
+| T-15 | web | `personal-court-lane-sql` (normal-pace setup, new Urgent refusal test) |
+| T-16 | web | Eight composer and Magic Box test files (module mocks completed) |
+| T-16 | mobile | One shared helper `test/support/moments_test_overrides.dart`, used by `thing_harness.dart`, `court_harness.dart` and three Thing and XC test files |
+| T-20 | web | `_fixtures.mjs` `openWorkingCalendar`; RLS-080, RPC-072, SNOOZE-015 |
+| T-21 | mobile | CONTRACT-008, NUDGE-037, the `CourtRepository` nudge test |
+| T-22 | web | `personal-court-lane.test.mjs` (Urgent stays in Now) |
+| T-22 | mobile | `court_unit_test.dart`; `court.json` parity fixture regenerated from the web rule (two cases: personal urgent, Monday 10:00 and Tuesday 14:30) |
+| T-23 | web | `katalist-foundation` |
+| T-24 | web | ONB-008 accepts 42501 or 23505 |
+| T-27 | web | `nudges-list-filter` ("How nudges work") |
+| T-28 | mobile | The two `controller_test.dart` tests call `markShown` |
+
+No test was deleted. XC-SCALE-005, XC-TEXT-007 and the Magic Box 200 % text test stay as written and now pass.
+
+### 0.3 Code fixed instead of tests
+
+- Web: T-25 phone sign-in modes; T-22 `coeyLane`; T-26 Ask privacy check; T-27 redirect check; T-29 server secrets kept out of the bundle (SEC-021); T-17 and T-24 migration edits; NOTE-002 and UPL-NOTE-004 (web).
+- Mobile: CUP-019 (the sort reports to the engine from the model the Court draws); COURT-018 (a cold load that fails with an ended session shows the session-ended body with Sign in; every other cold error keeps the error state); SET-012 (the Doorman sheet closes when the breakthrough goes away); UPL-NOTE-004 (an empty note file is refused before upload); the Magic Box mounts its moment slot only inside a ProviderScope.
+- PUSH-012 passes without a change: launch and sign-in register the device once per user.
+- Mobile tolerates a missing `thing_schedules` row. Both repositories read schedules by Thing id and the `coey` view is optional; no `coey!` assertion exists in `lib`.
+
+### 0.4 Security pass
+
+Existing tests were confirmed, and the gaps were filled by the new file `tests/unit/backend/security-pass-20261208.test.mjs` (13 tests, all pass). No hole was found, so no migration changed.
+
+| Scenario | Tests |
+| --- | --- |
+| Outsider and view-only member, read and write, on list-covers, list-chat, hub-files and bucket-note-files | Existing: STOR-001, STOR-002, STOR-004 to STOR-007, CHAT-029, MEM-016, NOTE-013, XC-STO-001 and XC-STO-002 (the XC-STO-001 hub test now fails, see 0.1). New: SECPASS-STO-001 to SECPASS-STO-005 (the full matrix, plus a signed-out caller). |
+| Phone squatting | Existing: RLS-013, ONB-008, AUTH-023. New: SECPASS-PHONE-001 to SECPASS-PHONE-003 (an unverified number is refused; the verified owner keeps the number and the squatter loses it; a squatter does not claim a guest invited by phone). |
+| Nudging a blocked person and an unconnected person | Existing: NUDGE-009 (through `nudge_thing`). New: SECPASS-NUDGE-001 to SECPASS-NUDGE-003 (through `nudge_thing_v2`, with no nudge row and no queued tap; a stranger is refused). |
+| Sent, queued, refused, then sent again the next day | Existing: NUDGE-006 (two days later). New: SECPASS-NUDGE-004 and SECPASS-NUDGE-005 (yesterday's nudge seeded 26 hours back; the holder has an all-day calendar with no quiet hours, per T-20). |
+
+Tests that touch security, fail at the baseline and stay as they are (T-18): UPL-AVA-014 and UPL-PCOV-008 (a `../` key in avatars and profile-covers), RPC-043 (a blocked pair in the identity functions), RPC-052 (an unconfirmed phone and `claim_external_identity`), RPC-053 (`create_external_actor` rate limit), RPC-041 (`find_person_for_connect` rate limit) and CONN-011. The descriptions come from the test names; the causes were not investigated. They deserve a decision.
+
+### 0.5 For Claude (nothing below was edited)
+
+1. **XC-STO-001, hub files.** Decide whether hub-file update and delete should stay "any List writer" (the plan, and the same right the `hub_files` table already gives) or return to "uploader only" as list-chat has. The second option is a two-line change in `20261208100000_storage_access.sql` (add `owner = auth.uid()` to the update and delete policies) and keeps the test as written.
+2. **HUB-030.** One line in `katalist_priv.check_hub_file_path` (`IF NEW.storage_path IS NULL OR NEW.is_folder THEN RETURN NEW;`) lets the table check refuse a folder with a path, as the test expects.
+3. **STOR-003.** `set_list_cover` checks that the List owns the path before the `lists_cover_private_path` check. Decide which error a wrong-List path should give; UPL-LCOV-009 currently pins the other order.
+4. **RLS-101.** The test says a view-only member may post a chat message ("current product rule"). B1.1(g) and CHAT-029 say the opposite. One of the two tests is out of date; the product owner should decide.
+5. **Manual nudge cooldown on mobile.** NUDGE-024 (two tests) and NUDGE-019 still expect the retired server cooldown and `app_config.nudge_cooldown_minutes`. They failed at the baseline. Mobile sends a nudge through `nudge_thing_v2`, so these tests describe a behaviour that D25 retired.
+6. **Baseline failures not touched** (T-18): 299 web and 165 mobile. Section 4 of the first measurement lists the ones that matter to B1 to B10.
+
 ## 1. Totals
 
 | Suite | Tests | Passed | Failed | Skipped |

@@ -303,3 +303,26 @@ Migrations `20261208150000_sender_relays_and_doorman.sql` and `20261208190000_fi
 - Web composer tests that mount `useCoeyComposer` without `useCourt` providers (B10.2).
 - Mobile widget tests that mount the Court, Thing, With others, Notifications or Magic Box with the real moment controller (B9).
 - `tests/unit/backend/auth-identity-catalogue01.test.mjs` DOOR-005 should now pass once the migration is applied.
+
+
+## Part Z, sessions Z2 and Z3 (8 Dec 2026)
+
+One line per item. The full figures are in `docs/reviews/2026-12-08-partz-results.md`, section 0.
+
+- Web, T-25: `KATALIST_PHONE_AUTH_MODE=static` works in every environment again; only `VITE_KATALIST_FIXED_OTP` is refused in production.
+- Web, T-22: `coeyLane` ignores a lowered Urgent, so web and mobile agree.
+- Web, T-8 to T-15, T-20, T-23, T-24, T-27: test edits as the decisions say (list in section 0.2 of the results file).
+- Web, T-16: eight composer and Magic Box test files got the missing module-mock exports.
+- Web, T-17 and T-24: October migrations are re-runnable; the profile guard lets a person clear their own email.
+- Web, T-26: the Ask privacy check covers only load and speed figures about other people.
+- Web, T-29: no server secret reaches the browser bundle; `test:build` passes 7 of 7.
+- Web, NOTE-002 and UPL-NOTE-004: the create error hides database text; an empty note file is refused before upload.
+- Web, BUILD-016: the 8 Dec runbook table carries UAT and Production status.
+- Web, Reopen: one notification to the holder, from `reopen_thing`; no change needed.
+- Web, `thing_schedules`: a missing row leaves the Thing without schedule details; no change needed.
+- Web, security pass: new file `tests/unit/backend/security-pass-20261208.test.mjs` (13 tests, all pass); no migration change.
+- Web, runbook: the 8 Dec section lists the nine files in filename order, then the six re-runnable older files, each with a check; files are applied one at a time with `db query --linked --file`, never `db push`.
+- Mobile, T-16: shared helper `test/support/moments_test_overrides.dart`.
+- Mobile, T-21, T-22, T-28: nudge_thing_v2 fakes, Urgent stays in Now (parity fixture regenerated), `markShown` in the controller tests.
+- Mobile code: CUP-019, COURT-018, SET-012, UPL-NOTE-004, and the Magic Box slot without a ProviderScope.
+- Open items for Claude: see section 0.5 of the results file (hub-file update and delete, HUB-030, STOR-003, RLS-101, NUDGE-024 and NUDGE-019).

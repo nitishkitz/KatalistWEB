@@ -60,7 +60,7 @@ node --experimental-strip-types --experimental-test-module-mocks --experimental-
 
 None of these files has been applied to any database. They were written and replayed only in the local PGlite harness. Apply each file with `supabase db query --linked --file <path>`, one at a time, in the order below, after approval, and **never** with `supabase db push` (the local and remote history diverged, so `db push` fails). Run the "Check after" query for a file before moving to the next one, and record the result in the table at the top of this runbook. Production needs its own approval.
 
-The four October files that this batch sits on top of (`20261014120000`, `20261014140000`, `20261014160000`, `20261016120000`) were made re-runnable on 8 Dec, so applying them again on a database that already has them is safe.
+The nine files in the table below are the 8 Dec files, listed in filename order. `20261208190000_final_acl_sweep.sql` is always last. Six older files were made re-runnable on 8 Dec (section B6.11 of the plan and decision T-17). They change no behaviour; they only let a database that already has them take them again without an error. They are listed after the main table.
 
 | # | File | What it changes | UAT status | Production | Check after (read-only) |
 |---|---|---|---|---|---|
@@ -73,5 +73,18 @@ The four October files that this batch sits on top of (`20261014120000`, `202610
 | 7 | `20261208140000_coey_decisions.sql` | A holder cannot lower a sender-Urgent Thing to Next or Later (`promise_instead`). `coey_promise` refuses a blocked or with-sender Thing. The Bridge RPCs are closed to signed-in users and active bridge grants are revoked. | Not applied | Not applied | `SELECT has_function_privilege('authenticated', 'public.issue_bridge_grant(uuid)', 'EXECUTE')` returns false. |
 | 8 | `20261208150000_sender_relays_and_doorman.sql` | Sender relay notifications and Doorman candidates. | Not applied | Not applied | Confirm in the catalog that the file’s new functions and triggers exist (`pg_proc`, `pg_trigger`). |
 | 9 | `20261208190000_final_acl_sweep.sql` | Always last. Revokes PUBLIC and anon execute on every function and re-grants the intended roles. | Not applied | Not applied | List the functions that `anon` can still execute (`SELECT routine_schema, routine_name FROM information_schema.routine_privileges WHERE grantee = 'anon' AND routine_schema IN ('public', 'katalist_priv')`). Only functions that are meant to be public may appear; compare with the exception list in the file. |
+
+### Older files made re-runnable on 8 Dec (B6.11 and T-17)
+
+These six files predate the batch. Apply one only if the database does not have it yet. Each is applied on its own with `supabase db query --linked --file <path>`, after approval, and never with `supabase db push`. Applying one again on a database that already has it is safe and changes nothing.
+
+| File | What the 8 Dec edit changes | UAT check (read-only) |
+|---|---|---|
+| `20261013120000_explicit_connections.sql` | The `DROP TABLE` of the old connections table sits in a `DO` block, so a second run does not fail. | `SELECT to_regclass('katalist_priv.team_connections')` is not null. |
+| `20261014120000_personal_court_placement.sql` | Checks `pg_publication_tables` before `ALTER PUBLICATION`, so a second run does not fail. | `SELECT to_regclass('public.thing_court_placement')` is not null. |
+| `20261014140000_thing_description.sql` | `ADD COLUMN IF NOT EXISTS` and `CREATE OR REPLACE FUNCTION` for the description columns and `set_thing_description`. | `SELECT column_name FROM information_schema.columns WHERE table_name = 'things' AND column_name = 'description_document'` returns one row. |
+| `20261014160000_thing_reference_numbers.sql` | `IF NOT EXISTS` on the sequence, column, constraints and trigger function; the trigger is dropped before it is created. | `SELECT count(*) FROM pg_constraint WHERE conname IN ('things_reference_number_unique', 'things_reference_number_positive')` returns 2. |
+| `20261016120000_coey_conversation_drafts.sql` | Policies are dropped before they are created and the index uses `IF NOT EXISTS`. | `SELECT policyname FROM pg_policies WHERE tablename = 'coey_conversations'` lists four policies. |
+| `20261206120000_profile_cover_upload.sql` | The `BEGIN` and `COMMIT` lines are gone, so the file runs through `db query --linked --file`. | `SELECT id FROM storage.buckets WHERE id = 'profile-covers'` returns one row. |
 
 Rollback is by a new forward migration, not by editing an applied file. If any step fails, stop and report the error text instead of retrying with a changed file.
