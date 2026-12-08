@@ -288,7 +288,8 @@ function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIs
     if (reversed && reversed.phrase.toLowerCase().replace(/\s+/g, "").includes(span.toLowerCase().replace(/\s+/g, ""))) return { anchor: null, resolved: null };
     const key = `${index}:${slot}`;
     // The model has no day for "yesterday"; read it so Coey says it has passed instead of dropping it.
-    const day = expr.day ?? (YESTERDAY.test(span) ? "yesterday" : null);
+    // The typed word wins even when the model labelled it "today" (seen on device, 8 Dec).
+    const day = YESTERDAY.test(span) ? "yesterday" : expr.day;
     // The anchor keeps the words as typed, so the composer highlights what the user wrote.
     const resolved = resolveTimeExpr({ ...expr, day, phrase: span }, now, holderCal, mode, selections.dayChoices?.[key]);
     if (!resolved.ok) timeIssues.push({ key, phrase: resolved.phrase, reason: resolved.reason });

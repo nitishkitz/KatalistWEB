@@ -152,3 +152,9 @@ test("a List name is never read as meaning: '#Katalist Q/A' does not turn a task
   assert.equal(withoutTags("#Katalist Q/A make changes in figma @Sudheer", ["Katalist Q/A"]).trim(), "make changes in figma @Sudheer");
   assert.equal(withoutTags("ask about Q/A tests", ["Katalist Q/A"]), "ask about Q/A tests", "only the #-tagged name is removed");
 });
+
+test("yesterday wins even when the model labelled it today", () => {
+  const p = plan("book todays ticket yesterday", [thing({ action: "book today's ticket", action_time: expr("yesterday", "today"), event_time: expr("todays", "today") })]);
+  assert.equal(p.things[0].draft.actionTime.date, "2026-10-12");
+  assert.equal(p.response.interrupt?.id, "V4.1:action");
+});
