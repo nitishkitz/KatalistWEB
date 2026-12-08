@@ -278,7 +278,11 @@ export function BucketNotesWorkspace({ context, myActorId, notesApi, onOpenThing
     if (creating) return;
     setCreating(true);
     try { const id = await notesApi.create.mutateAsync({ title: "", body: "" }); await notesApi.refetch(); selectNote(id); }
-    catch (error) { toast.error(error instanceof Error ? error.message : "Couldn’t create note"); }
+    catch (error) {
+      // Never show the raw database text (NOTE-002); the cause stays in the console for support.
+      console.error("[bucket-notes] create failed", error);
+      toast.error("Couldn’t create note. Try again.");
+    }
     finally { setCreating(false); }
   };
 

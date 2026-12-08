@@ -87,6 +87,8 @@ export function useBucketNoteFiles(noteId: string | null, ownerId: string | unde
 
   const upload = useCallback(async (file: File) => {
     if (!noteId || !ownerId) throw new Error("Create a note before attaching files.");
+    // The database refuses an attachment row with no bytes (UPL-NOTE-004), so an empty file never starts an upload.
+    if (file.size <= 0) throw new Error(`${file.name} is empty, so it cannot be attached.`);
     if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} exceeds the 200 MB limit.`);
     // Check the private bucket before adding an optimistic card. This keeps a
     // missing database migration from leaving broken attachment tiles behind.
