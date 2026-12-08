@@ -200,12 +200,12 @@ test("T4 / L6 F3: breakfast with Ravi at 20:00 → ghost 09:00 tomorrow, stays i
   assert.equal(accepted.things[0].lane.lane, "now");
 });
 
-test("T3 / V2.1: action after event → R2 for self, R4 when shared, with fixes and Keep it", () => {
+test("T3 / V2.1: action after event → R3 (Toss pauses) for self (D26), R4 when shared, with fixes and Keep it", () => {
   const text = "Book movie ticket day after tomorrow for today";
   const base = { action: "Book movie ticket", action_time: expr("day after tomorrow", "day_after_tomorrow"), event_time: expr("today", "today"), activity_type: "entertainment.movie" };
   const self = plan(text, [thing(base)]);
   assert.equal(self.response.interrupt.id, "V2.1");
-  assert.equal(self.response.interrupt.level, 2);
+  assert.equal(self.response.interrupt.level, 3, "D26: an impossible Thing pauses Toss even when it is only mine");
   assert.ok(self.response.interrupt.fixes.some((f) => f.fix.type === "keep"));
   const shared = plan(`Ravi ${text}`, [thing({ ...base, participants: [{ mention: "Ravi", role: "doer" }], assign_shape: "single" })]);
   assert.equal(shared.response.interrupt.level, 4);

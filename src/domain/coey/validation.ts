@@ -134,6 +134,25 @@ function dayLabel(date: string): string {
   return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }
 
+const WEEKDAY_NAME: Record<string, string> = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
+
+const PERSONAL_WORDS = /\b(breakfast|lunch|dinner|nashta|khana|gym|workout|walk|yoga|run)\b/i;
+
+/** Usual meal windows in local minutes (§4.5 priors widened); V3.1 fires only beyond 3 hours outside. */
+const MEAL_WINDOWS: Record<string, { start: number; end: number; label: string }> = {
+  "meal.breakfast": { start: 6 * 60, end: 11 * 60, label: "Breakfast" },
+  "meal.lunch": { start: 12 * 60, end: 15 * 60 + 30, label: "Lunch" },
+  "meal.chai_snacks": { start: 15 * 60, end: 19 * 60, label: "Chai" },
+  "meal.dinner": { start: 19 * 60, end: 23 * 60, label: "Dinner" },
+};
+
+function mealFromText(text: string): string | null {
+  if (/\b(breakfast|nashta|tiffin)\b/i.test(text)) return "meal.breakfast";
+  if (/\blunch\b/i.test(text)) return "meal.lunch";
+  if (/\bdinner\b/i.test(text)) return "meal.dinner";
+  return null;
+}
+
 export type TimeIssue = { key: string; phrase: string; reason: "end_of_week" | "unknown_festival" | "malformed" | "empty" };
 
 const TIME_WORDS = new Set([
@@ -155,7 +174,7 @@ export function runChecks(
   things: DraftThing[],
   timeIssues: TimeIssue[],
   ctx: ValidationContext,
-  extras: { forwarded?: boolean; gibberish?: boolean; weekdayMismatch?: { key: string; said: string; date: string } | null; paceConflict?: boolean } = {},
+  extras: { forwarded?: boolean; gibberish?: boolean; weekdayMismatch?: { key: string; said: string; date: string; alt?: string | null } | null; recurrenceConflict?: { said: string; date: string; phrase: string } | null; paceConflict?: boolean } = {},
 ): Check[] {
   const config = ctx.config ?? COEY_CONFIG;
   const checks: Check[] = [];
@@ -233,7 +252,7 @@ export function runChecks(
     } else if (issue.reason === "unknown_festival") {
       checks.push({ id: `FESTIVAL:${issue.key}`, level: 3, severity: "ambiguous", message: `Which date is “${issue.phrase}”?`, detail: "I don't have that festival date in your calendar yet.", fixes: [{ id: "pick-date", label: "Choose the date", fix: { type: "pick_date", key: issue.key } }, keep("Keep without a date")] });
     } else if (issue.reason === "malformed") {
-      checks.push({ id: `V1.5:${issue.key}`, level: radius >= 1 ? 4 : 2, severity: "impossible", message: `“${issue.phrase}” isn't a real date or time.`, fixes: [{ id: "pick-date", label: "Choose the date", fix: { type: "pick_date", key: issue.key } }, keep("Keep without a date")] });
+      checks.push({ id: `V1.5:${issue.key}`, level: radius >= 1 ? 4 : 3, severity: "impossible", message: `“${issue.phrase}” isn't a real date or time.`, fixes: [{ id: "pick-date", label: "Choose the date", fix: { type: "pick_date", key: issue.key } }, keep("Keep without a date")] });
     }
   }
 
@@ -242,9 +261,10 @@ export function runChecks(
     const eventDay = t.eventTime.date;
     checks.push({
       id: "V2.1",
-      level: radius >= 1 ? 4 : 2,
+      level: radius >= 1 ? 4 : 3, // D26: Toss pauses even when only you are involved.
       severity: "impossible",
-      message: `The ${t.actionTime.phrase ?? "action"} is after ${t.eventTime.phrase ?? "the event"}.`,
+      // Name the real days ("Wed, 9 Dec is after Tue, 8 Dec"), not the typed words, which may be misspelt.
+      message: `Doing it ${dayLabel(t.actionTime.date)} is after ${dayLabel(eventDay)}, when it happens.`,
       fixes: [
         { id: "shift-action", label: `Do it ${dayLabel(eventDay)}`, fix: { type: "shift_time", which: "action", date: eventDay, label: dayLabel(eventDay) } },
         { id: "shift-event", label: `For ${dayLabel(t.actionTime.date)}`, fix: { type: "shift_time", which: "event", date: t.actionTime.date, label: dayLabel(t.actionTime.date) } },
@@ -266,19 +286,52 @@ export function runChecks(
     });
   }
   const doers = t.participants.filter((p) => p.role === "doer" && p.status !== "self");
-  const personal = t.activityType?.startsWith("meal.") || t.activityType?.startsWith("fitness.");
-  if (personal && doers.length && /\b(my|mine|meri|mera)\b/i.test(t.textRaw)) {
+  const personal = t.activityType?.startsWith("meal.") || t.activityType?.startsWith("fitness.") || PERSONAL_WORDS.test(t.textRaw);
+  // "My breakfast @Ravi": the @ hands it to Ravi even when the model read him as only mentioned.
+  const handedTo = doers.length ? doers : t.participants.filter((p) => p.status !== "self" && p.role === "mentioned" && t.textRaw.toLowerCase().includes(`@${p.mention.toLowerCase()}`));
+  if (personal && handedTo.length && /\b(my|mine|meri|mera|mere|naa)\b/i.test(t.textRaw)) {
+    const doers = handedTo;
     checks.push({ id: "V2.4", level: 2, severity: "unlikely", message: "This looks personal. Still send it?", fixes: [keep("Send anyway"), { id: "keep-text", label: "Keep it with me", fix: { type: "keep_text", mention: doers[0]!.mention } }] });
   }
   if (t.recurrence?.weekdays.length && t.actionTime?.precision && t.actionTime.source === "typed") {
     const wd = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date(`${t.actionTime.date}T00:00:00Z`).getUTCDay()]!;
-    if (!t.recurrence.weekdays.includes(wd)) {
+    if (!t.recurrence.weekdays.includes(wd) && !extras.recurrenceConflict) {
       checks.push({ id: "V2.5", level: 3, severity: "ambiguous", message: `${t.actionTime.phrase ?? "That date"} isn't a ${t.recurrence.weekdays.join("/")}.`, fixes: [keep("Start on that date anyway"), { id: "pick-date", label: "Choose the first date", fix: { type: "pick_date", key: "action" } }] });
     }
   }
+  if (extras.recurrenceConflict) {
+    const { said, date } = extras.recurrenceConflict;
+    checks.push({ id: "V2.5", level: 3, severity: "ambiguous", message: `${dayLabel(date)} isn't a ${WEEKDAY_NAME[said] ?? said}.`, detail: "Which one starts the repeat?", fixes: [keep("Keep it as typed"), { id: "pick-date", label: "Choose the first date", fix: { type: "pick_date", key: "action" } }] });
+  }
   if (extras.weekdayMismatch) {
-    const { key, said, date } = extras.weekdayMismatch;
-    checks.push({ id: "V2.7", level: 3, severity: "ambiguous", message: `${dayLabel(date)} isn't a ${said}.`, fixes: [{ id: "date", label: dayLabel(date), fix: { type: "set_day", key, date, label: dayLabel(date) } }, { id: "pick-date", label: "Choose another date", fix: { type: "pick_date", key } }] });
+    const { key, said, date, alt } = extras.weekdayMismatch;
+    const name = WEEKDAY_NAME[said] ?? said;
+    checks.push({
+      id: "V2.7",
+      level: 3,
+      severity: "ambiguous",
+      message: `${dayLabel(date)} isn't a ${name}.`,
+      detail: "Which day do you mean?",
+      fixes: [
+        ...(alt ? [{ id: "alt", label: dayLabel(alt), fix: { type: "set_day", key, date: alt, label: dayLabel(alt) } as Fix }] : []),
+        { id: "date", label: dayLabel(date), fix: { type: "set_day", key, date, label: dayLabel(date) } },
+        { id: "pick-date", label: "Choose another date", fix: { type: "pick_date", key } },
+      ],
+    });
+  }
+
+  // V3.1: a meal typed far outside its usual window ("Breakfast at 22:00").
+  const meal = t.activityType?.startsWith("meal.") ? t.activityType : mealFromText(t.textRaw);
+  const window = meal ? MEAL_WINDOWS[meal] : undefined;
+  const timed = [t.actionTime, t.eventTime].find((a) => a?.source === "typed" && a.precision === "time");
+  if (window && timed) {
+    const { minutes } = localParts(timed.at, ctx.senderCal.timezone);
+    const outside = minutes < window.start ? window.start - minutes : minutes > window.end ? minutes - window.end : 0;
+    const wrapped = Math.min(outside, 24 * 60 - outside);
+    if (wrapped > 3 * 60) {
+      const at = new Date(timed.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: ctx.senderCal.timezone });
+      checks.push({ id: "V3.1", level: 2, severity: "unlikely", message: `${window.label} at ${at}?`, detail: "That's far from the usual time.", fixes: [keep(), { id: "pick-date", label: "Choose another time", fix: { type: "pick_date", key: t.actionTime === timed ? "action" : "event" } }] });
+    }
   }
 
   // Lens 4: the real world.

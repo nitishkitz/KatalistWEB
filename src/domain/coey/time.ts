@@ -227,6 +227,118 @@ export function weekdayMismatch(expr: TimeExpr, resolved: ResolvedTime): boolean
   return WEEKDAY_KEYS[weekdayOf(resolved.date)] !== expr.said_weekday;
 }
 
+const WEEKDAY_WORD = "(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)";
+const MONTH_WORD = "(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*";
+
+function weekdayKey(word: string): (typeof WEEKDAY_KEYS)[number] {
+  return WEEKDAY_KEYS.find((k) => word.toLowerCase().startsWith(k))!;
+}
+
+/** The coming date with day-of-month `n` (in `month` when given), or null when no such date exists. */
+function comingMonthDay(today: string, n: number, month: number | null): string | null {
+  if (n < 1 || n > 31) return null;
+  const [y, m] = today.split("-").map(Number) as [number, number];
+  for (let i = 0; i < 25; i++) {
+    const mm = ((m - 1 + i) % 12) + 1;
+    const yy = y + Math.floor((m - 1 + i) / 12);
+    if (month && mm !== month) continue;
+    if (n > daysInMonth(yy, mm)) continue;
+    const date = `${yy}-${String(mm).padStart(2, "0")}-${String(n).padStart(2, "0")}`;
+    if (date >= today) return date;
+  }
+  return null;
+}
+
+export type WeekdayDateConflict = {
+  /** V2.7: "Friday 14th". V2.5: "every Monday on the 14th". */
+  check: "V2.7" | "V2.5";
+  said: (typeof WEEKDAY_KEYS)[number];
+  /** The date the number names. */
+  date: string;
+  /** The said weekday nearest that date (V2.7 only). */
+  alt: string | null;
+  phrase: string;
+};
+
+/**
+ * Reads a weekday typed next to a day number straight from the text, so a model that
+ * quietly "corrects" the date can never hide the clash (spec V2.7 and V2.5).
+ */
+export function weekdayDateConflict(text: string, today: string): WeekdayDateConflict | null {
+  const s = text.toLowerCase();
+  const ord = "(\\d{1,2})(?:st|nd|rd|th)?";
+  const notTime = "(?!\\s*(?:am|pm|a\\.m|p\\.m|:|\\.\\d|baje|o'?clock|hrs?|hours?|mins?|minutes?|days?|weeks?|months?|bags?|units?|pcs|kg|%))";
+  const every = new RegExp(`\\b(?:every|each|har)\\s+${WEEKDAY_WORD}\\b`).exec(s);
+  if (every) {
+    const num = new RegExp(`\\b(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(st|nd|rd|th)\\b${notTime}`).exec(s);
+    if (num) {
+      const date = comingMonthDay(today, Number(num[1]), null);
+      const said = weekdayKey(every[1]!);
+      if (date && WEEKDAY_KEYS[weekdayOf(date)] !== said) return { check: "V2.5", said, date, alt: null, phrase: `${every[0]} ${num[0].trim()}` };
+    }
+    return null;
+  }
+  const patterns = [
+    new RegExp(`\\b${WEEKDAY_WORD},?\\s+(?:the\\s+)?${ord}(?:\\s+(?:of\\s+)?${MONTH_WORD})?\\b${notTime}`),
+    new RegExp(`\\b${ord}(?:\\s+(?:of\\s+)?${MONTH_WORD})?,?\\s+(?:on\\s+)?(?:a\\s+)?${WEEKDAY_WORD}\\b`),
+  ];
+  for (const [i, re] of patterns.entries()) {
+    const m = re.exec(s);
+    if (!m) continue;
+    const [wdWord, nStr, monWord] = i === 0 ? [m[1]!, m[2]!, m[3]] : [m[3]!, m[1]!, m[2]];
+    const month = monWord ? MONTHS.indexOf(monWord.slice(0, 3)) + 1 || null : null;
+    const date = comingMonthDay(today, Number(nStr), month);
+    if (!date) continue;
+    const said = weekdayKey(wdWord);
+    const actual = weekdayOf(date);
+    if (WEEKDAY_KEYS[actual] === said) continue;
+    // The said weekday closest to the typed date, never in the past.
+    const target = WEEKDAY_KEYS.indexOf(said);
+    const forward = (target - actual + 7) % 7;
+    const back = addDays(date, forward - 7);
+    const alt = forward <= 3 || back < today ? addDays(date, forward) : back;
+    return { check: "V2.7", said, date, alt, phrase: m[0].trim() };
+  }
+  return null;
+}
+
+export type TypedDay = { phrase: string; day: string; start: number; event: boolean; /** "for X" or "X's": names the event on its own. */ strong: boolean };
+
+const DAY_WORDS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
+  [/\b(?:day after (?:tomm?orr?ow|tomorow|tmrw)|parso|ellundi)\b/g, () => "day_after_tomorrow"],
+  [/\b(?:tomm?orr?ow|tomorow|tmrw|tmr|2moro|kal|repu)(?:['’]?s)?\b/g, () => "tomorrow"],
+  [/\b(?:today|2day|aaj|tonight|tonite)(?:['’]?s)?\b/g, () => "today"],
+  [/\bnext week(?:['’]?s)?\b/g, () => "nextweekday:mon"],
+  [/\b(next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:['’]?s)?\b/g, (m) => `${m[1] ? "nextweekday" : "weekday"}:${weekdayKey(m[2]!)}`],
+];
+
+/**
+ * Day words read straight from the typed line, each marked as naming the event or not.
+ * "for X", "X's" / "Xs" and "expires / deadline / due X" name the event. Used only to
+ * fill a slot the model left empty, never to overrule a slot it filled.
+ */
+export function typedDays(text: string): TypedDay[] {
+  const s = text.toLowerCase();
+  const found: TypedDay[] = [];
+  for (const [re, day] of DAY_WORDS) {
+    for (const m of s.matchAll(re)) {
+      const start = m.index!;
+      const end = start + m[0].length;
+      if (found.some((f) => start < f.start + f.phrase.length && end > f.start)) continue;
+      // A weekday followed by a day number belongs to V2.7, not to this reader.
+      if (/^\s*,?\s*(the\s+)?\d/.test(s.slice(end))) continue;
+      const before = s.slice(Math.max(0, start - 40), start);
+      const clause = before.split(/[,;.]| and | but /).pop() ?? "";
+      // "today's", "friday's", or the apostrophe-less "todays" / "tomorrows" ("fridays" is a repeat, not this).
+      const possessive = /['’]s$/.test(m[0]) || /^(today|2day|tomm?orr?ow|tomorow|tmrw)s$/.test(m[0]);
+      const strong = possessive || /\bfor\s+(the\s+)?$/.test(before);
+      const event = strong || /\b(expires?|expiry|deadline|due|ends?|closes?|show|review|meeting|match|flight)\b/.test(clause);
+      found.push({ phrase: text.slice(start, end), day: day(m as RegExpExecArray), start, event, strong });
+    }
+  }
+  return found.sort((a, b) => a.start - b.start);
+}
+
 /** Candidate days for "end of week": the coming Friday, Saturday and Sunday. */
 export function endOfWeekChoices(now: number, cal: HolderCalendar): Array<{ date: string; label: string }> {
   const today = localParts(now, cal.timezone).date;

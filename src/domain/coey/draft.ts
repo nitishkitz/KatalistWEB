@@ -12,7 +12,7 @@ import { addDays, localParts, nextWorkingDay, zonedInstant, type HolderCalendar,
 import type { ActivityType, ComposerSelections, Interpretation, InterpretedThing, TimeExpr } from "./contract";
 import type { Anchor, CourtDecision, DraftThing, LaneDecision, ResolvedParticipant } from "./model";
 import { placeCourt, placeLane } from "./placement";
-import { resolveTimeExpr, weekdayMismatch, type ResolvedTime } from "./time";
+import { resolveTimeExpr, typedDays, weekdayDateConflict, weekdayMismatch, type ResolvedTime, type TypedDay } from "./time";
 import { chooseResponse, runChecks, type Response, type TimeIssue, type ValidationContext } from "./validation";
 
 export type Candidate = {
@@ -48,6 +48,96 @@ export function grounded(text: string, phrase: string): boolean {
   const t = fold(text).replace(/\s+/g, " ");
   const p = fold(phrase).replace(/\s+/g, " ");
   return p.length > 0 && t.includes(p);
+}
+
+/** Clock times that cannot exist: "25 o'clock", "26:00", "10:75", "14 pm". */
+const IMPOSSIBLE_CLOCK = /\b(?:(?:2[5-9]|[3-9]\d)\s*(?:o['’]?\s?clock|baje|hrs|hours)|(?:2[4-9]|[3-9]\d):\d{2}|\d{1,2}:[6-9]\d|(?:1[3-9]|2\d)\s*(?:am|pm|a\.m\.|p\.m\.))(?![\p{L}\p{N}])/iu;
+
+type Token = { norm: string; start: number; end: number };
+
+/** Words with their positions in the original text. Apostrophes are dropped ("today's" = "todays"). */
+function tokens(s: string): Token[] {
+  const out: Token[] = [];
+  for (const m of s.matchAll(/[\p{L}\p{N}\p{M}'’]+/gu)) {
+    const norm = fold(m[0]).replace(/['’]/g, "");
+    if (norm) out.push({ norm, start: m.index!, end: m.index! + m[0].length });
+  }
+  return out;
+}
+
+/** Shorthand people type for time words; the model often returns the long form. */
+const SHORTHAND: Record<string, string> = {
+  tmrw: "tomorrow", tmr: "tomorrow", tmw: "tomorrow", tmrow: "tomorrow", tomo: "tomorrow", "2moro": "tomorrow", "2morrow": "tomorrow",
+  tdy: "today", "2day": "today", tonite: "tonight", "2nite": "tonight", nite: "night", mrng: "morning", eve: "evening",
+  mon: "monday", tue: "tuesday", tues: "tuesday", wed: "wednesday", thu: "thursday", thurs: "thursday", fri: "friday", sat: "saturday", sun: "sunday",
+};
+
+function tokenMatches(typed: string, said: string): boolean {
+  if (typed === said || SHORTHAND[typed] === said || SHORTHAND[said] === typed) return true;
+  // Numbers must match exactly ("14th" is never "15th"); only an ordinal suffix may differ.
+  if (/\d/.test(typed) || /\d/.test(said)) return typed.replace(/(st|nd|rd|th)$/, "") === said.replace(/(st|nd|rd|th)$/, "");
+  const shorter = Math.min(typed.length, said.length);
+  if (shorter < 4) return false;
+  return editDistance(typed, said) <= (shorter >= 7 ? 2 : 1);
+}
+
+/**
+ * Finds a time phrase the model returned in the text the user typed, allowing for the
+ * model having tidied it ("tommorow" → "tomorrow", "todays" → "today's"). Returns the
+ * words exactly as typed, or null when the phrase is not in the text at all.
+ */
+export function groundedSpan(text: string, phrase: string): string | null {
+  const r = groundedRange(text, phrase);
+  return r ? text.slice(r[0], r[1]) : null;
+}
+
+function groundedRange(text: string, phrase: string): [number, number] | null {
+  const t = tokens(text);
+  const p = tokens(phrase);
+  if (!p.length || p.length > t.length) return null;
+  // Exact words first, so a tolerant match never picks a different place in the text.
+  for (const tolerant of [false, true]) {
+    for (let i = 0; i + p.length <= t.length; i++) {
+      let ok = true;
+      for (let j = 0; j < p.length && ok; j++) ok = tolerant ? tokenMatches(t[i + j]!.norm, p[j]!.norm) : t[i + j]!.norm === p[j]!.norm;
+      if (ok) return [t[i]!.start, t[i + p.length - 1]!.end];
+    }
+  }
+  return null;
+}
+
+const asExpr = (d: TypedDay): TimeExpr => ({ phrase: d.phrase, day: d.day, time: null, boundary: null, offset_days: null, said_weekday: null }) as TimeExpr;
+
+/**
+ * Backs up the model on lines with an action day and an event day ("book todays movie
+ * tickets tommorow"). The model sometimes returns one of the two, merges them, or puts the
+ * event day in the action slot; the typed words decide. A slot the model filled with a single
+ * day word is kept as it is.
+ */
+export function fillTimeSlots(text: string, action: TimeExpr | null, event: TimeExpr | null): { action: TimeExpr | null; event: TimeExpr | null } {
+  const days = typedDays(text);
+  if (!days.length || days.length > 2) return { action, event };
+  const covers = (expr: TimeExpr | null): TypedDay[] => {
+    const r = expr ? groundedRange(text, expr.phrase) : null;
+    return r ? days.filter((d) => d.start < r[1] && d.start + d.phrase.length > r[0]) : [];
+  };
+  // A slot that spans both day words ("today for tommorow") says nothing about either.
+  if (covers(action).length > 1) action = null;
+  if (covers(event).length > 1) event = null;
+  const ev = days.filter((d) => d.event);
+  const plain = days.filter((d) => !d.event);
+  if (days.length === 2 && ev.length === 1 && plain.length === 1) {
+    const [e, a] = [ev[0]!, plain[0]!];
+    if (covers(action)[0] === e && !event) return { action: asExpr(a), event: action };
+    // "book tickets tomorrow for todays show" read with tomorrow as the event: the typed "for" wins.
+    if (e.strong && covers(event)[0] === a && (!action || covers(action)[0] === e)) return { action: event, event: asExpr(e) };
+    if (!event && (!action || covers(action)[0] === a)) event = asExpr(e);
+    if (!action && (!event || covers(event)[0] === e)) action = asExpr(a);
+    return { action, event };
+  }
+  // "book tomorrow's movie tickets": the one day word names the event.
+  if (days.length === 1 && days[0]!.strong && !event && action && covers(action)[0] === ev[0]) return { action: null, event: action };
+  return { action, event };
 }
 
 /**
@@ -184,21 +274,36 @@ function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIs
   })();
 
   const resolveSlot = (expr: TimeExpr | null, slot: "action" | "event"): { anchor: Anchor | null; resolved: ResolvedTime | null } => {
-    if (!expr || !grounded(text, expr.phrase)) return { anchor: null, resolved: null };
+    const span = expr ? groundedSpan(text, expr.phrase) : null;
+    if (!expr || !span) return { anchor: null, resolved: null };
+    if (IMPOSSIBLE_CLOCK.test(span)) {
+      timeIssues.push({ key: `${index}:${slot}`, phrase: span, reason: "malformed" });
+      return { anchor: null, resolved: null };
+    }
     const reversed = reversedDateRange(text);
-    if (reversed && reversed.phrase.toLowerCase().replace(/\s+/g, "").includes(expr.phrase.toLowerCase().replace(/\s+/g, ""))) return { anchor: null, resolved: null };
+    if (reversed && reversed.phrase.toLowerCase().replace(/\s+/g, "").includes(span.toLowerCase().replace(/\s+/g, ""))) return { anchor: null, resolved: null };
     const key = `${index}:${slot}`;
-    const resolved = resolveTimeExpr(expr, now, holderCal, mode, selections.dayChoices?.[key]);
+    // The anchor keeps the words as typed, so the composer highlights what the user wrote.
+    const resolved = resolveTimeExpr({ ...expr, phrase: span }, now, holderCal, mode, selections.dayChoices?.[key]);
     if (!resolved.ok) timeIssues.push({ key, phrase: resolved.phrase, reason: resolved.reason });
     return { anchor: anchorFrom(resolved), resolved };
   };
+  // Single-Thing lines only: in a split the day words may belong to the other Things.
+  const slots = input.interpretation.things.length === 1 || selections.split === "one"
+    ? fillTimeSlots(text, thing.action_time, thing.event_time)
+    : { action: thing.action_time, event: thing.event_time };
   const action = selections.manualAction
     ? { anchor: { at: selections.manualAction.at, date: selections.manualAction.date, precision: selections.manualAction.precision, source: "typed" as const, accepted: true, phrase: selections.manualAction.label }, resolved: null }
-    : resolveSlot(thing.action_time, "action");
+    : resolveSlot(slots.action, "action");
   // A manual pick answers any question about the typed action time.
   if (selections.manualAction) for (let i = timeIssues.length - 1; i >= 0; i--) if (timeIssues[i]!.key === `${index}:action`) timeIssues.splice(i, 1);
-  const event = resolveSlot(thing.event_time, "event");
-  const hasTypedTime = Boolean(action.anchor || event.anchor);
+  const event = resolveSlot(slots.event, "event");
+  // V1.5 straight from the text when the model left the impossible time out entirely.
+  const badClock = IMPOSSIBLE_CLOCK.exec(text);
+  if (badClock && !timeIssues.some((i) => i.key.startsWith(`${index}:`) && i.reason === "malformed")) {
+    timeIssues.push({ key: `${index}:action`, phrase: badClock[0], reason: "malformed" });
+  }
+  const hasTypedTime = Boolean(action.anchor || event.anchor || badClock);
   const inferredTime = hasTypedTime || reversedDateRange(text) ? null : inferredAnchor(thing.activity_type, now, holderCal, Boolean(selections.acceptInferred));
 
   const draft: DraftThing = {
@@ -211,13 +316,13 @@ function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIs
     shape: thing.assign_shape,
     addressesGroup: thing.addresses_group,
     pace: thing.pace,
-    pacePhrase: thing.pace_phrase && grounded(text, thing.pace_phrase) ? thing.pace_phrase : null,
+    pacePhrase: (thing.pace_phrase && groundedSpan(text, thing.pace_phrase)) || null,
     actionTime: action.anchor,
     eventTime: event.anchor,
     inferredTime,
     activityType: thing.activity_type,
-    recurrence: thing.recurrence && grounded(text, thing.recurrence.phrase)
-      ? { freq: thing.recurrence.freq, weekdays: thing.recurrence.weekdays, monthDay: thing.recurrence.month_day, phrase: thing.recurrence.phrase }
+    recurrence: thing.recurrence && groundedSpan(text, thing.recurrence.phrase)
+      ? { freq: thing.recurrence.freq, weekdays: thing.recurrence.weekdays, monthDay: thing.recurrence.month_day, phrase: groundedSpan(text, thing.recurrence.phrase)! }
       : null,
     waitsOn: thing.waits_on,
     toneHarsh: thing.tone_harsh,
@@ -231,14 +336,40 @@ function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIs
     draft.pace = LANE_TO_PACE[selections.lane];
     draft.pacePhrase = null;
   }
-  const mismatch = thing.action_time && action.resolved && weekdayMismatch(thing.action_time, action.resolved)
-    ? { key: `${index}:action`, said: thing.action_time.said_weekday!, date: action.resolved.ok ? action.resolved.date : "" }
+  // V2.7 / V2.5 from the typed words, so a model that "fixes" the date cannot hide the clash.
+  const conflict = weekdayDateConflict(text, localParts(now, holderCal.timezone).date);
+  const conflictKey = event.anchor && !action.anchor ? `${index}:event` : `${index}:action`;
+  const modelMismatch = slots.action && action.resolved && weekdayMismatch(slots.action, action.resolved)
+    ? { key: `${index}:action`, said: slots.action.said_weekday!, date: action.resolved.ok ? action.resolved.date : "", alt: null as string | null }
     : null;
-  return { draft, holderCal, mismatch };
+  const mismatch = modelMismatch ?? (conflict?.check === "V2.7" ? { key: conflictKey, said: conflict.said, date: conflict.date, alt: conflict.alt } : null);
+  const recurrenceConflict = conflict?.check === "V2.5" ? { said: conflict.said, date: conflict.date, phrase: conflict.phrase } : null;
+  return { draft, holderCal, mismatch, recurrenceConflict };
 }
 
 /** Build the full plan for one draft revision. Pure; same result on client and server. */
+/**
+ * "renew insurance next week, it expires tomorrow": the tail only states the first Thing's
+ * deadline, so it is one Thing with an event day, not a split offer.
+ */
+export function deadlineTail(text: string): boolean {
+  const parts = text.split(/[,;]|\s+-\s+/);
+  if (parts.length < 2) return false;
+  const tail = parts[parts.length - 1]!.trim().toLowerCase();
+  return /^(it|this|that|which|the\s+(deadline|due date|last date|expiry)|deadline|due date|last date|expiry)\b[^.]{0,40}\b(expires?|expiring|is|ends?|closes?|due)\b/.test(tail)
+    && typedDays(tail).length === 1;
+}
+
 export function buildDraftPlan(input: BuildInput): DraftPlan {
+  if (input.interpretation.things.length === 2 && !input.selections.split && deadlineTail(input.text)) {
+    const [first, second] = input.interpretation.things as [InterpretedThing, InterpretedThing];
+    input = { ...input, interpretation: { ...input.interpretation, things: [{
+      ...first,
+      participants: [...first.participants, ...second.participants],
+      action_time: first.action_time ?? second.action_time,
+      event_time: first.event_time ?? second.event_time ?? second.action_time,
+    }] } };
+  }
   const timeIssues: TimeIssue[] = [];
   const split = input.selections.split;
   const source = input.interpretation.things.length > 1 && split === "one"
@@ -266,6 +397,7 @@ export function buildDraftPlan(input: BuildInput): DraftPlan {
         forwarded: input.interpretation.forwarded && drafts.length > 1 && !split,
         gibberish: input.interpretation.gibberish,
         weekdayMismatch: built[0]?.mismatch ?? null,
+        recurrenceConflict: built[0]?.recurrenceConflict ?? null,
         paceConflict,
       });
   if (wholeCourt.kind === "ask_owner") {
@@ -296,6 +428,9 @@ function mergeThings(things: InterpretedThing[]): InterpretedThing {
     ...first,
     action: things.map((t) => t.action).join("; "),
     participants: things.flatMap((t) => t.participants),
+    // "Keep as one": a time read into another part still belongs to the one Thing.
+    action_time: first.action_time ?? things.find((t) => t.action_time)?.action_time ?? null,
+    event_time: first.event_time ?? things.find((t) => t.event_time)?.event_time ?? null,
     assign_shape: "single",
   };
 }

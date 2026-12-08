@@ -1342,7 +1342,8 @@ export function MagicBox({
                     }
                     if (!highlightedPhrases.length) return <span key={i} className="text-foreground">{part}</span>;
                     const escaped = highlightedPhrases.map(({ phrase }) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-                    const segments = part.split(new RegExp(`(${escaped.join("|")})`, "gi"));
+                    // Whole words only: "today" must not light up inside "todays".
+                    const segments = part.split(new RegExp(`(?<![\\p{L}\\p{N}])(${escaped.join("|")})(?![\\p{L}\\p{N}])`, "giu"));
                     return segments.map((segment, j) => {
                       const kind = highlightedPhrases.find(({ phrase }) => phrase.toLowerCase() === segment.toLowerCase())?.kind;
                       return <span key={`${i}-${j}`} className={kind === "due" ? "font-semibold text-blue-600" : kind === "pace" ? "font-semibold text-primary" : "text-foreground"}>{segment}</span>;
