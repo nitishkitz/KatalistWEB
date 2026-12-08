@@ -17,6 +17,7 @@ import type { BucketCard } from "@/domain/bucket";
 import { SNOOZE_OPTIONS, type SnoozeOption } from "../personal-snooze";
 import { cn } from "@/lib/utils";
 import { PaceSegmentedControl } from "./PaceSegmentedControl";
+import { ThingWhereRows, ThingWhereValue } from "./ThingWhereRows";
 
 type Caps = ReturnType<typeof getThingCapabilities> | null;
 
@@ -72,6 +73,8 @@ export type ThingStatusControlsProps = {
   currentBuckets: BucketCard[];
   buckets: BucketCard[];
   onToggleBucket: (bucketId: string) => void;
+  /** The source List; shown as its own row below Bucket (8 Dec plan, section 3). */
+  listName?: string | null;
   /** court-only */
   ownerAvatar?: string | null;
   assigneeAvatar?: string | null;
@@ -107,6 +110,7 @@ export function ThingStatusControls({
   currentBuckets,
   buckets,
   onToggleBucket,
+  listName,
   ownerAvatar,
   assigneeAvatar,
   dueLabel,
@@ -343,6 +347,7 @@ export function ThingStatusControls({
             </DropdownMenuContent>
           </DropdownMenu> : currentBuckets.length ? <span className="inline-flex items-center gap-1.5 text-[12px] text-[#3a4675]"><Folder className="h-3.5 w-3.5" />{currentBuckets.length} {currentBuckets.length === 1 ? "Bucket" : "Buckets"}</span> : null}
         </div>
+        <ThingWhereRows buckets={currentBuckets} listName={listName} className="space-y-1 pb-1" />
         {moreActionsPanel ? <div className="pt-3">{moreActionsPanel}</div> : null}
       </>
     );
@@ -383,7 +388,7 @@ export function ThingStatusControls({
           <section className="space-y-1.5 xl:col-span-2">
             <h3 className="katalist-section-title">Buckets</h3>
             <p className="text-[12px] text-muted-foreground">
-              In <span className="font-medium text-foreground">{currentBuckets.map((bucket) => bucket.name).join(", ")}</span>
+              <ThingWhereValue kind="bucket" name={currentBuckets.map((bucket) => bucket.name).join(", ")} />
             </p>
           </section>
         ) : null
@@ -410,6 +415,13 @@ export function ThingStatusControls({
               </option>
             ))}
           </select>
+        </section>
+      ) : null}
+
+      {listName?.trim() ? (
+        <section className="space-y-1.5 xl:col-span-2">
+          <h3 className="katalist-section-title">List</h3>
+          <ThingWhereValue kind="list" name={listName.trim()} />
         </section>
       ) : null}
 

@@ -32,7 +32,6 @@ export type ThingIdentityHeaderProps = {
   commentCountsUnavailable?: boolean;
   /** default-only */
   context?: string;
-  listName?: string | null;
   showCombinedError?: boolean;
 };
 
@@ -48,7 +47,6 @@ export function ThingIdentityHeader({
   showOverviewLoadError,
   commentCountsUnavailable,
   context,
-  listName,
   showCombinedError,
 }: ThingIdentityHeaderProps): React.ReactNode {
   const reference = thingReference({ referenceNumber });
@@ -99,12 +97,6 @@ export function ThingIdentityHeader({
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
         <span className="capitalize">{context}</span>
-        {listName ? (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>{listName}</span>
-          </>
-        ) : null}
         <span aria-hidden="true">·</span>
         <span>Updated {updatedAt ? format(new Date(updatedAt), "MMM d · h:mm a") : ""}</span>
       </p>

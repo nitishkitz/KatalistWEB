@@ -17,7 +17,6 @@ import {
   Calendar,
   Check,
   Hand,
-  List as ListIcon,
   Loader2,
   MoreHorizontal,
   Trash2,
@@ -989,6 +988,7 @@ export function ThingDetailContent({
             currentBuckets={currentBuckets}
             buckets={buckets}
             onToggleBucket={handleToggleBucket}
+            listName={thing.listName}
             ownerAvatar={ownerAvatar}
             assigneeAvatar={assigneeAvatar}
             isAssigneeSameAsOwner={isAssigneeSameAsOwner}
@@ -1111,7 +1111,6 @@ export function ThingDetailContent({
         viewOnly={viewOnly}
         onRetry={() => void live.refetch()}
         context={thing.context}
-        listName={thing.listName}
         updatedAt={thing.updatedAt}
         showCombinedError={Boolean(
           thing.commentCountsUnavailable ||
@@ -1134,6 +1133,7 @@ export function ThingDetailContent({
           currentBuckets={currentBuckets}
           buckets={buckets}
           onToggleBucket={handleToggleBucket}
+          listName={thing.listName}
           viewOnly={viewOnly}
           assignableList={assignableList}
           onReassign={handleReassign}
@@ -1170,18 +1170,6 @@ export function ThingDetailContent({
             {LIST_SECONDARY_SECTIONS_ENABLED && <LinkedDesigns thingId={thing.id} listId={thing.listId} />}
           </div>
 
-          {thing.listName ? (
-            <section className="space-y-2">
-              <h3 className="katalist-section-title">Source</h3>
-              <p className="flex items-start gap-1.5 text-[12px] text-foreground">
-                <ListIcon className="mt-0.5 h-3.5 w-3.5 text-primary" />
-                <span>
-                  {thing.listName}
-                  <span className="block text-[12px] text-muted-foreground">List</span>
-                </span>
-              </p>
-            </section>
-          ) : null}
         </div>
       </div>
 
