@@ -154,10 +154,11 @@ export async function signOutAll() {
 const deviceLimitChecked = new Set<string>();
 
 /**
- * Each account may be signed in on three devices (a phone and two browsers;
- * review 7 Dec 2026). Right after a new sign-in the
- * server drops the oldest other sessions beyond that. SIGNED_IN also fires on
- * tab refocus, so this runs once per access-token session per page load.
+ * Each account may be signed in on one phone and one computer (user decision,
+ * 8 Dec 2026). Right after a sign-in the server signs out any OLDER computer
+ * session (keep_one_phone_one_computer); a newer one is never touched. SIGNED_IN
+ * also fires on tab refocus, so this runs once per access-token session per page
+ * load. A server without the new function falls back to the older device limit.
  */
 function enforceDeviceLimitOnce(accessToken: string) {
   let sessionId = "";
@@ -168,9 +169,60 @@ function enforceDeviceLimitOnce(accessToken: string) {
   }
   if (!sessionId || deviceLimitChecked.has(sessionId)) return;
   deviceLimitChecked.add(sessionId);
-  void Promise.resolve(callUngeneratedRpc("enforce_device_limit", { p_max: 3 })).catch(() => {
-    // Best effort: a missing migration or a network blip must never block sign-in.
-  });
+  void Promise.resolve(callUngeneratedRpc("keep_one_phone_one_computer"))
+    .then((result) => {
+      const message = (result as { error?: { message?: string; code?: string } | null } | undefined)?.error;
+      if (message && (message.code === "PGRST202" || /keep_one_phone_one_computer|schema cache/i.test(message.message ?? ""))) {
+        return callUngeneratedRpc("enforce_device_limit", { p_max: 3 });
+      }
+      return result;
+    })
+    .catch(() => {
+      // Best effort: a missing migration or a network blip must never block sign-in.
+    });
+  watchForRemoteSignOut();
+}
+
+/**
+ * When the phone signs this computer out (Linked devices on the phone), the server
+ * deletes this browser's session, but the access token stays valid until it
+ * expires. So once a minute, and whenever the tab comes back into view, ask the
+ * Auth server whether the session still exists; when it says the session is
+ * gone, sign out locally. Network errors and other failures are ignored.
+ */
+let remoteSignOutWatch: ReturnType<typeof setInterval> | null = null;
+
+export function isSessionGoneError(error: { status?: number; code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === "session_not_found") return true;
+  return (error.status === 401 || error.status === 403) && /session.*(not found|does not exist)/i.test(error.message ?? "");
+}
+
+export async function checkSessionStillLive(): Promise<boolean> {
+  if (getStoredDemoSession()) return true;
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) return true;
+  try {
+    const { error } = await supabase.auth.getUser();
+    if (isSessionGoneError(error as { status?: number; code?: string; message?: string } | null)) {
+      await supabase.auth.signOut({ scope: "local" });
+      return false;
+    }
+  } catch {
+    /* offline or Auth unreachable: try again later */
+  }
+  return true;
+}
+
+function watchForRemoteSignOut() {
+  if (remoteSignOutWatch || typeof window === "undefined") return;
+  const check = () => {
+    if (document.visibilityState === "visible") void checkSessionStillLive();
+  };
+  remoteSignOutWatch = setInterval(check, 60_000);
+  // Node (tests, SSR tooling) must not stay alive for this timer.
+  (remoteSignOutWatch as unknown as { unref?: () => void }).unref?.();
+  document.addEventListener("visibilitychange", check);
 }
 
 export function useSession() {

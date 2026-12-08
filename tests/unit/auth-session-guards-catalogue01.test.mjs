@@ -125,7 +125,7 @@ function SessionProbe() {
   return null;
 }
 
-test("AUTH-101: SIGNED_IN calls enforce_device_limit(p_max 3) once per session id, even when SIGNED_IN repeats", async () => {
+test("AUTH-101: SIGNED_IN calls keep_one_phone_one_computer once per session id, even when SIGNED_IN repeats", async () => {
   await act(async () => {
     render(h(SessionProbe));
   });
@@ -135,7 +135,7 @@ test("AUTH-101: SIGNED_IN calls enforce_device_limit(p_max 3) once per session i
     state.authCallback("SIGNED_IN", session);
     state.authCallback("TOKEN_REFRESHED", session);
   });
-  assert.deepEqual(state.rpcs, [["enforce_device_limit", { p_max: 3 }]]);
+  assert.deepEqual(state.rpcs, [["keep_one_phone_one_computer", undefined]]);
   await act(async () => {
     state.authCallback("SIGNED_IN", { access_token: jwt({ session_id: "sess-B" }), user: { id: "u1", app_metadata: {} } });
   });
