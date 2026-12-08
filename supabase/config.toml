@@ -1,1 +1,5 @@
 project_id = "jrdsmmiggezrhiakncwc"
+
+[functions.send-sms-simgate]
+# Supabase Auth signs Send SMS requests with the hook secret.
+verify_jwt = false
