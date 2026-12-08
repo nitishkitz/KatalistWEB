@@ -15,7 +15,9 @@ const LANE_STYLE: Record<"now" | "next" | "later", string> = {
 
 function anchorLabel(anchor: Anchor, cal: HolderCalendar): string {
   const d = new Date(anchor.at);
-  const day = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: cal.timezone });
+  // A date in another year shows the year, so "3 Dec" a year ahead never looks like this December.
+  const otherYear = anchor.date.slice(0, 4) !== String(new Date().getFullYear());
+  const day = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", ...(otherYear ? { year: "numeric" } : {}), timeZone: cal.timezone }).replace(/,(\s*\d{4})$/, "$1");
   if (anchor.precision === "date") return day;
   return `${day}, ${d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: cal.timezone })}`;
 }

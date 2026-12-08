@@ -153,6 +153,20 @@ function mealFromText(text: string): string | null {
   return null;
 }
 
+function dayLabelWithYear(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(/,(\s*\d{4})$/, "$1");
+}
+
+const MONTH_NAME = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b|\b\d{1,2}\s*[/-]\s*\d{1,2}\b/i;
+
+/** A month-and-day typed with no year whose date this year has passed, so it resolved to next year. */
+function rolledToNextYear(date: string, phrase: string | null | undefined, today: string): boolean {
+  if (!phrase || !MONTH_NAME.test(phrase) || /\b(19|20)\d{2}\b/.test(phrase) || /\bnext\s+year\b/i.test(phrase)) return false;
+  const thisYear = `${today.slice(0, 4)}${date.slice(4)}`;
+  return date.slice(0, 4) > today.slice(0, 4) && thisYear < today;
+}
+
 export type TimeIssue = { key: string; phrase: string; reason: "end_of_week" | "unknown_festival" | "malformed" | "empty" };
 
 const TIME_WORDS = new Set([
@@ -347,6 +361,20 @@ export function runChecks(
         fixes: [
           { id: "pick-date", label: "Choose a new time", fix: { type: "pick_date", key } },
           keep(),
+        ],
+      });
+    } else if (rolledToNextYear(anchor.date, anchor.phrase, todayIn(ctx.senderCal, ctx.now))) {
+      // "dec 3rd" typed on 8 Dec: this year's has passed. Ask rather than quietly pick next year's.
+      const label = dayLabelWithYear(anchor.date);
+      checks.push({
+        id: `V4.1y:${key}`,
+        level: 3,
+        severity: "impossible",
+        message: `${dayLabel(anchor.date).replace(/^\w+,\s*/, "")} has already passed this year.`,
+        detail: `Did you mean ${label}?`,
+        fixes: [
+          keep(label),
+          { id: "pick-date", label: "Choose another date", fix: { type: "pick_date", key } },
         ],
       });
     } else if (t.mode === "work" && anchor.precision === "date" && !isWorkingDay(anchor.date, ctx.senderCal)) {

@@ -124,3 +124,18 @@ test("the doer's name never lands in the title", () => {
   assert.equal(titleOf("send the deck to @Priya", thing({ action: "send the deck to Priya", participants: [{ mention: "Priya", role: "mentioned" }] })), "Send the deck to Priya", "a recipient named in the task stays");
   assert.equal(titleOf("call Ravi about the GST", thing({ action: "call Ravi about the GST", participants: [{ mention: "Ravi", role: "mentioned" }] })), "Call Ravi about the GST");
 });
+
+test("a month and day that has passed this year asks before moving it a year ahead", () => {
+  const dec8 = zonedInstant("2026-12-08", 14 * 60 + 30, IST);
+  const run = (text, phrase, day) => buildDraftPlan({
+    text, mode: "work", interpretation: { things: [thing({ action: "visit mumbai", action_time: expr(phrase, day) })], forwarded: false, gibberish: false },
+    selections: {}, candidates: [], viewer, now: dec8, cal: defaultCalendar(IST),
+  });
+  const p = run("i have to visit mumbai on dec 3rd", "on dec 3rd", "date:2027-12-03");
+  assert.equal(p.things[0].draft.actionTime.date, "2027-12-03");
+  assert.equal(p.response.interrupt?.id, "V4.1y:action");
+  assert.equal(p.response.interrupt.message, "3 Dec has already passed this year.");
+  assert.equal(p.response.interrupt.fixes[0].label, "Fri, 3 Dec 2027");
+  assert.ok(!ids(run("visit mumbai on dec 13th", "on dec 13th", "date:2026-12-13")).some((i) => i.startsWith("V4.1")), "a date still ahead this year asks nothing");
+  assert.ok(!ids(run("visit mumbai on 3 dec 2027", "on 3 dec 2027", "date:2027-12-03")).some((i) => i.startsWith("V4.1")), "a typed year asks nothing");
+});
