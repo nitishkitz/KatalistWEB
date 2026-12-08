@@ -139,3 +139,10 @@ test("a month and day that has passed this year asks before moving it a year ahe
   assert.ok(!ids(run("visit mumbai on dec 13th", "on dec 13th", "date:2026-12-13")).some((i) => i.startsWith("V4.1")), "a date still ahead this year asks nothing");
   assert.ok(!ids(run("visit mumbai on 3 dec 2027", "on 3 dec 2027", "date:2027-12-03")).some((i) => i.startsWith("V4.1")), "a typed year asks nothing");
 });
+
+test("yesterday is read, so Coey says it has passed instead of dropping it", () => {
+  const p = plan("book todays ticket yesterday", [thing({ action: "book today's ticket", action_time: expr("yesterday", null), event_time: expr("todays", "today") })]);
+  assert.equal(p.things[0].draft.actionTime.date, "2026-10-12");
+  assert.equal(p.response.interrupt?.id, "V4.1:action");
+  assert.equal(p.response.interrupt.message, "Yesterday has already passed.");
+});

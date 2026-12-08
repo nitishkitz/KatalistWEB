@@ -67,6 +67,9 @@ function resolveDay(day: string, today: string, cal: HolderCalendar, offsetDays:
   switch (head) {
     case "today":
       return { date: today };
+    case "yesterday":
+      // Never a plan, but read so the "already passed" question can name it (V4.1).
+      return { date: addDays(today, -1) };
     case "tomorrow":
       return { date: addDays(today, 1) };
     case "day_after_tomorrow":

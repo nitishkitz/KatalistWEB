@@ -153,6 +153,8 @@ function mealFromText(text: string): string | null {
   return null;
 }
 
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 function dayLabelWithYear(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(/,(\s*\d{4})$/, "$1");
@@ -357,7 +359,7 @@ export function runChecks(
         level: 3,
         severity: "impossible",
         // Name the actual moment ("9:00 am today"), not just the word the user typed.
-        message: `${anchor.precision === "time" ? new Date(anchor.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: ctx.senderCal.timezone }) + (anchor.date === todayIn(ctx.senderCal, ctx.now) ? " today" : ` on ${dayLabel(anchor.date)}`) : anchor.phrase ?? "That time"} has already passed.`,
+        message: `${anchor.precision === "time" ? new Date(anchor.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: ctx.senderCal.timezone }) + (anchor.date === todayIn(ctx.senderCal, ctx.now) ? " today" : ` on ${dayLabel(anchor.date)}`) : capitalise(anchor.phrase ?? "That time")} has already passed.`,
         fixes: [
           { id: "pick-date", label: "Choose a new time", fix: { type: "pick_date", key } },
           keep(),

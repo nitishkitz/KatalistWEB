@@ -50,6 +50,8 @@ export function grounded(text: string, phrase: string): boolean {
   return p.length > 0 && t.includes(p);
 }
 
+const YESTERDAY = /^(?:on\s+)?(?:yesterday|yesturday|yesterdy|ystrday|yday|yest)$/i;
+
 /** Clock times that cannot exist: "25 o'clock", "26:00", "10:75", "14 pm". */
 const IMPOSSIBLE_CLOCK = /\b(?:(?:2[5-9]|[3-9]\d)\s*(?:o['’]?\s?clock|baje|hrs|hours)|(?:2[4-9]|[3-9]\d):\d{2}|\d{1,2}:[6-9]\d|(?:1[3-9]|2\d)\s*(?:am|pm|a\.m\.|p\.m\.))(?![\p{L}\p{N}])/iu;
 
@@ -285,8 +287,10 @@ function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIs
     const reversed = reversedDateRange(text);
     if (reversed && reversed.phrase.toLowerCase().replace(/\s+/g, "").includes(span.toLowerCase().replace(/\s+/g, ""))) return { anchor: null, resolved: null };
     const key = `${index}:${slot}`;
+    // The model has no day for "yesterday"; read it so Coey says it has passed instead of dropping it.
+    const day = expr.day ?? (YESTERDAY.test(span) ? "yesterday" : null);
     // The anchor keeps the words as typed, so the composer highlights what the user wrote.
-    const resolved = resolveTimeExpr({ ...expr, phrase: span }, now, holderCal, mode, selections.dayChoices?.[key]);
+    const resolved = resolveTimeExpr({ ...expr, day, phrase: span }, now, holderCal, mode, selections.dayChoices?.[key]);
     if (!resolved.ok) timeIssues.push({ key, phrase: resolved.phrase, reason: resolved.reason });
     return { anchor: anchorFrom(resolved), resolved };
   };
