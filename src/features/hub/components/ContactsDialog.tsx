@@ -16,6 +16,7 @@ import {
   rpcRevokeInvitation,
   rpcFindPersonForConnect,
   rpcMyConnectHandle,
+  rpcListContactMatches,
   rpcDisconnectContact,
   rpcBlockContact,
   connectLink,
@@ -48,6 +49,7 @@ export function ContactsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const [busyId, setBusyId] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [clipboardFallback, setClipboardFallback] = useState<string | null>(null);
+  const [matches, setMatches] = useState<ConnectCandidate[]>([]);
 
   // This drawer is a temporary workspace. Once it closes, discard its
   // navigation and search state so the next visit always starts predictably.
@@ -66,6 +68,14 @@ export function ContactsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     rpcMyConnectHandle().then((handle) => { if (!cancelled) setMyHandle(handle); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [open, myHandle]);
+
+  // People from the phone contacts this person synced in the Katalist app (same list as mobile).
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    rpcListContactMatches().then((rows) => { if (!cancelled) setMatches(rows); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [open]);
 
   // Exact lookup only: a connect link, an email or a phone number finds at most one person.
   const trimmedQuery = query.trim();
@@ -108,6 +118,7 @@ export function ContactsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     try {
       await rpcSendContactRequest(member.id);
       refreshContacts(epoch);
+      setMatches((rows) => rows.map((m) => (m.profile_id === member.id ? { ...m, state: "pending_out" } : m)));
       if (lookup.person?.profile_id === member.id) {
         setLookup((current) => current.person ? { ...current, person: { ...current.person, state: "pending_out" } } : current);
       }
@@ -125,6 +136,7 @@ export function ContactsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     try {
       await rpcRespondContactRequest(requestId, accept);
       refreshContacts(epoch);
+      setMatches((rows) => rows.map((m) => (m.request_id === requestId ? { ...m, state: accept ? "connected" : "none", request_id: null } : m)));
     } catch (err) {
       if (isEpochCurrent(qc, epoch)) toast.error(domainErrorMessage(err));
     } finally {
@@ -326,6 +338,31 @@ export function ContactsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
                   </button>
                 </div>
               )}
+
+              <div>
+                <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#8487a7]">
+                  {matches.length ? `On Katalist from your contacts · ${matches.length}` : "From your contacts"}
+                </p>
+                {matches.length === 0 ? (
+                  <p className="text-[12px] text-[#6a769c]">Sync your phone contacts in the Katalist app to see people you know here.</p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {matches.map((m) => (
+                      <div key={m.profile_id} className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[#ebecf7] px-3 py-3">
+                        <PersonAvatar name={m.display_name} initials={m.display_name.slice(0, 2).toUpperCase()} src={m.avatar_url} size={40} />
+                        <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#000533]">{m.display_name}</p>
+                        {m.state === "connected" ? <span className="rounded-full bg-[#f2ecfa] px-2.5 py-1 text-[12px] font-medium text-[#7045a4]">Connected</span>
+                          : m.state === "pending_out" ? <span className="rounded-full bg-[#f2ecfa] px-2.5 py-1 text-[12px] font-medium text-[#7045a4]">Requested</span>
+                          : m.state === "pending_in" && m.request_id ? (
+                            <button type="button" disabled={busyId === m.request_id} onClick={() => void respond(m.request_id!, true)} className="inline-flex h-8 items-center gap-1 rounded-[9px] bg-[#975ee2] px-3 text-[12px] font-semibold text-white disabled:opacity-50"><Check className="h-3.5 w-3.5" /> Accept their request</button>
+                          ) : (
+                            <button type="button" disabled={busyId === m.profile_id} onClick={() => void connect({ id: m.profile_id, name: m.display_name })} className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-[#975ee2] px-3 text-[12px] font-semibold text-white disabled:opacity-50"><UserPlus className="h-3.5 w-3.5" /> Connect</button>
+                          )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <div className="rounded-[12px] border border-[#ebecf7] px-3 py-3">
                 <p className="text-[12px] font-semibold uppercase tracking-wide text-[#8487a7]">Your Katalist link</p>

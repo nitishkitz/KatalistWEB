@@ -54,6 +54,7 @@ mock.module("@/features/hub/rpc", {
     rpcRevokeInvitation: async () => {},
     rpcFindPersonForConnect: async () => null,
     rpcMyConnectHandle: async () => "me-handle",
+    rpcListContactMatches: async () => [],
     rpcDisconnectContact: async () => {},
     rpcBlockContact: async () => {},
     connectLink: (handle) => `https://katalist.test/connect/${handle}`,

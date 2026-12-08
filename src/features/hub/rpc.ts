@@ -95,6 +95,19 @@ export async function rpcFindPersonForConnect(query: string): Promise<ConnectCan
   return rows[0] ?? null;
 }
 
+/**
+ * Katalist people found in this person's phone contacts (synced from the Katalist phone app,
+ * `list_contact_matches`), with their connect state. Empty before the server has the function.
+ */
+export async function rpcListContactMatches(): Promise<ConnectCandidate[]> {
+  const { data, error } = await (supabase.rpc as unknown as LooseRpc)("list_contact_matches", {});
+  if (error) {
+    if (/list_contact_matches|PGRST202|42883/.test(`${(error as { code?: string }).code ?? ""} ${error.message ?? ""}`)) return [];
+    throw error;
+  }
+  return (Array.isArray(data) ? data : []) as ConnectCandidate[];
+}
+
 export async function rpcMyConnectHandle(): Promise<string | null> {
   const { data, error } = await (supabase.rpc as unknown as LooseRpc)("my_connect_handle", {});
   if (error) throw error;

@@ -198,6 +198,7 @@ mock.module("@/features/hub/rpc", {
     rpcCreateInvitation: (email) => { rpc.calls.push(["invite", email]); return rpc.createInvitation(email); },
     rpcRevokeInvitation: (id) => { rpc.calls.push(["revoke", id]); return rpc.revoke(id); },
     rpcMyConnectHandle: async () => "asha-me",
+    rpcListContactMatches: async () => [],
     rpcDisconnectContact: async () => {},
     rpcBlockContact: async () => {},
     connectLink: (handle) => `http://localhost/connect/${handle}`,
