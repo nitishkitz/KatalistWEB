@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { DEMO_PERSONAS, type DemoPersona } from "@/hooks/useSession";
 import { useAvatarUrl } from "@/features/people/directory";
 import { formatPhoneInput, type OtpSignIn } from "../use-otp-sign-in";
+import type { QrState } from "../use-qr-sign-in";
 
 const COUNTRY_CODES = [
   { code: "+91", label: "India" },
@@ -81,7 +82,52 @@ function Note({ id, auth }: { id: string; auth: OtpSignIn }) {
   );
 }
 
-/* ---------- Mobile number ---------- */
+/* ---------- Scan with the phone (the only web sign-in, 8 Dec 2026) ---------- */
+
+export function QrStep({ auth, qr, onRefresh }: { auth: OtpSignIn; qr: QrState; onRefresh: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (qr.status !== "showing") return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [qr.status]);
+  return (
+    <section className="kg-step" aria-labelledby="kg-h-qr">
+      <h1 id="kg-h-qr" className="kg-title" tabIndex={-1} style={stagger(0)}>
+        Unlock your space.
+      </h1>
+      <p className="kg-lede" style={stagger(1)}>
+        Open Katalist on your phone, tap your photo, then <b>Sign in on a computer</b> and scan this code.
+      </p>
+      <div className="kg-qr" style={stagger(2)} data-status={qr.status}>
+        {qr.status === "showing" ? (
+          <img src={qr.image} alt="Sign-in code. Scan it with the Katalist app on your phone." width={240} height={240} />
+        ) : qr.status === "approved" ? (
+          <p className="kg-qr-msg">Approved on your phone. Signing you in…</p>
+        ) : qr.status === "loading" ? (
+          <p className="kg-qr-msg">Making your sign-in code…</p>
+        ) : qr.status === "paused" ? (
+          <p className="kg-qr-msg">This code expired.</p>
+        ) : (
+          <p className="kg-qr-msg" role="alert">{qr.message}</p>
+        )}
+      </div>
+      {qr.status === "showing" ? (
+        <p className="kg-hint" style={stagger(3)} aria-live="off">
+          Code refreshes in {formatCountdown(qr.expiresAt - now)}
+        </p>
+      ) : null}
+      {qr.status === "paused" || qr.status === "error" ? (
+        <div style={stagger(3)}>
+          <GateButton type="button" label="Show a new code" onClick={onRefresh} />
+        </div>
+      ) : null}
+      <Note id="kg-note-qr" auth={auth} />
+    </section>
+  );
+}
+
+/* ---------- Mobile number (no longer shown: web signs in only by QR) ---------- */
 
 export function ContactStep({
   auth,
@@ -465,7 +511,7 @@ export function DemoStep({ auth, onUseOtp }: { auth: OtpSignIn; onUseOtp: () => 
       </div>
       <div className="kg-row" style={stagger(3)}>
         <button className="kg-link" type="button" onClick={onUseOtp}>
-          Use mobile number
+          Scan with your phone
         </button>
       </div>
     </section>

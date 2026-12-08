@@ -12,13 +12,13 @@ export const Route = createFileRoute("/auth")({
       {
         name: "description",
         content:
-          "Sign in to Katalist with a one-time code and pick up exactly where you left off.",
+          "Sign in to Katalist by scanning a code with the Katalist app on your phone.",
       },
       { name: "theme-color", content: "#E9D8C8" },
       { property: "og:title", content: "Sign in to Katalist" },
       {
         property: "og:description",
-        content: "Sign in to Katalist with a one-time code.",
+        content: "Scan to sign in with the Katalist app.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

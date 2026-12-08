@@ -4,11 +4,12 @@ import { Link } from "@tanstack/react-router";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { demoEnabled } from "@/lib/session-mode";
 import { holdIdentityTransition } from "@/features/realtime/identity-transition-hold";
-import { contactProblem, OTP_TTL_MS, useOtpSignIn } from "../use-otp-sign-in";
+import { OTP_TTL_MS, useOtpSignIn } from "../use-otp-sign-in";
 import { clearGateHandoff, peekGateHandoff, setGateHandoff } from "./gate-handoff";
 import { GateStage } from "./GateStage";
 import { useGateScene } from "./use-gate-scene";
-import { CodeStep, ContactStep, DemoStep, GateButton, ProfileStep } from "./GateSteps";
+import { CodeStep, DemoStep, GateButton, ProfileStep, QrStep } from "./GateSteps";
+import { useQrSignIn } from "../use-qr-sign-in";
 import "./auth-gate.css";
 
 /**
@@ -68,6 +69,9 @@ export function AuthGate({ returnTo }: { returnTo: string }) {
   }, []);
 
   const view = auth.profileRequired ? "profile" : showDemo ? "demo" : step;
+
+  // The web signs in only by scanning this code with the Katalist phone app (8 Dec 2026).
+  const qr = useQrSignIn((tokenHash) => void handleQrApproved(tokenHash), { enabled: view === "contact" && handoff == null });
 
   // Focus lands after the step it targets has rendered.
   useEffect(() => {
@@ -143,38 +147,6 @@ export function AuthGate({ returnTo }: { returnTo: string }) {
 
   /* ---------- Sequences ---------- */
 
-  async function handleSend() {
-    const scene = sceneRef.current;
-    if (!scene || phaseRef.current !== "idle") return;
-    const problem = contactProblem(auth.channel, auth.dialCode, auth.phone, auth.email);
-    if (problem) {
-      auth.setNote({ text: problem, error: true });
-      focusSoon("contact");
-      return;
-    }
-
-    setPhase("sending");
-    scene.leaveColumn();
-    const walk = scene.walkToCode(); // Coey walks up and docks the ball
-    const sent = await auth.sendCode();
-    if (!sent) {
-      await scene.backToContact(900); // back to the same pose, error in place
-      scene.returnColumn();
-      setPhase("idle");
-      focusSoon("contact");
-      announce("We could not send the code.");
-      return;
-    }
-    await walk;
-    scene.returnColumn();
-    setRejected(false);
-    setStep("code");
-    scene.showRing();
-    setPhase("idle");
-    focusSoon("otp");
-    announce("Code sent. Enter the 6-digit code.");
-  }
-
   function handleCodeChange(code: string) {
     auth.setOtp(code);
     if (rejected) {
@@ -224,6 +196,33 @@ export function AuthGate({ returnTo }: { returnTo: string }) {
     await scene.backToCode(500); // back to the holding pose; the note explains why
     setPhase("idle");
     focusSoon("otp");
+  }
+
+  async function handleQrApproved(tokenHash: string) {
+    const scene = sceneRef.current;
+    if (phaseRef.current !== "idle") return;
+    setPhase("verifying");
+    announce("Approved on your phone. Signing you in.");
+    holdIdentity(); // keep this gate mounted when the session lands
+    scene?.charge();
+    const glow = scene?.glow();
+    const outcome = await auth.signInWithTokenHash(tokenHash);
+    if (outcome === "ready") {
+      await glow;
+      await unlock();
+      return;
+    }
+    if (outcome === "profile") {
+      await glow;
+      scene?.holdForProfile();
+      setPhase("idle");
+      announce("Signed in. Add your details to finish.");
+      return;
+    }
+    releaseIdentity();
+    scene?.reject();
+    setPhase("idle");
+    qr.refresh();
   }
 
   async function handleResend() {
@@ -322,13 +321,7 @@ export function AuthGate({ returnTo }: { returnTo: string }) {
             onChangeContact={() => void handleChangeContact()}
           />
         ) : (
-          <ContactStep
-            auth={auth}
-            sending={phase === "sending"}
-            inputRef={contactInputRef}
-            onSubmit={() => void handleSend()}
-            onShowDemo={demoEnabled() ? () => setShowDemo(true) : undefined}
-          />
+          <QrStep auth={auth} qr={qr.state} onRefresh={qr.refresh} />
         )}
 
         {view === "contact" || view === "demo" ? (

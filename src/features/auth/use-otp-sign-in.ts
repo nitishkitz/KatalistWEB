@@ -485,13 +485,37 @@ export function useOtpSignIn(returnTo: string, { resumeUnlocked = false } = {}) 
       return true;
     } catch (err) {
       // 42501: the server keeps the phone number that was verified at sign-in.
-      const text = (err as { code?: string } | null)?.code === "42501"
+      const code = (err as { code?: string } | null)?.code;
+      // B-24: never show the raw constraint text.
+      const text = code === "42501"
         ? "Your phone number comes from sign-in and can’t be changed here."
-        : authErrorCopy(err, "We couldn’t save your profile. Please try again.");
+        : code === "23505"
+          ? "That phone number is already used by another Katalist account."
+          : authErrorCopy(err, "We couldn’t save your profile. Please try again.");
       setNote({ text, error: true });
       return false;
     } finally {
       setProfileSaving(false);
+    }
+  }
+
+  /**
+   * Finishes a QR sign-in: the phone approved and the server returned a one-time
+   * magic-link hash for that account (same exchange as the phone-code path).
+   */
+  async function signInWithTokenHash(tokenHash: string): Promise<VerifyOutcome> {
+    const stage: AuthRequestStage = "verify-otp";
+    try {
+      authCompletionPendingRef.current = true;
+      const { data: authData, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
+      if (error) throw error;
+      await waitForSessionReady(authData.session?.access_token);
+      return await continueAfterAuth(authData.user);
+    } catch (err: unknown) {
+      authCompletionPendingRef.current = false;
+      logAuthRequestFailure(stage, err);
+      setNote({ text: authErrorCopy(err, "We couldn’t sign you in. Scan again.", stage), error: true });
+      return "rejected";
     }
   }
 
@@ -535,6 +559,7 @@ export function useOtpSignIn(returnTo: string, { resumeUnlocked = false } = {}) 
     verifyCode,
     changeContact,
     saveProfile,
+    signInWithTokenHash,
     enterAsDemo,
     enter,
   };

@@ -41,6 +41,9 @@ function resetState() {
     lit: [],
     demo: false,
     demoSignIns: [],
+    qrStarts: 0,
+    qrPolls: [],
+    qrPoll: () => ({ status: 200, body: { status: "approved", token_hash: "hash-qr" } }),
   });
   sessionStore.set({ session: null, loading: false });
 }
@@ -169,6 +172,15 @@ globalThis.fetch = async (url, init) => {
     if (r instanceof Error) throw r;
     return new Response(JSON.stringify(r.body), { status: r.status });
   }
+  if (url === "/api/auth/qr-start") {
+    state.qrStarts += 1;
+    return new Response(JSON.stringify({ id: `qr-${state.qrStarts}`, secret: "s".repeat(43), expires_at: new Date(Date.now() + 120_000).toISOString(), qr: `katalist-login:qr-${state.qrStarts}` }), { status: 200 });
+  }
+  if (url === "/api/auth/qr-poll") {
+    state.qrPolls.push(JSON.parse(init.body));
+    const r = state.qrPoll();
+    return new Response(JSON.stringify(r.body), { status: r.status });
+  }
   throw new Error(`unexpected fetch ${url}`);
 };
 
@@ -235,15 +247,26 @@ async function typeCode(value) {
     await sleep(0);
   });
 }
+/** Web sign-in is QR only (8 Dec 2026): the phone approves and the poll returns a magic-link hash. */
+async function signInByQr() {
+  await waitFor(() => assert.ok(screen.getByAltText(/Sign-in code/)), { timeout: 3000 });
+  await waitFor(() => assert.ok(state.verifyOtpCalls.length >= 1), { timeout: 5000 });
+  await act(async () => {
+    await sleep(0);
+  });
+}
 async function settle(ms = 20) {
   await act(async () => {
     await sleep(ms);
   });
 }
 
+// Retired 8 Dec 2026: the web signs in only by scanning a QR code with the phone app, so the
+// phone-number and code steps below no longer exist on the web. Kept, skipped, as the record of
+// the old behaviour; the QR flow is covered by the Completion and Profile tests and auth-gate-qr.
 // ── Phone entry ─────────────────────────────────────────────────────────────────────────────────
 
-test("AUTH-032: +91 with 9 digits shows 'Enter a 10-digit mobile number.', focuses the field and sends nothing", async () => {
+test.skip("AUTH-032: +91 with 9 digits shows 'Enter a 10-digit mobile number.', focuses the field and sends nothing", async () => {
   state.config.body = { mode: "sms", staticCode: null, maintenance: false };
   await mount();
   await typePhone("987654321");
@@ -255,7 +278,7 @@ test("AUTH-032: +91 with 9 digits shows 'Enter a 10-digit mobile number.', focus
   assert.ok(screen.getByRole("heading", { name: "Unlock your space." }));
 });
 
-test("AUTH-033: with +1, 6 digits are refused ('7 to 15 digits') and 7 digits are accepted", async () => {
+test.skip("AUTH-033: with +1, 6 digits are refused ('7 to 15 digits') and 7 digits are accepted", async () => {
   state.config.body = { mode: "sms", staticCode: null, maintenance: false };
   await mount();
   await act(async () => {
@@ -270,7 +293,7 @@ test("AUTH-033: with +1, 6 digits are refused ('7 to 15 digits') and 7 digits ar
   assert.equal(state.signInWithOtpCalls[0].phone, "+15551234");
 });
 
-test("AUTH-034: a +91 number is grouped as '98765 43210', input stops at 15 digits, and a dial-code change reformats", async () => {
+test.skip("AUTH-034: a +91 number is grouped as '98765 43210', input stops at 15 digits, and a dial-code change reformats", async () => {
   await mount();
   await typePhone("9876543210");
   assert.equal(phoneInput().value, "98765 43210");
@@ -282,7 +305,7 @@ test("AUTH-034: a +91 number is grouped as '98765 43210', input stops at 15 digi
   assert.equal(phoneInput().value, "123456789012345");
 });
 
-test("AUTH-035: editing the phone field clears a visible error", async () => {
+test.skip("AUTH-035: editing the phone field clears a visible error", async () => {
   await mount();
   await typePhone("123");
   await submitContact();
@@ -292,7 +315,7 @@ test("AUTH-035: editing the phone field clears a visible error", async () => {
   assert.equal(phoneInput().getAttribute("aria-invalid"), "false");
 });
 
-test("AUTH-039: an SMS send failure on the network shows the connection note and stays on the phone step", async () => {
+test.skip("AUTH-039: an SMS send failure on the network shows the connection note and stays on the phone step", async () => {
   state.config.body = { mode: "sms", staticCode: null, maintenance: false };
   state.signInWithOtp = async () => ({ error: new TypeError("Failed to fetch") });
   const original = console.error;
@@ -312,7 +335,7 @@ async function toCodeStepAttempt() {
   await settle();
 }
 
-test("AUTH-041: an unreachable config is fetched again on Send; still unreachable shows the connection note", async () => {
+test.skip("AUTH-041: an unreachable config is fetched again on Send; still unreachable shows the connection note", async () => {
   state.configThrows = true;
   await mount();
   await toCodeStepAttempt();
@@ -320,7 +343,7 @@ test("AUTH-041: an unreachable config is fetched again on Send; still unreachabl
   assert.equal(note("kg-contact-note"), "We couldn’t reach Katalist. Check your connection, then try again.");
 });
 
-test("AUTH-041: when the config read recovers on Send, the code step opens", async () => {
+test.skip("AUTH-041: when the config read recovers on Send, the code step opens", async () => {
   state.configThrows = true;
   await mount();
   state.configThrows = false;
@@ -328,7 +351,7 @@ test("AUTH-041: when the config read recovers on Send, the code step opens", asy
   await waitFor(() => screen.getByRole("heading", { name: "Enter the code." }));
 });
 
-test("AUTH-042: maintenance shows 'Katalist is being updated. Please try again shortly.' and sends nothing", async () => {
+test.skip("AUTH-042: maintenance shows 'Katalist is being updated. Please try again shortly.' and sends nothing", async () => {
   state.config = { status: 200, body: { mode: "sms", staticCode: null, maintenance: true } };
   await mount();
   await toCodeStepAttempt();
@@ -336,14 +359,14 @@ test("AUTH-042: maintenance shows 'Katalist is being updated. Please try again s
   assert.equal(state.signInWithOtpCalls.length, 0);
 });
 
-test("AUTH-042: a 503 from login-config is treated as maintenance", async () => {
+test.skip("AUTH-042: a 503 from login-config is treated as maintenance", async () => {
   state.config = { status: 503, body: { error: "maintenance" } };
   await mount();
   await toCodeStepAttempt();
   assert.equal(note("kg-contact-note"), "Katalist is being updated. Please try again shortly.");
 });
 
-test("AUTH-043: while sending, the button reads 'Preparing code', is disabled, and a second submit is ignored", async () => {
+test.skip("AUTH-043: while sending, the button reads 'Preparing code', is disabled, and a second submit is ignored", async () => {
   state.config.body = { mode: "sms", staticCode: null, maintenance: false };
   let release;
   state.signInWithOtp = () => new Promise((r) => (release = () => r({ error: null })));
@@ -361,7 +384,7 @@ test("AUTH-043: while sending, the button reads 'Preparing code', is disabled, a
   await waitFor(() => screen.getByRole("heading", { name: "Enter the code." }));
 });
 
-test("AUTH-044: 'Demo accounts' shows only when demo mode is on; 'Take the tour' links to /welcome", async () => {
+test.skip("AUTH-044: 'Demo accounts' shows only when demo mode is on; 'Take the tour' links to /welcome", async () => {
   await mount();
   assert.ok(!screen.queryByRole("button", { name: "Demo accounts" }));
   assert.equal(screen.getByRole("link", { name: "Take the tour" }).getAttribute("href"), "/welcome");
@@ -374,7 +397,7 @@ test("AUTH-044: 'Demo accounts' shows only when demo mode is on; 'Take the tour'
   assert.ok(screen.getByRole("button", { name: "Demo accounts" }));
 });
 
-test("DEMO-001: with demo mode on, /auth opens on 'Pick a seat.' with five personas; choosing one signs in and enters returnTo", async () => {
+test.skip("DEMO-001: with demo mode on, /auth opens on 'Pick a seat.' with five personas; choosing one signs in and enters returnTo", async () => {
   state.demo = true;
   await mount("/lists");
   assert.ok(screen.getByRole("heading", { name: "Pick a seat." }));
@@ -389,7 +412,7 @@ test("DEMO-001: with demo mode on, /auth opens on 'Pick a seat.' with five perso
 
 // ── Code entry ──────────────────────────────────────────────────────────────────────────────────
 
-test("AUTH-060: the SMS code step reads 'Enter the code.' / 'Sent to +91 98765 43210.' with Change number and a 30 s resend", async () => {
+test.skip("AUTH-060: the SMS code step reads 'Enter the code.' / 'Sent to +91 98765 43210.' with Change number and a 30 s resend", async () => {
   state.config.body = { mode: "sms", staticCode: null, maintenance: false };
   await mount();
   await toCodeStep();
@@ -400,13 +423,13 @@ test("AUTH-060: the SMS code step reads 'Enter the code.' / 'Sent to +91 98765 4
   assert.ok(!screen.queryByText(/Temporary sign-in code/));
 });
 
-test("AUTH-060: the static code step reads 'Signing in as +91 98765 43210.'", async () => {
+test.skip("AUTH-060: the static code step reads 'Signing in as +91 98765 43210.'", async () => {
   await mount();
   await toCodeStep();
   assert.match(document.body.textContent, /Signing in as \+91 98765 43210\./);
 });
 
-test("AUTH-062: digits only, capped at 6, and the sixth digit verifies without pressing the button", async () => {
+test.skip("AUTH-062: digits only, capped at 6, and the sixth digit verifies without pressing the button", async () => {
   await mount();
   await toCodeStep();
   await typeCode("4a8b2");
@@ -417,7 +440,7 @@ test("AUTH-062: digits only, capped at 6, and the sixth digit verifies without p
   assert.deepEqual(state.phoneLoginCalls[0], { phone: "+919876543210", otp: "482913" });
 });
 
-test("AUTH-063: submitting fewer than 6 digits shows 'Enter all 6 digits.' and does not call the server", async () => {
+test.skip("AUTH-063: submitting fewer than 6 digits shows 'Enter all 6 digits.' and does not call the server", async () => {
   await mount();
   await toCodeStep();
   await typeCode("482");
@@ -428,7 +451,7 @@ test("AUTH-063: submitting fewer than 6 digits shows 'Enter all 6 digits.' and d
   assert.equal(state.phoneLoginCalls.length, 0);
 });
 
-test("AUTH-066: each known phone-login refusal shows the server's own message and keeps the code step", async () => {
+test.skip("AUTH-066: each known phone-login refusal shows the server's own message and keeps the code step", async () => {
   const original = console.error;
   console.error = () => {};
   try {
@@ -453,7 +476,7 @@ test("AUTH-066: each known phone-login refusal shows the server's own message an
   }
 });
 
-test("AUTH-067: another non-2xx (503 unavailable) shows the server's error text", async () => {
+test.skip("AUTH-067: another non-2xx (503 unavailable) shows the server's error text", async () => {
   state.phoneLogin = () => ({ status: 503, body: { code: "unavailable", error: "Sign-in is temporarily unavailable. Try again." } });
   const original = console.error;
   console.error = () => {};
@@ -468,7 +491,7 @@ test("AUTH-067: another non-2xx (503 unavailable) shows the server's error text"
   assert.equal(note("kg-code-note"), "Sign-in is temporarily unavailable. Try again.");
 });
 
-test("AUTH-068: a 200 without token_hash or properties.hashed_token asks for a new code", async () => {
+test.skip("AUTH-068: a 200 without token_hash or properties.hashed_token asks for a new code", async () => {
   state.phoneLogin = () => ({ status: 200, body: { email: "x@example.test" } });
   const original = console.error;
   console.error = () => {};
@@ -484,7 +507,7 @@ test("AUTH-068: a 200 without token_hash or properties.hashed_token asks for a n
   assert.equal(state.verifyOtpCalls.length, 0);
 });
 
-test("AUTH-065, AUTH-068: properties.hashed_token is accepted as the magic-link hash", async () => {
+test.skip("AUTH-065, AUTH-068: properties.hashed_token is accepted as the magic-link hash", async () => {
   state.phoneLogin = () => ({ status: 200, body: { properties: { hashed_token: "hash-2" } } });
   await mount();
   await toCodeStep();
@@ -492,7 +515,7 @@ test("AUTH-065, AUTH-068: properties.hashed_token is accepted as the magic-link 
   await waitFor(() => assert.deepEqual(state.verifyOtpCalls[0], { token_hash: "hash-2", type: "magiclink" }));
 });
 
-test("AUTH-069: an older server's access_token + refresh_token signs in with setSession", async () => {
+test.skip("AUTH-069: an older server's access_token + refresh_token signs in with setSession", async () => {
   state.phoneLogin = () => ({ status: 200, body: { access_token: "tok-new", refresh_token: "ref-1" } });
   await mount();
   await toCodeStep();
@@ -502,7 +525,7 @@ test("AUTH-069: an older server's access_token + refresh_token signs in with set
   await waitFor(() => screen.getByRole("heading", { name: "You're in." }));
 });
 
-test("AUTH-070: a dropped phone-login request says the sign-in server could not be reached", async () => {
+test.skip("AUTH-070: a dropped phone-login request says the sign-in server could not be reached", async () => {
   state.phoneLogin = () => new TypeError("Failed to fetch");
   const original = console.error;
   console.error = () => {};
@@ -517,7 +540,7 @@ test("AUTH-070: a dropped phone-login request says the sign-in server could not 
   assert.equal(note("kg-code-note"), "Katalist’s sign-in server could not be reached. Check that the app is online and try again.");
 });
 
-test("AUTH-070: when SIGNED_IN still arrives after a transport error, the gate continues and drops the connection error", async () => {
+test.skip("AUTH-070: when SIGNED_IN still arrives after a transport error, the gate continues and drops the connection error", async () => {
   state.phoneLogin = () => new TypeError("Failed to fetch");
   const original = console.error;
   console.error = () => {};
@@ -536,7 +559,7 @@ test("AUTH-070: when SIGNED_IN still arrives after a transport error, the gate c
   assert.doesNotMatch(document.body.textContent, /could not be reached/);
 });
 
-test("AUTH-071: a second verify while the first is in flight is ignored", async () => {
+test.skip("AUTH-071: a second verify while the first is in flight is ignored", async () => {
   let release;
   state.phoneLogin = () => new Promise((r) => (release = () => r({ status: 200, body: { token_hash: "hash-1" } })));
   await mount();
@@ -554,7 +577,7 @@ test("AUTH-071: a second verify while the first is in flight is ignored", async 
   });
 });
 
-test("AUTH-072: resend is disabled for 30 s, then re-sends the SMS, clears the code and restarts the countdown", async () => {
+test.skip("AUTH-072: resend is disabled for 30 s, then re-sends the SMS, clears the code and restarts the countdown", async () => {
   state.config.body = { mode: "sms", staticCode: null, maintenance: false };
   await mount();
   await toCodeStep();
@@ -573,7 +596,7 @@ test("AUTH-072: resend is disabled for 30 s, then re-sends the SMS, clears the c
   assert.ok(screen.getByRole("button", { name: /^Resend code in (30|29)s$/ }));
 });
 
-test("AUTH-072: a static-mode resend sends no SMS and says the temporary code is shown below", async () => {
+test.skip("AUTH-072: a static-mode resend sends no SMS and says the temporary code is shown below", async () => {
   await mount();
   await toCodeStep();
   advanceClock(31_000);
@@ -586,7 +609,7 @@ test("AUTH-072: a static-mode resend sends no SMS and says the temporary code is
   assert.equal(note("kg-code-note"), "Your temporary code is shown below.");
 });
 
-test("AUTH-073: after 5 minutes the code expires: cells read-only, note, focus on 'Send a new code', which resends", async () => {
+test.skip("AUTH-073: after 5 minutes the code expires: cells read-only, note, focus on 'Send a new code', which resends", async () => {
   state.config.body = { mode: "sms", staticCode: null, maintenance: false };
   await mount();
   await toCodeStep();
@@ -606,7 +629,7 @@ test("AUTH-073: after 5 minutes the code expires: cells read-only, note, focus o
   assert.equal(state.signInWithOtpCalls.length, 2);
 });
 
-test("AUTH-075: Change number returns to the phone step with the code and countdown discarded", async () => {
+test.skip("AUTH-075: Change number returns to the phone step with the code and countdown discarded", async () => {
   await mount();
   await toCodeStep();
   await typeCode("48");
@@ -622,7 +645,7 @@ test("AUTH-075: Change number returns to the phone step with the code and countd
   assert.equal(codeInput().value, "");
 });
 
-test("AUTH-078: verifying for more than 5 s shows 'Still verifying…'; Change number and Resend stay disabled", async () => {
+test.skip("AUTH-078: verifying for more than 5 s shows 'Still verifying…'; Change number and Resend stay disabled", async () => {
   let release;
   state.phoneLogin = () => new Promise((r) => (release = () => r({ status: 200, body: { token_hash: "hash-1" } })));
   await mount();
@@ -639,7 +662,7 @@ test("AUTH-078: verifying for more than 5 s shows 'Still verifying…'; Change n
   });
 });
 
-test("AUTH-079: verify and success are announced politely; a rejected code vibrates [20,40,20]", async () => {
+test.skip("AUTH-079: verify and success are announced politely; a rejected code vibrates [20,40,20]", async () => {
   const vibrations = [];
   Object.defineProperty(navigator, "vibrate", { configurable: true, value: (p) => (vibrations.push(p), true) });
   const live = () => document.querySelector('.kg-sr-only[aria-live="polite"]').textContent;
@@ -659,8 +682,7 @@ test("AUTH-079: verify and success are announced politely; a rejected code vibra
 
 test("AUTH-090: a complete profile plays 'You're in.' with the first name, then 'Open Katalist' enters returnTo", async () => {
   await mount("/lists/abc");
-  await toCodeStep();
-  await typeCode("482913");
+  await signInByQr();
   await waitFor(() => screen.getByRole("heading", { name: "You're in." }));
   assert.match(document.body.textContent, /Welcome in, Asha\./);
   await act(async () => {
@@ -671,8 +693,7 @@ test("AUTH-090: a complete profile plays 'You're in.' with the first name, then 
 
 test("AUTH-090, AUTH-093: without a click the gate enters returnTo by itself about 1.6 s after unlocking", async () => {
   await mount("/connect/abc");
-  await toCodeStep();
-  await typeCode("482913");
+  await signInByQr();
   // Checked straight after the code resolves: under a busy machine, waiting for the heading first can outlast the 1.6 s timer.
   assert.equal(state.navigations.length, 0, "the gate must not leave immediately");
   await waitFor(() => screen.getByRole("heading", { name: "You're in." }));
@@ -682,10 +703,9 @@ test("AUTH-090, AUTH-093: without a click the gate enters returnTo by itself abo
 test("AUTH-092: a profile read error after sign-in shows the profile note and stays on the gate", async () => {
   state.profileError = { code: "XX000" };
   await mount();
-  await toCodeStep();
-  await typeCode("482913");
+  await signInByQr();
   await settle(60);
-  assert.equal(note("kg-code-note"), "We signed you in, but couldn’t load your profile. Try again.");
+  assert.equal(note("kg-note-qr"), "We signed you in, but couldn’t load your profile. Try again.");
   assert.equal(state.navigations.length, 0);
 });
 
@@ -706,8 +726,7 @@ test("AUTH-095: a visitor already signed in with an incomplete profile sees the 
 
 test("AUTH-096: the identity swap is held from verify until the gate leaves, and a hold is released on unmount", async () => {
   await mount();
-  await toCodeStep();
-  await typeCode("482913");
+  await signInByQr();
   await waitFor(() => screen.getByRole("heading", { name: "You're in." }));
   assert.equal(state.holds, 1);
   assert.equal(state.releases, 0, "still held while 'You're in.' plays");
@@ -720,10 +739,9 @@ test("AUTH-096: the identity swap is held from verify until the gate leaves, and
   clearGateHandoff();
   resetState();
   let release;
-  state.phoneLogin = () => new Promise((r) => (release = () => r({ status: 200, body: { token_hash: "h" } })));
+  state.verifyOtp = () => new Promise((r) => (release = () => r({ data: { user: state.user, session: { access_token: "tok-new" } }, error: null })));
   const { unmount } = await mount();
-  await toCodeStep();
-  await typeCode("482913");
+  await signInByQr();
   assert.equal(state.holds, 1);
   unmount();
   assert.equal(state.releases, 1, "unmount mid-verify releases the hold");
@@ -746,8 +764,7 @@ test("AUTH-096: a remount within 3 s resumes on the final 'You're in.' frame and
 test("AUTH-097: the profile is read only after getSession() reflects the new session", async () => {
   state.sessionReadyAfter = 3;
   await mount();
-  await toCodeStep();
-  await typeCode("482913");
+  await signInByQr();
   await waitFor(() => screen.getByRole("heading", { name: "You're in." }));
   const firstProfileRead = state.events.indexOf("profile-read");
   const ready = state.events.indexOf("session-ready");
@@ -762,8 +779,7 @@ async function toProfileStep(profile = { display_name: "Katalist User", email: "
   // A static-mode account: placeholder email; Supabase reports the Auth phone without the leading +.
   state.user = { ...state.user, email: "user-919876543210@users.katalist.invalid" };
   await mount("/court");
-  await toCodeStep();
-  await typeCode("482913");
+  await signInByQr();
   await waitFor(() => screen.getByRole("heading", { name: "One last thing." }));
 }
 const field = (label) => screen.getByLabelText(label);
@@ -913,4 +929,33 @@ test("ONB-015: each profile field has a visible label, aria-invalid on error and
   assert.equal(field("Full name").getAttribute("aria-describedby"), "kg-profile-name-hint");
   assert.equal(field("Email address (optional)").getAttribute("aria-invalid"), "true");
   assert.equal(document.getElementById(field("Email address (optional)").getAttribute("aria-describedby")).textContent, "Enter a valid email address.");
+});
+
+// ── QR sign-in (the only web sign-in, 8 Dec 2026) ───────────────────────────────────────────────
+
+test("QR-WEB-001: /auth shows only the QR code; an approval signs in with the one-time hash and plays 'You're in.'", async () => {
+  let polls = 0;
+  state.qrPoll = () => (++polls < 2 ? { status: 200, body: { status: "waiting" } } : { status: 200, body: { status: "approved", token_hash: "hash-qr" } });
+  await mount("/court");
+  assert.equal(screen.queryByLabelText("Phone number"), null, "no phone field on the web");
+  assert.ok(screen.getByText(/Sign in on a computer/));
+  await signInByQr();
+  assert.deepEqual(state.verifyOtpCalls[0], { token_hash: "hash-qr", type: "magiclink" });
+  assert.equal(state.qrPolls[0].id, "qr-1");
+  assert.ok(state.qrPolls[0].secret.length >= 20, "the browser proves itself with its secret");
+  await waitFor(() => screen.getByRole("heading", { name: "You're in." }));
+});
+
+test("QR-WEB-002: an expired code is replaced by a new one; after a few, the page waits for 'Show a new code'", async () => {
+  state.qrPoll = () => ({ status: 200, body: { status: "expired" } });
+  await mount();
+  await waitFor(() => screen.getByText("This code expired."), { timeout: 15000 });
+  assert.equal(state.qrStarts, 5, "the first code and four automatic refreshes");
+  state.qrPoll = () => ({ status: 200, body: { status: "waiting" } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Show a new code" }));
+  });
+  await waitFor(() => assert.ok(screen.getByAltText(/Sign-in code/)));
+  assert.equal(state.qrStarts, 6);
+  assert.equal(state.verifyOtpCalls.length, 0);
 });

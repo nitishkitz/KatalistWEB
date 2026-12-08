@@ -94,7 +94,7 @@ export type PhoneLoginResult = { ok: true; token_hash: string; email: string } |
 const fail = (status: number, code: PhoneLoginFailure["code"], message: string, retryAfterSec?: number): PhoneLoginFailure =>
   ({ ok: false, status, code, message, ...(retryAfterSec ? { retryAfterSec } : {}) });
 
-function placeholderEmail(phone: string): string {
+export function placeholderEmail(phone: string): string {
   return `user-${phone.replace(/\D/g, "")}@users.katalist.invalid`;
 }
 

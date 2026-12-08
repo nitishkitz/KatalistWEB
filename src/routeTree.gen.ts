@@ -34,6 +34,8 @@ import { Route as ApiAssistantStreamRouteImport } from './routes/api/assistant/s
 import { Route as ApiAssistantVoiceConfigRouteImport } from './routes/api/assistant/voice-config'
 import { Route as ApiAuthLoginConfigRouteImport } from './routes/api/auth/login-config'
 import { Route as ApiAuthPhoneLoginRouteImport } from './routes/api/auth/phone-login'
+import { Route as ApiAuthQrPollRouteImport } from './routes/api/auth/qr-poll'
+import { Route as ApiAuthQrStartRouteImport } from './routes/api/auth/qr-start'
 import { Route as ApiBucketsAddItemRouteImport } from './routes/api/buckets/add-item'
 import { Route as ApiCallsIceServersRouteImport } from './routes/api/calls/ice-servers'
 import { Route as ApiCallsRingRouteImport } from './routes/api/calls/ring'
@@ -220,6 +222,16 @@ const ApiAuthLoginConfigRoute = ApiAuthLoginConfigRouteImport.update({
 const ApiAuthPhoneLoginRoute = ApiAuthPhoneLoginRouteImport.update({
   id: '/api/auth/phone-login',
   path: '/api/auth/phone-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthQrPollRoute = ApiAuthQrPollRouteImport.update({
+  id: '/api/auth/qr-poll',
+  path: '/api/auth/qr-poll',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthQrStartRoute = ApiAuthQrStartRouteImport.update({
+  id: '/api/auth/qr-start',
+  path: '/api/auth/qr-start',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBucketsAddItemRoute = ApiBucketsAddItemRouteImport.update({
@@ -581,6 +593,8 @@ export interface FileRoutesByFullPath {
   '/api/assistant/voice-config': typeof ApiAssistantVoiceConfigRoute
   '/api/auth/login-config': typeof ApiAuthLoginConfigRoute
   '/api/auth/phone-login': typeof ApiAuthPhoneLoginRoute
+  '/api/auth/qr-poll': typeof ApiAuthQrPollRoute
+  '/api/auth/qr-start': typeof ApiAuthQrStartRoute
   '/api/buckets/add-item': typeof ApiBucketsAddItemRoute
   '/api/calls/ice-servers': typeof ApiCallsIceServersRoute
   '/api/calls/ring': typeof ApiCallsRingRoute
@@ -667,6 +681,8 @@ export interface FileRoutesByTo {
   '/api/assistant/voice-config': typeof ApiAssistantVoiceConfigRoute
   '/api/auth/login-config': typeof ApiAuthLoginConfigRoute
   '/api/auth/phone-login': typeof ApiAuthPhoneLoginRoute
+  '/api/auth/qr-poll': typeof ApiAuthQrPollRoute
+  '/api/auth/qr-start': typeof ApiAuthQrStartRoute
   '/api/buckets/add-item': typeof ApiBucketsAddItemRoute
   '/api/calls/ice-servers': typeof ApiCallsIceServersRoute
   '/api/calls/ring': typeof ApiCallsRingRoute
@@ -757,6 +773,8 @@ export interface FileRoutesById {
   '/api/assistant/voice-config': typeof ApiAssistantVoiceConfigRoute
   '/api/auth/login-config': typeof ApiAuthLoginConfigRoute
   '/api/auth/phone-login': typeof ApiAuthPhoneLoginRoute
+  '/api/auth/qr-poll': typeof ApiAuthQrPollRoute
+  '/api/auth/qr-start': typeof ApiAuthQrStartRoute
   '/api/buckets/add-item': typeof ApiBucketsAddItemRoute
   '/api/calls/ice-servers': typeof ApiCallsIceServersRoute
   '/api/calls/ring': typeof ApiCallsRingRoute
@@ -848,6 +866,8 @@ export interface FileRouteTypes {
     | '/api/assistant/voice-config'
     | '/api/auth/login-config'
     | '/api/auth/phone-login'
+    | '/api/auth/qr-poll'
+    | '/api/auth/qr-start'
     | '/api/buckets/add-item'
     | '/api/calls/ice-servers'
     | '/api/calls/ring'
@@ -934,6 +954,8 @@ export interface FileRouteTypes {
     | '/api/assistant/voice-config'
     | '/api/auth/login-config'
     | '/api/auth/phone-login'
+    | '/api/auth/qr-poll'
+    | '/api/auth/qr-start'
     | '/api/buckets/add-item'
     | '/api/calls/ice-servers'
     | '/api/calls/ring'
@@ -1023,6 +1045,8 @@ export interface FileRouteTypes {
     | '/api/assistant/voice-config'
     | '/api/auth/login-config'
     | '/api/auth/phone-login'
+    | '/api/auth/qr-poll'
+    | '/api/auth/qr-start'
     | '/api/buckets/add-item'
     | '/api/calls/ice-servers'
     | '/api/calls/ring'
@@ -1107,6 +1131,8 @@ export interface RootRouteChildren {
   ApiAssistantVoiceConfigRoute: typeof ApiAssistantVoiceConfigRoute
   ApiAuthLoginConfigRoute: typeof ApiAuthLoginConfigRoute
   ApiAuthPhoneLoginRoute: typeof ApiAuthPhoneLoginRoute
+  ApiAuthQrPollRoute: typeof ApiAuthQrPollRoute
+  ApiAuthQrStartRoute: typeof ApiAuthQrStartRoute
   ApiBucketsAddItemRoute: typeof ApiBucketsAddItemRoute
   ApiCallsIceServersRoute: typeof ApiCallsIceServersRoute
   ApiCallsRingRoute: typeof ApiCallsRingRoute
@@ -1346,6 +1372,20 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/phone-login'
       fullPath: '/api/auth/phone-login'
       preLoaderRoute: typeof ApiAuthPhoneLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/qr-poll': {
+      id: '/api/auth/qr-poll'
+      path: '/api/auth/qr-poll'
+      fullPath: '/api/auth/qr-poll'
+      preLoaderRoute: typeof ApiAuthQrPollRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/qr-start': {
+      id: '/api/auth/qr-start'
+      path: '/api/auth/qr-start'
+      fullPath: '/api/auth/qr-start'
+      preLoaderRoute: typeof ApiAuthQrStartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/buckets/add-item': {
@@ -1842,6 +1882,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAssistantVoiceConfigRoute: ApiAssistantVoiceConfigRoute,
   ApiAuthLoginConfigRoute: ApiAuthLoginConfigRoute,
   ApiAuthPhoneLoginRoute: ApiAuthPhoneLoginRoute,
+  ApiAuthQrPollRoute: ApiAuthQrPollRoute,
+  ApiAuthQrStartRoute: ApiAuthQrStartRoute,
   ApiBucketsAddItemRoute: ApiBucketsAddItemRoute,
   ApiCallsIceServersRoute: ApiCallsIceServersRoute,
   ApiCallsRingRoute: ApiCallsRingRoute,
