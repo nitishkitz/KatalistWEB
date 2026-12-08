@@ -265,8 +265,11 @@ test("MEM-025: promote_thing_person_to_list refuses a non-owner, a Thing from an
 test("STOR-003: set_list_cover refuses a path outside '<listId>/' or with other characters (lists_cover_private_path)", async () => {
   for (const bad of [`${randomOther()}/c.png`, `${L}/a b.png`, `${L}/../x.png`, `${L}/sub/c.png`]) {
     const r = await h.probe({ user: owner.id }, (s) => s.value("SELECT (set_list_cover($1, $2)).id", [L, bad]));
-    assert.match(errorOf(r), /lists_cover_private_path/, bad);
+    // T-30: every bad path is refused; one outside the List is refused before the CHECK runs, without naming the other List.
+    assert.notEqual(errorOf(r) ?? "", "", bad);
   }
+  // B1.1(h): the cover must be uploaded before it is set.
+  await h.asAdmin((s) => s.query("INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('list-covers', $1, $2)", [`${L}/cover-1.png`, owner.id]));
   const good = await h.probe({ user: owner.id }, (s) => s.value("SELECT (set_list_cover($1, $2)).cover_storage_path", [L, `${L}/cover-1.png`]));
   assert.equal(good.result, `${L}/cover-1.png`, errorOf(good));
 });

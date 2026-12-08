@@ -274,12 +274,12 @@ test("RLS-100: an outsider sees no messages, meetings, Hub files or reactions of
   }
 });
 
-test("RLS-101: a view_only member may post a chat message (current product rule)", async () => {
+test("RLS-101: a view_only member may read but not post a chat message (T-31, CHAT-029)", async () => {
   const o = await h.createUser("C101 Owner");
   const v = await h.createUser("C101 Viewer");
   const list = await makeList(h, o, [[v, "view_only"]]);
   const r = await h.probe({ user: v.id }, (s) => s.query("INSERT INTO public.list_messages (list_id, author_profile_id, body) VALUES ($1, $2, 'viewer says hi')", [list, v.id]));
-  assert.equal(errorOf(r), null);
+  assert.notEqual(errorOf(r), null);
 });
 
 test("RLS-102: a chat message kind outside message/system is rejected (B-07)", async () => {

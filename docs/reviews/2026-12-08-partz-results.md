@@ -82,6 +82,8 @@ Tests that touch security, fail at the baseline and stay as they are (T-18): UPL
 
 ### 0.5 For Claude (nothing below was edited)
 
+**Settled by Claude after Part Z:** items 1 to 4 under T-30, T-31 and T-32 (`DECISIONS-2026-12-08.md`). XC-STO-001, HUB-030, STOR-003, RLS-101 and RLS-150 pass. Item 5 and the baseline security failures stay out of scope (T-18).
+
 1. **XC-STO-001, hub files.** Decide whether hub-file update and delete should stay "any List writer" (the plan, and the same right the `hub_files` table already gives) or return to "uploader only" as list-chat has. The second option is a two-line change in `20261208100000_storage_access.sql` (add `owner = auth.uid()` to the update and delete policies) and keeps the test as written.
 2. **HUB-030.** One line in `katalist_priv.check_hub_file_path` (`IF NEW.storage_path IS NULL OR NEW.is_folder THEN RETURN NEW;`) lets the table check refuse a folder with a path, as the test expects.
 3. **STOR-003.** `set_list_cover` checks that the List owns the path before the `lists_cover_private_path` check. Decide which error a wrong-List path should give; UPL-LCOV-009 currently pins the other order.

@@ -124,9 +124,11 @@ CREATE POLICY "kt hub files insert" ON storage.objects FOR INSERT TO authenticat
   WITH CHECK (bucket_id = 'hub-files' AND owner = auth.uid() AND katalist_priv.storage_segments(name) = 2
               AND katalist_priv.can_write_list(katalist_priv.storage_list_of(name)));
 DROP POLICY IF EXISTS "kt hub files update" ON storage.objects;
+-- Replace: only the uploader, while they can still write to the List (XC-STO-001).
+-- Delete: any List writer, matching the hub_files table, so a deleted row leaves no orphaned blob (RLS-150).
 CREATE POLICY "kt hub files update" ON storage.objects FOR UPDATE TO authenticated
-  USING (bucket_id = 'hub-files' AND katalist_priv.can_write_list(katalist_priv.storage_list_of(name)))
-  WITH CHECK (bucket_id = 'hub-files' AND katalist_priv.can_write_list(katalist_priv.storage_list_of(name)));
+  USING (bucket_id = 'hub-files' AND owner = auth.uid() AND katalist_priv.can_write_list(katalist_priv.storage_list_of(name)))
+  WITH CHECK (bucket_id = 'hub-files' AND owner = auth.uid() AND katalist_priv.can_write_list(katalist_priv.storage_list_of(name)));
 DROP POLICY IF EXISTS "kt hub files delete" ON storage.objects;
 CREATE POLICY "kt hub files delete" ON storage.objects FOR DELETE TO authenticated
   USING (bucket_id = 'hub-files' AND katalist_priv.can_write_list(katalist_priv.storage_list_of(name)));
@@ -197,7 +199,8 @@ CREATE TRIGGER trg_list_messages_attachment_key BEFORE INSERT OR UPDATE OF attac
 CREATE OR REPLACE FUNCTION katalist_priv.check_hub_file_path()
 RETURNS trigger LANGUAGE plpgsql SET search_path TO 'pg_catalog', 'public', 'katalist_priv' AS $$
 BEGIN
-  IF NEW.storage_path IS NULL THEN RETURN NEW; END IF;
+  -- Folders are left to the table check hub_files_folder_no_path (HUB-030).
+  IF NEW.storage_path IS NULL OR NEW.is_folder THEN RETURN NEW; END IF;
   IF NEW.storage_path ~ '(^|/)\.{1,2}(/|$)'
      OR NEW.storage_path !~ ('^' || NEW.list_id::text || '/[^/\\[:cntrl:]]+$') THEN
     RAISE EXCEPTION 'This file does not belong to this List.' USING ERRCODE = '42501';
