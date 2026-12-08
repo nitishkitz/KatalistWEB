@@ -78,6 +78,8 @@ export type DraftThing = {
   kind: ThingKind;
   action: string;
   textRaw: string;
+  /** Known List and Bucket names; a typed "#name" or "/name" is routing and never part of the title. */
+  tags?: string[];
   /** Split items share a whole capture; never merge other items into their title. */
   captureScope?: "single" | "split";
   mode: Mode;

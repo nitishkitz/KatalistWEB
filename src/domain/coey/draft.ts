@@ -251,6 +251,8 @@ export type BuildInput = {
   cal: HolderCalendar;
   holderCals?: Record<string, HolderCalendar>;
   validation?: Omit<ValidationContext, "now" | "senderCal">;
+  /** Known List and Bucket names, so "#Home Reno Tasks" leaves the title whole. */
+  tags?: string[];
 };
 
 function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIssue[], index: number) {
@@ -310,6 +312,7 @@ function buildOne(thing: InterpretedThing, input: BuildInput, timeIssues: TimeIs
     kind,
     action: thing.action.trim() || text.trim(),
     textRaw: text,
+    ...(input.tags?.length ? { tags: input.tags } : {}),
     captureScope: input.interpretation.things.length > 1 && selections.split !== "one" ? "split" : "single",
     mode,
     participants,

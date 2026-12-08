@@ -34,7 +34,10 @@ function newKey() {
  * plan builder places and validates it, the user's explicit choices are
  * constraints, and nothing is created except through `decideSend`.
  */
-export function useCoeyComposer({ text, mode, enabled }: { text: string; mode: "work" | "home"; enabled: boolean }) {
+export function useCoeyComposer({ text, mode, enabled, tagNames }: { text: string; mode: "work" | "home"; enabled: boolean; tagNames?: string[] }) {
+  const tagKey = JSON.stringify(tagNames ?? []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- tagKey is the content of tagNames
+  const tags = useMemo(() => tagNames ?? [], [tagKey]);
   const ctx = useCoeyContext();
   // S1 holder load, V4.5 duplicates and S2 urgency inflation read the Things the sender already sent
   // (the Court's With Others list). The key keeps the inputs stable between renders.
@@ -69,8 +72,9 @@ export function useCoeyComposer({ text, mode, enabled }: { text: string; mode: "
       cal: ctx.calendar,
       holderCals: ctx.holderCals,
       validation: { dismissedCounts: ctx.dismissedCounts, ...sender },
+      tags,
     });
-  }, [ctx.viewer, ctx.candidates, ctx.calendar, ctx.holderCals, ctx.dismissedCounts, sender, mode]);
+  }, [ctx.viewer, ctx.candidates, ctx.calendar, ctx.holderCals, ctx.dismissedCounts, sender, mode, tags]);
 
   const current = interpretation.isCurrent(interpretation.state) ? interpretation.state : null;
   const plan = useMemo(() => (current ? buildPlan(current, selections) : null), [current, selections, buildPlan]);

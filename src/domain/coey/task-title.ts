@@ -55,11 +55,37 @@ function editDistance(a: string, b: string): number {
   return row[b.length]!;
 }
 
+/** Removes "#Home Reno Tasks" and "/Q3 Budget" whole when the name is a known List or Bucket. */
+function withoutTags(text: string, tags: string[] = []): string {
+  let out = text;
+  for (const name of [...tags].sort((a, b) => b.length - a.length)) {
+    if (!name.trim()) continue;
+    const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`(^|\\s)[#/]${escaped}(?![\\p{L}\\p{N}])`, "giu"), "$1");
+  }
+  return out;
+}
+
+/** The doer's name never leads the title ("Priya, send the deck" → "send the deck"). */
+function withoutLeadingDoer(action: string, draft: DraftThing): string {
+  let out = action;
+  for (const p of draft.participants) {
+    if (p.role !== "doer" || (p.status !== "resolved" && p.status !== "not_connected")) continue;
+    const names = [p.mention, p.name, p.name?.split(" ")[0]].filter((n): n is string => Boolean(n?.trim()));
+    for (const n of names.sort((a, b) => b.length - a.length)) {
+      const escaped = n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[\\s._]+");
+      const next = out.replace(new RegExp(`^\\s*@?${escaped}(?![\\p{L}\\p{N}])\\s*[,:\\-–]?\\s*`, "iu"), "");
+      if (next !== out && next.trim()) { out = next; break; }
+    }
+  }
+  return out;
+}
+
 export function titleFor(draft: DraftThing): string {
-  const typed = draft.textRaw.replace(MENTION_TOKEN, "$1").replace(/\s+/g, " ").trim();
+  const typed = withoutTags(draft.textRaw, draft.tags).replace(MENTION_TOKEN, "$1").replace(/\s+/g, " ").trim();
   const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   const typedWords = new Set(words(draft.textRaw));
-  const action = draft.action.trim();
+  const action = withoutLeadingDoer(draft.action.trim(), draft);
   const actionWords = words(action);
   // A word counts as typed when it is, or is a spelling fix of, a typed word ("doicter" → "doctor").
   const typedList = [...typedWords];
@@ -101,6 +127,13 @@ export function titleFor(draft: DraftThing): string {
     "with",
     "from",
     "remind",
+    // "ask Priya to send the deck": the asking is the hand-off itself, not part of the task.
+    "ask",
+    "tell",
+    "get",
+    "kindly",
+    "pls",
+    "plz",
   ]);
   const missingContext = words(context)
     .filter((w) => !ignored.has(w))

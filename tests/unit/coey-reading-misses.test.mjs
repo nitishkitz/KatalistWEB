@@ -103,3 +103,24 @@ test("V1.5: 25 o'clock raises the impossible-time question even when the model l
   const q = plan("call the CA at 25 o'clock", [thing({ action: "call the CA" })]);
   assert.ok(ids(q).includes("V1.5"));
 });
+
+// ---- Magic Box tags (@person, #List, /Bucket) never leak into the title -------------------
+const titleOf = (text, t, tags = ["Home Reno Tasks", "Q3 Budget"], people = {}) => buildDraftPlan({
+  text, mode: "work", interpretation: { things: [t], forwarded: false, gibberish: false }, selections: { people },
+  candidates: [RAVI, { profileId: "priya", actorId: "a-p", name: "Priya Shah", connected: true }], viewer, now, cal: defaultCalendar(IST), tags,
+}).things[0].draft.action;
+const doer = (mention) => ({ participants: [{ mention, role: "doer" }], assign_shape: "single" });
+
+test("multi-word #List and /Bucket names leave the title whole", () => {
+  assert.equal(titleOf("@Priya send the deck #Home Reno Tasks", thing({ action: "send the deck", ...doer("Priya") })), "Send the deck");
+  assert.equal(titleOf("@Priya send the deck /Q3 Budget", thing({ action: "send the deck", ...doer("Priya") })), "Send the deck");
+  assert.equal(titleOf("#Home Reno Tasks call the plumber", thing({ action: "call the plumber" })), "Call the plumber");
+});
+
+test("the doer's name never lands in the title", () => {
+  assert.equal(titleOf("ask Priya to send the deck", thing({ action: "send the deck", ...doer("Priya") })), "Send the deck");
+  assert.equal(titleOf("Priya, send the deck", thing({ action: "Priya, send the deck", ...doer("Priya") })), "Send the deck");
+  assert.equal(titleOf("@Priya send the deck", thing({ action: "send the deck", ...doer("Priya") })), "Send the deck");
+  assert.equal(titleOf("send the deck to @Priya", thing({ action: "send the deck to Priya", participants: [{ mention: "Priya", role: "mentioned" }] })), "Send the deck to Priya", "a recipient named in the task stays");
+  assert.equal(titleOf("call Ravi about the GST", thing({ action: "call Ravi about the GST", participants: [{ mention: "Ravi", role: "mentioned" }] })), "Call Ravi about the GST");
+});

@@ -58,10 +58,19 @@ function courtTitles(qc: QueryClient): string[] {
 }
 
 /** Explicit #List and /Bucket syntax the user typed or picked. Links are ignored. */
-function explicitTag(text: string, sigil: "#" | "/"): string | null {
+export function explicitTag(text: string, sigil: "#" | "/", names: string[] = []): string | null {
   const withoutUrls = text.replace(/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi, " ");
-  const match = withoutUrls.match(sigil === "#" ? /(?:^|\s)#([A-Za-z0-9_ -]+?)(?=\s[@#/]|$|\s{2})/ : /(?:^|\s)\/([A-Za-z0-9_ -]+?)(?=\s[@#/]|$|\s{2})/);
-  return match?.[1]?.trim() || null;
+  const at = withoutUrls.search(sigil === "#" ? /(?:^|\s)#[^\s#@/]/ : /(?:^|\s)\/[^\s#@/]/);
+  if (at < 0) return null;
+  const rest = withoutUrls.slice(withoutUrls.indexOf(sigil, at) + 1);
+  // A real List or Bucket name wins, longest first, so "#Home Reno Tasks call the plumber"
+  // is the List "Home Reno Tasks" and the words after it stay the task.
+  const lower = rest.toLowerCase();
+  const known = [...names].sort((a, b) => b.length - a.length)
+    .find((n) => n && lower.startsWith(n.toLowerCase()) && !/[\p{L}\p{N}]/u.test(rest.charAt(n.length)));
+  if (known) return known;
+  // Otherwise only the first word: the rest of the line is never swallowed into a name.
+  return rest.match(/^[^\s@#/]+/)?.[0] ?? null;
 }
 
 type MagicBoxMotionState = "idle" | "hover" | "focused" | "typing" | "submitting" | "processing" | "success" | "error";
@@ -233,7 +242,11 @@ export function MagicBox({
   // Calculations stay local; all other drafts keep the existing semantic path.
   // There is no Toss/Ask switch: each Send asks when Coey reads a question and tosses otherwise.
   // While a Coey discussion is open the input is a follow-up, not a Toss: no interpretation calls.
-  const composer = useCoeyComposer({ text: value, mode: context, enabled: !isPreviewMode() && !calculation && !assistantQuestion });
+  const { lists } = useLists();
+  const { buckets } = useBuckets();
+  // Picked #List and /Bucket names are routing, not part of the title.
+  const tagNames = useMemo(() => [...lists.map((l) => l.name), ...buckets.map((b) => b.name)], [lists, buckets]);
+  const composer = useCoeyComposer({ text: value, mode: context, enabled: !isPreviewMode() && !calculation && !assistantQuestion, tagNames });
   const plan = composer.plan;
   // An instruction about a Thing the person already has goes to Coey, not into a new Thing.
   const commandToCoey = !isPreviewMode() && isCoeyCommand(value, courtTitles(qc));
@@ -260,8 +273,6 @@ export function MagicBox({
   const knownNames = useMemo(() => composer.ctx.candidates.map((c) => c.name), [composer.ctx.candidates]);
   const researchRequest = isResearchRequest(value, knownNames);
   const readsAsQuestion = plan?.court.kind === "answer" || commandToCoey || researchRequest;
-  const { lists } = useLists();
-  const { buckets } = useBuckets();
 
   // T03: register a blocker while there's unsent Magic Box text/files (or
   // a file still processing) so nothing (Morning Brief's auto-open, etc.)
@@ -530,8 +541,8 @@ export function MagicBox({
     firstDraft?.eventTime?.phrase ? { phrase: firstDraft.eventTime.phrase, kind: "due" } : null,
   ].filter((item): item is { phrase: string; kind: string } => Boolean(item) && value.toLowerCase().includes(item!.phrase.toLowerCase()));
 
-  const listTag = useMemo(() => explicitTag(value, "#"), [value]);
-  const bucketTag = useMemo(() => explicitTag(value, "/"), [value]);
+  const listTag = useMemo(() => explicitTag(value, "#", lists.map((l) => l.name)), [value, lists]);
+  const bucketTag = useMemo(() => explicitTag(value, "/", buckets.map((b) => b.name)), [value, buckets]);
   const effectiveListId = useMemo(() => {
     if (listId) return listId;
     if (!listTag) return undefined;
