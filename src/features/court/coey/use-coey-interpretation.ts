@@ -1,3 +1,4 @@
+import { withoutTags } from "@/domain/coey/task-title";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authedFetch } from "@/lib/authed-fetch";
 import { COEY_CONFIG } from "@/domain/coey/config";
@@ -22,7 +23,10 @@ const isTransient = (result: InterpretationState) => result.status === "failed" 
  * late response can never overwrite newer typing. At most one request is in
  * flight; a newer revision aborts the older one.
  */
-export function useCoeyInterpretation(text: string, mode: "work" | "home", enabled: boolean) {
+export function useCoeyInterpretation(text: string, mode: "work" | "home", enabled: boolean, tagNames: string[] = []) {
+  // A #List or /Bucket name is routing, not meaning: "#Katalist Q/A make changes…" read as a question.
+  const tagsRef = useRef(tagNames);
+  tagsRef.current = tagNames;
   const [state, setState] = useState<InterpretationState>({ status: "idle" });
   const revision = useRef(0);
   const inflight = useRef<AbortController | null>(null);
@@ -47,7 +51,7 @@ export function useCoeyInterpretation(text: string, mode: "work" | "home", enabl
         const res = await authedFetch("/api/coey/interpret", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ schema_version: INTERPRETATION_SCHEMA_VERSION, text: value, mode, request_id: requestId, draft_revision: rev }),
+          body: JSON.stringify({ schema_version: INTERPRETATION_SCHEMA_VERSION, text: withoutTags(value, tagsRef.current).replace(/\s+/g, " ").trim() || value, mode, request_id: requestId, draft_revision: rev }),
           signal,
         });
         const body = (await res.json().catch(() => null)) as InterpretResponse | null;

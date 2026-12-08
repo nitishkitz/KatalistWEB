@@ -47,7 +47,7 @@ export function useCoeyComposer({ text, mode, enabled, tagNames }: { text: strin
   const senderInputsKey = JSON.stringify(senderInputsNow);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- senderInputsKey is the content of senderInputsNow
   const sender = useMemo(() => senderInputsNow ?? {}, [senderInputsKey]);
-  const interpretation = useCoeyInterpretation(text, mode, enabled);
+  const interpretation = useCoeyInterpretation(text, mode, enabled, tags);
   const [selections, setSelections] = useState<ComposerSelections>({});
   const [pausedForSend, setPausedForSend] = useState(false);
   const idempotency = useRef<{ fingerprint: string; key: string } | null>(null);

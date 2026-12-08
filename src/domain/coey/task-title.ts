@@ -56,7 +56,7 @@ function editDistance(a: string, b: string): number {
 }
 
 /** Removes "#Home Reno Tasks" and "/Q3 Budget" whole when the name is a known List or Bucket. */
-function withoutTags(text: string, tags: string[] = []): string {
+export function withoutTags(text: string, tags: string[] = []): string {
   let out = text;
   for (const name of [...tags].sort((a, b) => b.length - a.length)) {
     if (!name.trim()) continue;

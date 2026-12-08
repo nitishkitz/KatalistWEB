@@ -146,3 +146,9 @@ test("yesterday is read, so Coey says it has passed instead of dropping it", () 
   assert.equal(p.response.interrupt?.id, "V4.1:action");
   assert.equal(p.response.interrupt.message, "Yesterday has already passed.");
 });
+
+test("a List name is never read as meaning: '#Katalist Q/A' does not turn a task into a question", async () => {
+  const { withoutTags } = await import("../../src/domain/coey/task-title.ts");
+  assert.equal(withoutTags("#Katalist Q/A make changes in figma @Sudheer", ["Katalist Q/A"]).trim(), "make changes in figma @Sudheer");
+  assert.equal(withoutTags("ask about Q/A tests", ["Katalist Q/A"]), "ask about Q/A tests", "only the #-tagged name is removed");
+});
