@@ -4,7 +4,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { nitro } from "nitro/vite";
-import { grokPwaPlugin } from "./scripts/grok-pwa-plugin.mjs";
+import { grokPwaPlugin } from "./tooling/vite/grok-pwa-plugin.mjs";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { maintenanceActive } from "./src/lib/reset-controls.server.ts";
 
