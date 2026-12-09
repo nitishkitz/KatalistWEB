@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { format } from "date-fns";
-import { Calendar, Check, ChevronDown, Folder, Lock, Moon, UserPlus, X } from "lucide-react";
+import { Calendar, Check, ChevronDown, Folder, Moon, UserPlus, X } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +11,7 @@ import { AcknowledgementBadge } from "@/components/katalist/AcknowledgementBadge
 import { WorkStatusBadge } from "@/components/katalist/WorkStatusBadge";
 import { PersonAvatar } from "@/components/katalist/PersonAvatar";
 import { PersonCell } from "@/components/katalist/PersonCell";
-import type { Pace, Person, Thing, WorkStatus } from "@/domain/thing";
+import type { Pace, Person, Thing } from "@/domain/thing";
 import type { getThingCapabilities } from "@/domain/capabilities";
 import type { BucketCard } from "@/domain/bucket";
 import { SNOOZE_OPTIONS, type SnoozeOption } from "../personal-snooze";
@@ -21,8 +21,6 @@ import { ThingWhereRows, ThingWhereValue } from "./ThingWhereRows";
 
 type Caps = ReturnType<typeof getThingCapabilities> | null;
 
-const statuses: WorkStatus[] = ["not_started", "under_progress", "sorted"];
-
 function PaceValue({ pace }: { pace: Pace | null }) {
   return (
     <span className={cn("inline-flex min-h-7 items-center gap-1.5 text-[12px] font-medium", pace ? "text-[#3a4675]" : "text-muted-foreground")}>
@@ -30,19 +28,6 @@ function PaceValue({ pace }: { pace: Pace | null }) {
       <span className="capitalize">{pace ?? "Not set yet"}</span>
     </span>
   );
-}
-
-function statusLabel(s: WorkStatus) {
-  switch (s) {
-    case "not_started":
-      return "Not Started";
-    case "under_progress":
-      return "Under Progress";
-    case "sorted":
-      return "Sorted";
-    case "cancelled":
-      return "Cancelled";
-  }
 }
 
 /**
@@ -93,8 +78,6 @@ export type ThingStatusControlsProps = {
   viewOnly?: boolean;
   assignableList?: Person[];
   onReassign?: (targetId: string) => void;
-  terminal?: boolean;
-  onSetWorkStatus?: (status: "not_started" | "under_progress") => void;
 };
 
 export function ThingStatusControls({
@@ -126,8 +109,6 @@ export function ThingStatusControls({
   viewOnly,
   assignableList,
   onReassign,
-  terminal,
-  onSetWorkStatus,
 }: ThingStatusControlsProps): React.ReactNode {
   const selfAssigned = thing.owner.id === thing.assignee.id;
   const personalPaceLabel = caps?.isAssignee ? "Your pace" : "Assignee’s pace";
@@ -383,7 +364,7 @@ export function ThingStatusControls({
 
       {descriptionSection}
 
-      {viewOnly ? (
+      {viewOnly || !caps?.canAddToBucket ? (
         currentBuckets.length ? (
           <section className="space-y-1.5 xl:col-span-2">
             <h3 className="katalist-section-title">Buckets</h3>
@@ -392,10 +373,27 @@ export function ThingStatusControls({
             </p>
           </section>
         ) : null
-      ) : caps?.canAddToBucket ? (
+      ) : (
         <section className="space-y-1.5 xl:col-span-2">
           <h3 className="katalist-section-title">Buckets</h3>
-          {currentBuckets.length ? <div className="flex flex-wrap gap-1.5">{currentBuckets.map((bucket) => <span key={bucket.id} className="inline-flex items-center gap-1 rounded-lg border border-[#e8def8] bg-[#f8f4ff] px-2 py-1 text-[11px] text-[#624497]">{bucket.name}<button type="button" disabled={busy} onClick={() => onToggleBucket(bucket.id)} aria-label={`Remove from ${bucket.name}`} className="rounded p-0.5 hover:bg-[#eadbff] disabled:opacity-50"><X className="h-3 w-3" /></button></span>)}</div> : null}
+          {currentBuckets.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {currentBuckets.map((bucket) => (
+                <span key={bucket.id} className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg border border-[#e8def8] bg-[#f8f4ff] px-2 py-1 text-[#624497]">
+                  <ThingWhereValue kind="bucket" name={bucket.name} />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onToggleBucket(bucket.id)}
+                    aria-label={`Remove from ${bucket.name}`}
+                    className="shrink-0 rounded p-0.5 hover:bg-[#eadbff] disabled:opacity-50"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : null}
           <select
             disabled={busy}
             className="h-8 w-full rounded-lg border border-border bg-white px-2 text-[12px] outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
@@ -416,7 +414,7 @@ export function ThingStatusControls({
             ))}
           </select>
         </section>
-      ) : null}
+      )}
 
       {listName?.trim() ? (
         <section className="space-y-1.5 xl:col-span-2">
@@ -465,48 +463,6 @@ export function ThingStatusControls({
         </div>
       </section>
 
-      {!terminal ? (
-        <section className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <h3 className="katalist-section-title">Work Status</h3>
-            {!caps?.canSetStatus && !caps?.canSort ? (
-              <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-            ) : null}
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {statuses.map((s) => (
-              <button
-                key={s}
-                type="button"
-                disabled={
-                  busy || Boolean(terminal) || (s === "sorted" ? !caps?.canSort : !caps?.canSetStatus)
-                }
-                onClick={() => {
-                  if (s === "sorted") {
-                    onSort?.();
-                  } else if (s === "not_started" || s === "under_progress") {
-                    onSetWorkStatus?.(s);
-                  }
-                }}
-                className={cn(
-                  "flex h-8 items-center justify-center rounded-lg border px-2 text-center text-[12px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                  thing.workStatus === s
-                    ? "border-primary/30 bg-primary/5 text-primary"
-                    : "border-border bg-white text-muted-foreground hover:border-primary/40 hover:text-foreground",
-                  (terminal || (s === "sorted" ? !caps?.canSort : !caps?.canSetStatus)) &&
-                    "cursor-not-allowed opacity-65",
-                )}
-              >
-                {statusLabel(s)}
-                {thing.workStatus === s &&
-                (terminal || (s === "sorted" ? !caps?.canSort : !caps?.canSetStatus)) ? (
-                  <Lock className="ml-1 inline h-3 w-3" />
-                ) : null}
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
 
     </>
   );

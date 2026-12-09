@@ -18,7 +18,7 @@ export const Route = createFileRoute("/onboarding")({
 function OnboardingRedirect() {
   const navigate = useNavigate();
   const { session, loading } = useSession();
-  const { requestTour } = useTour();
+  const { requestTour, supported } = useTour();
   const started = useRef(false);
 
   useEffect(() => {
@@ -29,8 +29,12 @@ function OnboardingRedirect() {
     }
     if (started.current) return;
     started.current = true;
+    if (!supported) {
+      void navigate({ to: "/", replace: true });
+      return;
+    }
     requestTour("court", { source: "link", mode: "restart", replace: true });
-  }, [loading, session, navigate, requestTour]);
+  }, [loading, session, navigate, requestTour, supported]);
 
   return (
     <div className="min-h-[100dvh] overflow-x-hidden bg-background px-6 py-6 sm:py-8">

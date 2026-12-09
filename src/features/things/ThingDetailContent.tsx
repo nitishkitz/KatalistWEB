@@ -16,8 +16,6 @@ import {
   Bell,
   Calendar,
   Check,
-  Hand,
-  Loader2,
   MoreHorizontal,
   Trash2,
   X,
@@ -32,7 +30,6 @@ import {
   rpcAddThingFile,
   rpcAddToBucket,
   rpcCancelThing,
-  rpcCatchThing,
   rpcCatchAndStart,
   rpcNudgeThing,
   rpcReopenThing,
@@ -40,7 +37,6 @@ import {
   rpcReassignThing,
   rpcSetDue,
   rpcSetOwnerImportance,
-  rpcSetWorkStatus,
   rpcShred,
   rpcSnoozeThing,
   rpcSortThing,
@@ -538,18 +534,10 @@ export function ThingDetailContent({
 
   const terminal = caps?.terminal ?? false;
   const isCourtVariant = variant === "court";
-  // The Court variant already renders Catch / Mark Sorted in its own action
-  // row; due dates have a dedicated popover, leaving cancellation here.
-  const hasMoreActions = isCourtVariant
-    ? Boolean(caps?.canCancel)
-    : Boolean(
-        caps?.canSetDue ||
-        caps?.canCatch ||
-        caps?.canNudge ||
-        caps?.canSort ||
-        caps?.canCancel ||
-        caps?.canShred,
-      );
+  const hasMoreActions = Boolean(
+    caps?.canCancel || caps?.canReopen || caps?.canShred ||
+    (!isCourtVariant && (caps?.canSetDue || caps?.canCatch || caps?.canNudge || caps?.canSort)),
+  );
   // A Coey-scheduled Thing sits where its schedule puts it; show that lane.
   const scheduledLane = coeyLane(thing)?.lane;
   const paceThing: Thing = scheduledLane === "now" || scheduledLane === "next" || scheduledLane === "later" ? { ...thing, personalPace: scheduledLane } : thing;
@@ -582,9 +570,9 @@ export function ThingDetailContent({
       withOptimisticPatch(
         qc,
         thing.id,
-        { acknowledgement: "caught", workStatus: "under_progress", personalPace: "next" },
+        { acknowledgement: "caught", workStatus: "under_progress", personalPace: thing.ownerImportance ?? "next" },
         async () => {
-          await rpcCatchAndStart(thing.id);
+          await rpcCatchAndStart(thing.id, thing.ownerImportance ?? "next");
           toast.success("Caught — now in progress.");
         },
       ),
@@ -648,13 +636,6 @@ export function ThingDetailContent({
       ),
     );
   };
-
-  const handleSetWorkStatus = (status: "not_started" | "under_progress") =>
-    run.mutate(
-      withOptimisticPatch(qc, thing.id, { workStatus: status }, async () => {
-        await rpcSetWorkStatus(thing.id, status);
-      }),
-    );
 
   const handleRemoveCommentAttachment = (id: string) =>
     setCommentAttachments((prev) => {
@@ -853,33 +834,16 @@ export function ThingDetailContent({
       ) : null}
       <CoeyThingActions thing={thing} />
       {coeyMove.dialog}
-      {(!isCourtVariant && (caps?.canCatch || caps?.canNudge || caps?.canSort || caps?.canShred)) || caps?.canCancel ? (
+      {hasMoreActions ? (
         <div className="mt-3 space-y-3">
           {!isCourtVariant && caps?.canCatch ? (
             <button
               type="button"
               disabled={busy}
-              onClick={() =>
-                run.mutate(
-                  withOptimisticPatch(
-                    qc,
-                    thing.id,
-                    { acknowledgement: "caught", personalPace: "next", caughtAt: new Date().toISOString() },
-                    async () => {
-                      await rpcCatchThing(thing.id);
-                      toast.success("Caught.");
-                    },
-                  ),
-                )
-              }
-              className="flex h-8 w-full items-center justify-center gap-2 rounded-lg border border-primary bg-white text-[12px] font-medium text-primary hover:bg-white disabled:opacity-60"
+              onClick={handleCatchAndStart}
+              className="flex h-8 w-full items-center justify-center rounded-lg border border-primary bg-white text-[12px] font-medium text-primary disabled:opacity-60"
             >
-              {busy ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Hand className="h-3.5 w-3.5" />
-              )}
-              Caught It
+              Catch
             </button>
           ) : null}
 
@@ -917,7 +881,7 @@ export function ThingDetailContent({
             </div>
           ) : null}
 
-          {caps?.canCancel || (!isCourtVariant && caps?.canShred) ? (
+          {caps?.canCancel || caps?.canShred || caps?.canReopen ? (
             <div className="grid grid-cols-2 gap-2">
               {caps?.canCancel ? (
                 <button
@@ -930,7 +894,20 @@ export function ThingDetailContent({
                   Cancel Thing
                 </button>
               ) : null}
-              {!isCourtVariant && caps?.canShred ? (
+              {caps?.canReopen ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run.mutate(async () => {
+                    await rpcReopenThing(thing.id);
+                    toast.success("Thing reopened.");
+                  })}
+                  className="inline-flex h-8 items-center justify-center rounded-lg border border-border bg-white text-[12px] disabled:opacity-60"
+                >
+                  Reopen
+                </button>
+              ) : null}
+              {caps?.canShred ? (
                 <button
                   type="button"
                   disabled={busy}
@@ -976,7 +953,7 @@ export function ThingDetailContent({
         <div className="space-y-4 pt-4">
           <ThingStatusControls
             variant="court"
-            descriptionSection={<ThingDescription key={`${thing.id}:${user?.id ?? myActorId}`} thing={thing} canEdit={Boolean(rawCaps?.isOwner) && !viewOnly && thing.detailLevel !== "overview"} />}
+            descriptionSection={<ThingDescription key={`${thing.id}:${user?.id ?? myActorId}`} thing={thing} canEdit={Boolean(rawCaps?.isOwner) && !terminal && !viewOnly && thing.detailLevel !== "overview"} />}
             reviewActionsExternal={reviewActionsExternal}
             thing={paceThing}
             caps={caps}
@@ -1122,7 +1099,7 @@ export function ThingDetailContent({
       <div className="grid grid-cols-1 gap-4 px-5 py-4 xl:grid-cols-2">
         <ThingStatusControls
           variant="default"
-          descriptionSection={<ThingDescription key={`${thing.id}:${user?.id ?? myActorId}`} thing={thing} canEdit={Boolean(rawCaps?.isOwner) && !viewOnly && thing.detailLevel !== "overview"} />}
+          descriptionSection={<ThingDescription key={`${thing.id}:${user?.id ?? myActorId}`} thing={thing} canEdit={Boolean(rawCaps?.isOwner) && !terminal && !viewOnly && thing.detailLevel !== "overview"} />}
           thing={paceThing}
           caps={caps}
           busy={busy}
@@ -1137,12 +1114,10 @@ export function ThingDetailContent({
           viewOnly={viewOnly}
           assignableList={assignableList}
           onReassign={handleReassign}
-          terminal={terminal}
           onSort={handleSort}
           snoozedUntil={activeSnoozedUntil}
           onSnooze={handleSnooze}
           onWake={handleWake}
-          onSetWorkStatus={handleSetWorkStatus}
         />
 
         <div

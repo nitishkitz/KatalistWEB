@@ -531,6 +531,16 @@ test("ACT-010: choosing a linked Bucket from the Court detail removes the Thing 
   assert.deepEqual(state.notices.success.map((a) => a[0]), ["Removed from Bucket."]);
 });
 
+test("the default detail shows the Bucket and List prefixes while keeping Bucket controls", async () => {
+  state.buckets = [{ id: "b-home", name: "Home jobs", thingIds: [THING_ID] }];
+  await mount(makeThing({ listId: "l-test", listName: "Test list" }), { variant: "default" });
+  const bucketChip = screen.getByRole("button", { name: "Remove from Home jobs" }).parentElement;
+  assert.equal(bucketChip.textContent, "/Home jobs");
+  const listValue = screen.getByText("Test list").parentElement;
+  assert.equal(listValue.textContent, "#Test list");
+  assert.ok(bucketChip.compareDocumentPosition(listValue) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
 test("ACT-010: the default detail's remove chip and Bucket picker toggle membership", async () => {
   state.buckets = [{ id: "b-ops", name: "Ops", thingIds: [] }, { id: "b-home", name: "Home jobs", thingIds: [THING_ID] }];
   await mount(makeThing(), { variant: "default" });

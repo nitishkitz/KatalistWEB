@@ -94,6 +94,7 @@ mock.module("@/components/katalist/Logo", { namedExports: { Logo: () => h("span"
 mock.module("@/features/tour/use-tour", {
   namedExports: {
     useTour: () => ({
+      supported: window.innerWidth >= 1024,
       requestTour: (name, opts) => {
         state.tourRequests.push([name, opts]);
         // TourProvider below 1024 px: a toast and nothing else (TourProvider.tsx).
@@ -302,10 +303,8 @@ test("ONB-027: signed in below 1024 px, /onboarding still leads somewhere usable
     await act(async () => {
       await sleep(0);
     });
-    assert.equal(state.tourRequests.length, 1);
-    const leftThePage = state.navigations.length > 0;
-    const offersAWayOn = screen.queryAllByRole("link").length + screen.queryAllByRole("button").length > 0;
-    assert.ok(leftThePage || offersAWayOn, "the person must land on Court or see a way forward, not just the logo");
+    assert.equal(state.tourRequests.length, 0);
+    assert.deepEqual(state.navigations, [{ to: "/", replace: true }]);
   } finally {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
   }
