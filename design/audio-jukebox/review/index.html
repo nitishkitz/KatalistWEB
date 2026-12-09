@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Katalist audio jukebox — review</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --bg-elev: #ffffff;
+      --ink: #1c1b19;
+      --muted: #6b6860;
+      --line: #e4e1d8;
+      --accent: #2a4a3a;
+      --accent-soft: #e8f0eb;
+      --warn: #8a5a3a;
+      --radius: 12px;
+      --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #ebe8e0 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #e4ebe6 0%, transparent 50%),
+        var(--bg);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    header {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 1rem;
+    }
+    header h1 {
+      font-size: 1.65rem;
+      font-weight: 560;
+      letter-spacing: -0.02em;
+      margin: 0 0 0.35rem;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 42rem;
+      font-size: 0.95rem;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.9rem;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      padding: 0.28rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg-elev);
+      color: var(--muted);
+    }
+    .chip.accent {
+      background: var(--accent-soft);
+      border-color: #c5d6cb;
+      color: var(--accent);
+    }
+
+    .controls {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 1.25rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+    }
+    .controls label {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .controls input[type="range"] {
+      width: 140px;
+      accent-color: var(--accent);
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--bg-elev);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 0.45rem 0.85rem;
+      font: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: #c9c5b8; }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #f7faf8;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .status {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .status.ready { color: var(--accent); }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 1.25rem 3rem;
+    }
+    h2 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 560;
+      margin: 1.5rem 0 0.75rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      min-height: 168px;
+    }
+    .card.deferred {
+      opacity: 0.72;
+      background: #faf9f6;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+    .card h3 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 560;
+      letter-spacing: -0.01em;
+    }
+    .id {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .desc {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+      flex: 1;
+    }
+    .meta {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: #8a867c;
+      word-break: break-all;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+    }
+    .tag {
+      font-size: 0.68rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: 6px;
+      background: #f0eee8;
+      color: var(--muted);
+    }
+    .tag.family { background: var(--accent-soft); color: var(--accent); }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+      margin-top: auto;
+    }
+    .actions .btn.play {
+      min-width: 4.5rem;
+    }
+    .variant {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    details.deferred-block {
+      margin-top: 0.5rem;
+      border: 1px dashed var(--line);
+      border-radius: var(--radius);
+      padding: 0.5rem 0.85rem 0.85rem;
+      background: #faf9f6;
+    }
+    details.deferred-block summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--muted);
+      padding: 0.35rem 0;
+    }
+
+    footer {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 1.25rem 2.5rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Katalist audio jukebox</h1>
+    <p>
+      Soft / calm, but each clip is a different <em>gesture</em> (noise click, arc,
+      thud, stair, swipe, glass bell) — not ten similar beeps. Synthesized in-browser;
+      not wired into the app. Unlock once, then compare.
+    </p>
+    <div class="chips">
+      <span class="chip accent">v2 · distinct gestures</span>
+      <span class="chip">Aesthetic: Soft / calm</span>
+      <span class="chip">Web Audio · no assets</span>
+      <span class="chip">Review-only · not wired</span>
+    </div>
+  </header>
+
+  <div class="controls">
+    <button type="button" class="btn primary" id="unlockBtn">Unlock audio</button>
+    <label>
+      Volume
+      <input type="range" id="volume" min="0" max="100" value="45" />
+      <span id="volLabel">45%</span>
+    </label>
+    <label>
+      <input type="checkbox" id="mute" />
+      Mute
+    </label>
+    <span class="status" id="status">Audio locked — click Unlock or any Play</span>
+  </div>
+
+  <main>
+    <h2>Core 10</h2>
+    <div class="grid" id="coreGrid"></div>
+
+    <h2>Deferred</h2>
+    <details class="deferred-block" open>
+      <summary>Listed in manifest — not synthesized yet</summary>
+      <div class="grid" id="deferredGrid" style="margin-top: 0.75rem"></div>
+    </details>
+  </main>
+
+  <footer>
+    Future wiring should reuse one shared AudioContext (extend or sibling of
+    <code>src/features/calls/ringtone.ts#unlockAudio</code>), honor mute + reduced-motion,
+    and never fight Coey / call media. Call ringtone is intentionally excluded.
+  </footer>
+
+  <script>
+    /** @typedef {{ id: string, label: string, family: string, feature: string, triggerUi: string, desc: string, variants?: string[] }} Clip */
+
+    /** @type {Clip[]} */
+    const CORE = [
+      {
+        id: "ui-tick",
+        label: "Tick",
+        family: "tick",
+        feature: "auth",
+        triggerUi: "src/features/auth/gate/GateSteps.tsx",
+        desc: "Filtered noise click — like a soft keypress, not a tone.",
+      },
+      {
+        id: "ui-confirm",
+        label: "Confirm",
+        family: "confirm",
+        feature: "system",
+        triggerUi: "src/components/ui/sonner.tsx",
+        desc: "Clean single pluck + soft fifth — toast “ok”.",
+      },
+      {
+        id: "ui-error",
+        label: "Error",
+        family: "error",
+        feature: "system",
+        triggerUi: "src/components/ui/sonner.tsx",
+        desc: "Dark low thud + slight downward slide — calm fail, not alarm.",
+      },
+      {
+        id: "ui-toss-success",
+        label: "Toss success",
+        family: "confirm",
+        feature: "magic-box",
+        triggerUi: "src/features/court/MagicBox.tsx",
+        desc: "A: soft upward arc then settle. B: quieter whoosh-land.",
+        variants: ["A", "B"],
+      },
+      {
+        id: "ui-caught-it",
+        label: "Caught It",
+        family: "resolve",
+        feature: "court",
+        triggerUi: "src/features/things/components/ThingStatusControls.tsx",
+        desc: "Soft body “catch” + high sparkle — felt as a hand-off.",
+      },
+      {
+        id: "ui-sorted",
+        label: "Sorted",
+        family: "resolve",
+        feature: "court",
+        triggerUi: "src/features/things/components/ThingStatusControls.tsx",
+        desc: "Bright three-step stair — filing away, crisp and final.",
+      },
+      {
+        id: "ui-catchup-resolve",
+        label: "Catch Up resolve",
+        family: "resolve",
+        feature: "catchup",
+        triggerUi: "src/features/catchup/CatchUpStack.tsx",
+        desc: "Short forward swipe — card advances, not a chime.",
+      },
+      {
+        id: "ui-chat-send",
+        label: "Chat send",
+        family: "tick",
+        feature: "lists",
+        triggerUi: "src/features/lists/ListChatPanel.tsx",
+        desc: "Tiny high zip upward — message left, not a beep.",
+      },
+      {
+        id: "ui-auth-unlock",
+        label: "Auth unlock",
+        family: "brand-unlock",
+        feature: "auth",
+        triggerUi: "src/features/auth/gate/AuthGate.tsx",
+        desc: "A: warm three-note open. B: quieter held fifth bloom.",
+        variants: ["A", "B"],
+      },
+      {
+        id: "ui-attention",
+        label: "Attention",
+        family: "attention",
+        feature: "notifications",
+        triggerUi: "src/features/push/push-registration.ts",
+        desc: "A: soft glass bell. B: muted double tap — not the call ring.",
+        variants: ["A", "B"],
+      },
+    ];
+
+    const DEFERRED = [
+      { id: "ui-pace-change", label: "Pace change", feature: "court", triggerUi: "ThingStatusControls.tsx" },
+      { id: "ui-snooze", label: "Snooze", feature: "court", triggerUi: "ThingStatusControls.tsx" },
+      { id: "ui-shred", label: "Shred", feature: "court", triggerUi: "ThingDetailContent.tsx" },
+      { id: "ui-attachment-add", label: "Attachment add", feature: "magic-box", triggerUi: "MagicBox.tsx" },
+      { id: "ui-call-join", label: "Call join", feature: "calls", triggerUi: "CallRingProvider.tsx" },
+      { id: "ui-call-leave", label: "Call leave", feature: "calls", triggerUi: "ListCallPanel.tsx" },
+      { id: "ui-pwa-install", label: "PWA install", feature: "pwa", triggerUi: "public/__grok/install/" },
+      { id: "ui-catchup-empty", label: "Catch Up empty", feature: "catchup", triggerUi: "CatchUpOverlay.tsx" },
+    ];
+
+    let ctx = null;
+    let master = null;
+    let unlocked = false;
+
+    const volumeEl = document.getElementById("volume");
+    const volLabel = document.getElementById("volLabel");
+    const muteEl = document.getElementById("mute");
+    const statusEl = document.getElementById("status");
+    const unlockBtn = document.getElementById("unlockBtn");
+
+    function ensureCtx() {
+      if (ctx) return ctx;
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) throw new Error("Web Audio not supported");
+      ctx = new Ctor();
+      master = ctx.createGain();
+      master.gain.value = gainValue();
+      master.connect(ctx.destination);
+      return ctx;
+    }
+
+    function gainValue() {
+      if (muteEl.checked) return 0.0001;
+      // Slightly hotter than v1 so soft gestures still read clearly.
+      return (Number(volumeEl.value) / 100) * 0.72;
+    }
+
+    function applyGain() {
+      if (!master) return;
+      const now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setTargetAtTime(gainValue(), now, 0.02);
+      volLabel.textContent = muteEl.checked ? "muted" : volumeEl.value + "%";
+    }
+
+    async function unlock() {
+      ensureCtx();
+      if (ctx.state === "suspended") await ctx.resume();
+      // Silent blip so iOS marks the context as running (mirrors ringtone unlock).
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      g.gain.value = 0.0001;
+      osc.connect(g).connect(master);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.02);
+      unlocked = true;
+      statusEl.textContent = "Audio ready";
+      statusEl.classList.add("ready");
+      unlockBtn.textContent = "Audio unlocked";
+    }
+
+    /**
+     * v2 synth — each clip uses a different *gesture* (noise, glide, thud,
+     * stair, swipe, bell) so they don't all read as the same soft beep.
+     * Still calm / product-soft — no square alarms.
+     */
+    function env(g, start, attack, peak, dur) {
+      const p = Math.max(peak, 0.0002);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(p, start + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    }
+
+    function oscTone(opts) {
+      const {
+        freq,
+        start,
+        dur,
+        peak,
+        type = "sine",
+        attack = 0.008,
+        slideTo = null,
+        detune = 0,
+        filterFreq = null,
+        filterQ = 1,
+      } = opts;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.detune.value = detune;
+      osc.frequency.setValueAtTime(freq, start);
+      if (slideTo != null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(slideTo, 20), start + dur * 0.85);
+      }
+      env(g, start, attack, peak, dur);
+      let node = osc;
+      if (filterFreq != null) {
+        const f = ctx.createBiquadFilter();
+        f.type = "lowpass";
+        f.frequency.setValueAtTime(filterFreq, start);
+        f.Q.value = filterQ;
+        osc.connect(f);
+        node = f;
+      }
+      node.connect(g).connect(master);
+      osc.start(start);
+      osc.stop(start + dur + 0.04);
+    }
+
+    function noiseBurst(opts) {
+      const { start, dur, peak, band = 1800, q = 0.8, type = "bandpass" } = opts;
+      const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filt = ctx.createBiquadFilter();
+      filt.type = type;
+      filt.frequency.value = band;
+      filt.Q.value = q;
+      const g = ctx.createGain();
+      env(g, start, 0.002, peak, dur);
+      src.connect(filt).connect(g).connect(master);
+      src.start(start);
+      src.stop(start + dur + 0.02);
+    }
+
+    /** Soft glass partials (inharmonic) for attention. */
+    function glassBell(start, base, peak, dur) {
+      const ratios = [1, 2.01, 2.76, 3.9];
+      const gains = [1, 0.35, 0.22, 0.12];
+      ratios.forEach((r, i) => {
+        oscTone({
+          freq: base * r,
+          start: start + i * 0.004,
+          dur: dur * (1 - i * 0.12),
+          peak: peak * gains[i],
+          type: "sine",
+          attack: 0.004,
+        });
+      });
+    }
+
+    /** @param {string} id @param {string} [variant] */
+    function playClip(id, variant) {
+      const v = variant || "A";
+      const t0 = ctx.currentTime + 0.012;
+
+      switch (id) {
+        case "ui-tick":
+          // Soft keypress: short filtered noise, almost no pitch.
+          noiseBurst({ start: t0, dur: 0.028, peak: 0.14, band: 3200, q: 1.4, type: "bandpass" });
+          oscTone({ freq: 2100, start: t0, dur: 0.022, peak: 0.03, type: "sine", attack: 0.001 });
+          break;
+
+        case "ui-confirm":
+          // Pluck + soft fifth overlay (not a two-step melody).
+          oscTone({ freq: 587.33, start: t0, dur: 0.11, peak: 0.13, type: "triangle", attack: 0.003, filterFreq: 2400 });
+          oscTone({ freq: 880, start: t0 + 0.012, dur: 0.14, peak: 0.05, type: "sine", attack: 0.01 });
+          break;
+
+        case "ui-error":
+          // Body thud + minor descent — darker, longer, filtered.
+          noiseBurst({ start: t0, dur: 0.05, peak: 0.08, band: 180, q: 0.6, type: "lowpass" });
+          oscTone({
+            freq: 185,
+            start: t0,
+            dur: 0.16,
+            peak: 0.14,
+            type: "triangle",
+            attack: 0.004,
+            slideTo: 140,
+            filterFreq: 520,
+          });
+          oscTone({ freq: 233, start: t0 + 0.07, dur: 0.12, peak: 0.05, type: "sine", attack: 0.02, filterFreq: 600 });
+          break;
+
+        case "ui-toss-success":
+          if (v === "B") {
+            // Quiet whoosh-land: noise arc + soft settle note.
+            noiseBurst({ start: t0, dur: 0.09, peak: 0.07, band: 900, q: 0.5, type: "bandpass" });
+            oscTone({ freq: 320, start: t0 + 0.05, dur: 0.14, peak: 0.08, type: "sine", attack: 0.02, slideTo: 420 });
+          } else {
+            // Upward toss arc then warm land.
+            oscTone({
+              freq: 280,
+              start: t0,
+              dur: 0.12,
+              peak: 0.1,
+              type: "sine",
+              attack: 0.015,
+              slideTo: 520,
+            });
+            noiseBurst({ start: t0 + 0.02, dur: 0.07, peak: 0.05, band: 1200, q: 0.7, type: "bandpass" });
+            oscTone({ freq: 523.25, start: t0 + 0.1, dur: 0.14, peak: 0.12, type: "sine", attack: 0.008 });
+            oscTone({ freq: 784, start: t0 + 0.12, dur: 0.1, peak: 0.04, type: "triangle", attack: 0.01 });
+          }
+          break;
+
+        case "ui-caught-it":
+          // Soft palm catch (low) + sparkle (high).
+          noiseBurst({ start: t0, dur: 0.04, peak: 0.09, band: 220, q: 0.5, type: "lowpass" });
+          oscTone({ freq: 160, start: t0, dur: 0.1, peak: 0.16, type: "sine", attack: 0.003, filterFreq: 400 });
+          oscTone({ freq: 740, start: t0 + 0.055, dur: 0.12, peak: 0.09, type: "sine", attack: 0.006 });
+          oscTone({ freq: 1480, start: t0 + 0.07, dur: 0.08, peak: 0.035, type: "sine", attack: 0.004 });
+          break;
+
+        case "ui-sorted":
+          // Crisp three-step stair — filing away.
+          [392, 523.25, 698.46].forEach((f, i) => {
+            oscTone({
+              freq: f,
+              start: t0 + i * 0.045,
+              dur: 0.07,
+              peak: 0.1 - i * 0.015,
+              type: i === 2 ? "triangle" : "sine",
+              attack: 0.003,
+              filterFreq: 3200,
+            });
+          });
+          break;
+
+        case "ui-catchup-resolve":
+          // Forward swipe: noise sweep + mid glide (card advance).
+          noiseBurst({ start: t0, dur: 0.08, peak: 0.1, band: 1600, q: 0.9, type: "bandpass" });
+          oscTone({
+            freq: 420,
+            start: t0 + 0.01,
+            dur: 0.11,
+            peak: 0.09,
+            type: "sine",
+            attack: 0.01,
+            slideTo: 640,
+            filterFreq: 2000,
+          });
+          break;
+
+        case "ui-chat-send":
+          // Tiny upward zip — message departed.
+          oscTone({
+            freq: 900,
+            start: t0,
+            dur: 0.055,
+            peak: 0.1,
+            type: "sine",
+            attack: 0.002,
+            slideTo: 1600,
+            filterFreq: 4000,
+          });
+          noiseBurst({ start: t0, dur: 0.03, peak: 0.06, band: 2800, q: 1.2, type: "bandpass" });
+          break;
+
+        case "ui-auth-unlock":
+          if (v === "B") {
+            // Quieter held fifth bloom.
+            oscTone({ freq: 261.63, start: t0, dur: 0.22, peak: 0.07, type: "sine", attack: 0.04 });
+            oscTone({ freq: 392, start: t0 + 0.04, dur: 0.24, peak: 0.08, type: "sine", attack: 0.05 });
+            oscTone({ freq: 523.25, start: t0 + 0.1, dur: 0.2, peak: 0.04, type: "triangle", attack: 0.06 });
+          } else {
+            // Warm three-note open (brand moment).
+            oscTone({ freq: 246.94, start: t0, dur: 0.14, peak: 0.11, type: "sine", attack: 0.02, filterFreq: 900 });
+            oscTone({ freq: 329.63, start: t0 + 0.08, dur: 0.16, peak: 0.12, type: "sine", attack: 0.015 });
+            oscTone({ freq: 493.88, start: t0 + 0.16, dur: 0.18, peak: 0.1, type: "sine", attack: 0.012 });
+            oscTone({ freq: 740, start: t0 + 0.2, dur: 0.14, peak: 0.035, type: "triangle", attack: 0.02 });
+          }
+          break;
+
+        case "ui-attention":
+          if (v === "B") {
+            // Muted double tap — polite nudge.
+            noiseBurst({ start: t0, dur: 0.035, peak: 0.08, band: 1400, q: 1, type: "bandpass" });
+            oscTone({ freq: 620, start: t0, dur: 0.06, peak: 0.07, type: "sine", attack: 0.003 });
+            noiseBurst({ start: t0 + 0.1, dur: 0.035, peak: 0.07, band: 1400, q: 1, type: "bandpass" });
+            oscTone({ freq: 620, start: t0 + 0.1, dur: 0.07, peak: 0.06, type: "sine", attack: 0.003 });
+          } else {
+            // Soft glass bell — distinct from musical confirms.
+            glassBell(t0, 640, 0.11, 0.22);
+          }
+          break;
+
+        default:
+          break;
+      }
+    }
+
+    async function play(id, variant) {
+      try {
+        await unlock();
+        applyGain();
+        if (muteEl.checked) {
+          statusEl.textContent = "Muted — unmute to hear " + id;
+          statusEl.classList.remove("ready");
+          return;
+        }
+        playClip(id, variant);
+        statusEl.textContent = "Playing " + id + (variant ? " · " + variant : "");
+        statusEl.classList.add("ready");
+      } catch (err) {
+        statusEl.textContent = String(err && err.message ? err.message : err);
+        statusEl.classList.remove("ready");
+      }
+    }
+
+    function renderCore() {
+      const grid = document.getElementById("coreGrid");
+      grid.innerHTML = CORE.map((c) => {
+        const variants = c.variants || ["A"];
+        const buttons = variants
+          .map(
+            (v) =>
+              `<button type="button" class="btn play" data-id="${c.id}" data-variant="${v}">Play ${variants.length > 1 ? v : ""}</button>`
+          )
+          .join("");
+        const variantNote =
+          variants.length > 1
+            ? `<span class="variant">A / B are different gestures, not just quieter</span>`
+            : "";
+        return `
+          <article class="card" data-clip="${c.id}">
+            <div class="card-top">
+              <div>
+                <h3>${c.label}</h3>
+                <div class="id">${c.id}</div>
+              </div>
+              <div class="tags">
+                <span class="tag family">${c.family}</span>
+                <span class="tag">${c.feature}</span>
+              </div>
+            </div>
+            <p class="desc">${c.desc}</p>
+            <div class="meta">${c.triggerUi}</div>
+            <div class="actions">${buttons}${variantNote}</div>
+          </article>
+        `;
+      }).join("");
+
+      grid.querySelectorAll("button.play").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          play(btn.getAttribute("data-id"), btn.getAttribute("data-variant") || "A");
+        });
+      });
+    }
+
+    function renderDeferred() {
+      const grid = document.getElementById("deferredGrid");
+      grid.innerHTML = DEFERRED.map(
+        (d) => `
+        <article class="card deferred">
+          <div class="card-top">
+            <div>
+              <h3>${d.label}</h3>
+              <div class="id">${d.id}</div>
+            </div>
+            <div class="tags">
+              <span class="tag">${d.feature}</span>
+              <span class="tag">deferred</span>
+            </div>
+          </div>
+          <p class="desc">Not synthesized yet — add only if the core set feels too thin after review.</p>
+          <div class="meta">${d.triggerUi}</div>
+          <div class="actions">
+            <button type="button" class="btn" disabled>Not synthesized</button>
+          </div>
+        </article>
+      `
+      ).join("");
+    }
+
+    unlockBtn.addEventListener("click", () => unlock().catch((e) => {
+      statusEl.textContent = String(e && e.message ? e.message : e);
+    }));
+    volumeEl.addEventListener("input", applyGain);
+    muteEl.addEventListener("change", applyGain);
+
+    renderCore();
+    renderDeferred();
+  </script>
+</body>
+</html>

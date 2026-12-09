@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "aesthetic": "soft-calm-product",
+  "delivery": "web-audio-synthesis",
+  "policy": {
+    "notWired": true,
+    "reuseUnlockFrom": "src/features/calls/ringtone.ts#unlockAudio",
+    "exclude": ["coey-voice", "webrtc-media", "ringtone-loop"],
+    "durationMs": { "min": 40, "max": 160, "authUnlockMax": 220 },
+    "waveforms": ["sine", "triangle"]
+  },
+  "clips": [
+    {
+      "id": "ui-tick",
+      "label": "Tick",
+      "family": "tick",
+      "feature": "auth",
+      "triggerUi": "src/features/auth/gate/GateSteps.tsx",
+      "pairsWith": "OTP digit haptic buzz",
+      "maxMs": 60,
+      "status": "candidate",
+      "variants": ["A"]
+    },
+    {
+      "id": "ui-confirm",
+      "label": "Confirm",
+      "family": "confirm",
+      "feature": "system",
+      "triggerUi": "src/components/ui/sonner.tsx",
+      "pairsWith": "toast.success",
+      "maxMs": 120,
+      "status": "candidate",
+      "variants": ["A"]
+    },
+    {
+      "id": "ui-error",
+      "label": "Error",
+      "family": "error",
+      "feature": "system",
+      "triggerUi": "src/components/ui/sonner.tsx",
+      "pairsWith": "toast.error / MagicBox flashMotion(error)",
+      "maxMs": 140,
+      "status": "candidate",
+      "variants": ["A"]
+    },
+    {
+      "id": "ui-toss-success",
+      "label": "Toss success",
+      "family": "confirm",
+      "feature": "magic-box",
+      "triggerUi": "src/features/court/MagicBox.tsx",
+      "pairsWith": "flashMotion(success) / TossReceipt",
+      "maxMs": 160,
+      "status": "candidate",
+      "variants": ["A", "B"]
+    },
+    {
+      "id": "ui-caught-it",
+      "label": "Caught It",
+      "family": "resolve",
+      "feature": "court",
+      "triggerUi": "src/features/things/components/ThingStatusControls.tsx",
+      "pairsWith": "onCatch",
+      "maxMs": 140,
+      "status": "candidate",
+      "variants": ["A"]
+    },
+    {
+      "id": "ui-sorted",
+      "label": "Sorted",
+      "family": "resolve",
+      "feature": "court",
+      "triggerUi": "src/features/things/components/ThingStatusControls.tsx",
+      "pairsWith": "onSort / Mark Sorted",
+      "maxMs": 150,
+      "status": "candidate",
+      "variants": ["A"]
+    },
+    {
+      "id": "ui-catchup-resolve",
+      "label": "Catch Up resolve",
+      "family": "resolve",
+      "feature": "catchup",
+      "triggerUi": "src/features/catchup/CatchUpStack.tsx",
+      "pairsWith": "runAction success toast",
+      "maxMs": 140,
+      "status": "candidate",
+      "variants": ["A"]
+    },
+    {
+      "id": "ui-chat-send",
+      "label": "Chat send",
+      "family": "tick",
+      "feature": "lists",
+      "triggerUi": "src/features/lists/ListChatPanel.tsx",
+      "pairsWith": "message onSubmit",
+      "maxMs": 80,
+      "status": "candidate",
+      "variants": ["A"]
+    },
+    {
+      "id": "ui-auth-unlock",
+      "label": "Auth unlock",
+      "family": "brand-unlock",
+      "feature": "auth",
+      "triggerUi": "src/features/auth/gate/AuthGate.tsx",
+      "pairsWith": "You're in. announce + vibrate",
+      "maxMs": 220,
+      "status": "candidate",
+      "variants": ["A", "B"]
+    },
+    {
+      "id": "ui-attention",
+      "label": "Attention",
+      "family": "attention",
+      "feature": "notifications",
+      "triggerUi": "src/features/push/push-registration.ts",
+      "pairsWith": "nudge / foreground notification toast",
+      "maxMs": 180,
+      "status": "candidate",
+      "variants": ["A", "B"]
+    }
+  ],
+  "deferred": [
+    {
+      "id": "ui-pace-change",
+      "feature": "court",
+      "triggerUi": "src/features/things/components/ThingStatusControls.tsx",
+      "status": "deferred",
+      "reason": "Synthesize only if core set feels too thin"
+    },
+    {
+      "id": "ui-snooze",
+      "feature": "court",
+      "triggerUi": "src/features/things/components/ThingStatusControls.tsx",
+      "status": "deferred",
+      "reason": "Synthesize only if core set feels too thin"
+    },
+    {
+      "id": "ui-shred",
+      "feature": "court",
+      "triggerUi": "src/features/things/ThingDetailContent.tsx",
+      "status": "deferred",
+      "reason": "Synthesize only if core set feels too thin"
+    },
+    {
+      "id": "ui-attachment-add",
+      "feature": "magic-box",
+      "triggerUi": "src/features/court/MagicBox.tsx",
+      "status": "deferred",
+      "reason": "Synthesize only if core set feels too thin"
+    },
+    {
+      "id": "ui-call-join",
+      "feature": "calls",
+      "triggerUi": "src/features/calls/CallRingProvider.tsx",
+      "status": "deferred",
+      "reason": "Ringtone already covers ring; join/leave optional"
+    },
+    {
+      "id": "ui-call-leave",
+      "feature": "calls",
+      "triggerUi": "src/features/calls/ListCallPanel.tsx",
+      "status": "deferred",
+      "reason": "Ringtone already covers ring; join/leave optional"
+    },
+    {
+      "id": "ui-pwa-install",
+      "feature": "pwa",
+      "triggerUi": "public/__grok/install/",
+      "status": "deferred",
+      "reason": "Synthesize only if core set feels too thin"
+    },
+    {
+      "id": "ui-catchup-empty",
+      "feature": "catchup",
+      "triggerUi": "src/features/catchup/CatchUpOverlay.tsx",
+      "status": "deferred",
+      "reason": "Synthesize only if core set feels too thin"
+    }
+  ]
+}
