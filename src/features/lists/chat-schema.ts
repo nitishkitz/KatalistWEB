@@ -14,12 +14,13 @@ export function isMissingSchemaError(error: unknown): boolean {
     /column .* does not exist|relation .* does not exist|could not find the .*(column|table)/i.test(e.message);
 }
 
-export const chatSchema = { replies: true, reactions: true };
+export const chatSchema = { replies: true, reactions: true, meta: true };
 
 /** Tests only: start each case with both features assumed present. */
 export function resetChatSchema(): void {
   chatSchema.replies = true;
   chatSchema.reactions = true;
+  chatSchema.meta = true;
 }
 
 /** WhatsApp-style quick reactions, the same set as the mobile app (list_models.dart). */

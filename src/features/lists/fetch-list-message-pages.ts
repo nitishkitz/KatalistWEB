@@ -4,7 +4,7 @@ import { getProfileIdentities } from "@/features/people/directory";
 import { HISTORY_PAGE_SIZE, historyCursorFilter, historyPage, type HistoryCursor, type HistoryPage } from "@/lib/history-pages";
 import { withReadDeadline } from "@/lib/read-request";
 import { sanitizeThingReferences } from "@/features/thing-references/thing-reference";
-import type { ListChatMessage, ChatAttachment, ChatReaction } from "./use-list-messages";
+import type { ListChatMessage, ChatAttachment, ChatReaction, ChatMessageMeta, ChatPlaceRef } from "./use-list-messages";
 import { chatSchema, isMissingSchemaError } from "./chat-schema";
 
 const CHAT_BUCKET = "list-chat";
@@ -22,7 +22,28 @@ type RawMessage = {
   mentioned_profile_ids: string[] | null;
   thing_reference_ids: string[] | null;
   reply_to_message_id?: string | null;
+  meta?: ChatMessageMeta | null;
 };
+
+/** Keeps only well-formed refs; anything else in `meta` is ignored. */
+function cleanMeta(meta: unknown): ChatMessageMeta | null {
+  if (!meta || typeof meta !== "object") return null;
+  const m = meta as Record<string, unknown>;
+  const refs = Array.isArray(m.refs)
+    ? m.refs.filter((r): r is ChatPlaceRef => {
+        const ref = r as Partial<ChatPlaceRef> | null;
+        return !!ref && (ref.type === "bucket" || ref.type === "list") && typeof ref.id === "string" && typeof ref.name === "string";
+      })
+    : [];
+  const type = m.type === "code" || m.type === "checklist" ? m.type : undefined;
+  if (!type && refs.length === 0) return null;
+  return {
+    type,
+    language: typeof m.language === "string" ? m.language : undefined,
+    checklist_id: typeof m.checklist_id === "string" ? m.checklist_id : undefined,
+    refs,
+  };
+}
 
 async function mapMessages(qc: QueryClient, rows: RawMessage[]): Promise<ListChatMessage[]> {
   const identities = await getProfileIdentities(qc);
@@ -52,6 +73,7 @@ async function mapMessages(qc: QueryClient, rows: RawMessage[]): Promise<ListCha
       mentionedProfileIds: row.mentioned_profile_ids ?? [],
       thingReferences: sanitizeThingReferences((row.thing_reference_ids ?? []).map((thingId) => ({ version: 1, thingId }))),
       replyToId: row.reply_to_message_id ?? null,
+      meta: cleanMeta(row.meta),
       delivery: "sent",
     } satisfies ListChatMessage;
   }));
@@ -121,9 +143,10 @@ export async function fetchListMessagesPage(
   cursor: HistoryCursor | null,
   signal: AbortSignal,
 ): Promise<HistoryPage<ListChatMessage>> {
-  const read = (withReplies: boolean) => withReadDeadline(signal, async (combined) => {
+  const read = (withReplies: boolean, withMeta: boolean) => withReadDeadline(signal, async (combined) => {
+    const columns = `${MESSAGE_COLUMNS}${withReplies ? ", reply_to_message_id" : ""}${withMeta ? ", meta" : ""}`;
     let request = supabase.from("list_messages")
-      .select(withReplies ? `${MESSAGE_COLUMNS}, reply_to_message_id` : MESSAGE_COLUMNS)
+      .select(columns)
       .eq("list_id", listId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
@@ -132,10 +155,15 @@ export async function fetchListMessagesPage(
     if (cursor) request = request.or(historyCursorFilter(cursor));
     return request.abortSignal(combined);
   });
-  let { data, error } = await read(chatSchema.replies);
+  let { data, error } = await read(chatSchema.replies, chatSchema.meta);
+  // Older databases: drop meta first, then replies.
+  if (error && chatSchema.meta && isMissingSchemaError(error)) {
+    chatSchema.meta = false;
+    ({ data, error } = await read(chatSchema.replies, false));
+  }
   if (error && chatSchema.replies && isMissingSchemaError(error)) {
     chatSchema.replies = false;
-    ({ data, error } = await read(false));
+    ({ data, error } = await read(false, false));
   }
   if (error) throw error;
   const messages = await mapMessages(qc, (data ?? []) as unknown as RawMessage[]);

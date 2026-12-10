@@ -57,8 +57,18 @@ export type ListChatMessage = {
   replyToId?: string | null;
   replyTo?: ChatReplyQuote | null;
   reactions?: ChatReaction[];
+  /** Rich message shape from the mobile app (migration 20261210122000): place refs, code, checklist. */
+  meta?: ChatMessageMeta | null;
   delivery?: "pending" | "sent" | "failed";
   error?: string | null;
+};
+
+export type ChatPlaceRef = { type: "bucket" | "list"; id: string; name: string };
+export type ChatMessageMeta = {
+  type?: "code" | "checklist";
+  language?: string;
+  checklist_id?: string;
+  refs?: ChatPlaceRef[];
 };
 
 export type SendMessageRequest = {

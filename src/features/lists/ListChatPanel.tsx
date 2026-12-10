@@ -53,6 +53,7 @@ import { describeUploadError } from "@/lib/upload-errors";
 import { domainErrorMessage } from "@/lib/domain-error";
 import { cn } from "@/lib/utils";
 import { QUICK_REACTIONS } from "@/features/lists/chat-schema";
+import { ChatAudioClip, ChatChecklistCard, ChatCodeBlock, ChatPlaceRefs } from "@/features/lists/RichMessageParts";
 
 const MAX_CHAT_FILE_BYTES = 50 * 1024 * 1024;
 
@@ -662,7 +663,11 @@ export const ListChatPanel = forwardRef<
                         )}
                       </button>
                     ) : null}
-                    {m.body ? (
+                    {m.meta?.type === "code" ? (
+                      <ChatCodeBlock code={m.body} language={m.meta.language} mine={m.authorId === user?.id} />
+                    ) : m.meta?.type === "checklist" && m.meta.checklist_id ? (
+                      <ChatChecklistCard checklistId={m.meta.checklist_id} title={m.body} />
+                    ) : m.body ? (
                       <MessageBody
                         body={m.body}
                         people={mentionable}
@@ -670,7 +675,12 @@ export const ListChatPanel = forwardRef<
                         mine={m.authorId === user?.id}
                       />
                     ) : null}
-                    {m.attachment ? <ChatAttachmentView attachment={m.attachment} /> : null}
+                    {m.meta?.refs?.length ? <ChatPlaceRefs refs={m.meta.refs} /> : null}
+                    {m.attachment && (m.attachment.mime ?? "").startsWith("audio/") ? (
+                      <ChatAudioClip url={m.attachment.url} name={m.attachment.name} />
+                    ) : m.attachment ? (
+                      <ChatAttachmentView attachment={m.attachment} />
+                    ) : null}
                     {m.thingReferences?.length ? <ThingReferenceList references={m.thingReferences} className="mt-1 grid gap-2" /> : null}
                     {m.reactions?.length ? (
                       <div className={cn("mt-1 flex flex-wrap gap-1", m.authorId === user?.id && "justify-end")}>
