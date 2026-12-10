@@ -63,10 +63,12 @@ export const Route = createFileRoute("/api/hub/notify-message")({
 
         const { data: sender } = await supabaseAdmin
           .from("profiles")
-          .select("display_name")
+          .select("display_name, avatar_url")
           .eq("id", uid)
           .maybeSingle();
         const fromName = sender?.display_name || "Someone";
+        // The Android app draws the photo itself (see nativeAvatarPush); other platforms ignore these.
+        const fromAvatarUrl = sender?.avatar_url ?? "";
 
         const recipientIds = [...memberIds].filter((id) => id !== uid);
         if (recipientIds.length === 0) return json({ sent: 0 });
@@ -104,7 +106,7 @@ export const Route = createFileRoute("/api/hub/notify-message")({
           sent += await sendPush(
             mentionedTokens,
             { title: `${fromName} mentioned you`, body: (preview || "in a message").slice(0, 140) },
-            { url, kind: "mention", hub: isHub ? "1" : "0", listId },
+            { url, kind: "mention", hub: isHub ? "1" : "0", listId, fromName, fromAvatarUrl },
           );
         }
         if (otherTokens.length > 0) {
@@ -117,7 +119,7 @@ export const Route = createFileRoute("/api/hub/notify-message")({
           sent += await sendPush(
             otherTokens,
             { title, body: messageBody.slice(0, 140) },
-            { url, kind: "message", hub: isHub ? "1" : "0", listId },
+            { url, kind: "message", hub: isHub ? "1" : "0", listId, fromName, fromAvatarUrl },
           );
         }
         return json({ sent });

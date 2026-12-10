@@ -181,7 +181,8 @@ test("JOB-009: escalate-nudges runs the retired escalation (0), sweeps the four 
   assert.ok(Math.abs(before - 24 * 3600 * 1000 - since) < 5000);
   assert.ok(select.filters.some(([n, v]) => n === "limit" && v === 500));
   assert.equal(pushes.length, 2);
-  assert.equal(pushes[0].notification.title, "Morning!");
+  assert.equal(pushes[0].notification.title, "Coey");
+  assert.equal(pushes[0].notification.body, "Morning! 3 things in your court today.");
 });
 
 test("JOB-010: notifications that were not delivered (no tokens, delivery off, failed send) stay unpushed for a retry", async () => {

@@ -76,6 +76,11 @@ export async function registerPushForUser(
     return { ok: false, reason: "unsupported" };
   }
   try {
+    const permission = Notification.permission === "granted"
+      ? "granted"
+      : await Notification.requestPermission();
+    if (permission !== "granted") return { ok: false, reason: "denied" };
+
     const [{ initializeApp, getApps }, messagingMod] = await Promise.all([
       import("firebase/app"),
       import("firebase/messaging"),
@@ -86,8 +91,6 @@ export async function registerPushForUser(
     const app = getApps().length ? getApps()[0]! : initializeApp(firebaseConfig);
     const reg = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
     await navigator.serviceWorker.ready;
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") return { ok: false, reason: "denied" };
 
     const messaging = getMessaging(app);
     const token = await getToken(messaging, {
@@ -185,7 +188,7 @@ export async function sendTestPush(): Promise<{ ok: true } | { ok: false; messag
     });
     const result = await response.json() as { sent?: number; error?: string };
     if (response.ok && result.sent && result.sent > 0) return { ok: true };
-    return { ok: false, message: result.error || "The test notification was not accepted by Chrome." };
+    return { ok: false, message: result.error || "The test notification was not accepted by Firebase." };
   } catch {
     return { ok: false, message: "The notification test could not reach the server." };
   }

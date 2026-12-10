@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 
-/** Authenticated end-to-end diagnostic: server -> FCM -> this user's Chrome. */
+/** Authenticated end-to-end diagnostic: server -> FCM -> the user's registered devices. */
 export const Route = createFileRoute("/api/push/test")({
   server: {
     handlers: {
@@ -21,12 +21,12 @@ export const Route = createFileRoute("/api/push/test")({
           .from("device_tokens")
           .select("token")
           .eq("profile_id", uid);
-        if (error) return json({ error: "Couldn't read this device's notification registration." }, 503);
+        if (error) return json({ error: "Couldn't read your notification registrations." }, 503);
 
         const { sendPushDetailed } = await import("@/lib/fcm.server");
         const result = await sendPushDetailed(
           (rows ?? []).map((row) => row.token),
-          { title: "Katalist notifications work", body: "Chrome is connected and ready." },
+          { title: "Katalist notifications work", body: "This device received the Katalist test notification." },
           { url: "/me", kind: "test" },
         );
         if (result.sent > 0) return json(result);
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api/push/test")({
           return json({ error: "Push delivery is not configured on the server." }, 503);
         }
         if (result.reason === "no_tokens") {
-          return json({ error: "This Chrome device is not registered. Disable and enable notifications, then retry." }, 409);
+          return json({ error: "No devices are registered. Enable notifications on this device, then retry." }, 409);
         }
         return json({ error: "Firebase rejected the test notification. Re-enable notifications and retry." }, 502);
       },

@@ -91,3 +91,15 @@ test("XC-INJ-011: with a Katalist tab open on another List, the click navigates 
     `the person stays on /lists/abcdef (focused: ${JSON.stringify(w.focused)}, opened: ${JSON.stringify(w.opened)})`,
   );
 });
+
+test("an FCM background alert is displayed only by Firebase", () => {
+  const w = loadWorker();
+  w.background({ notification: { title: "New message" }, data: { url: "/team/abc" } });
+  assert.deepEqual(w.shown, []);
+});
+
+test("an FCM call click preserves the destination query while opening the call", async () => {
+  const w = loadWorker();
+  await w.click({ FCM_MSG: { data: { kind: "incoming_call", url: "/team/abc?source=push" } } });
+  assert.deepEqual(w.opened, ["/team/abc?source=push&call=1"]);
+});

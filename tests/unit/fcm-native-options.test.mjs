@@ -26,7 +26,8 @@ mock.module("firebase-admin/messaging", {
   },
 });
 
-const { nativePushOptions, sendPushDetailed, CALL_PUSH_TTL_MS } = await import("@/lib/fcm.server");
+const { nativePushOptions, sendPushDetailed, CALL_PUSH_TTL_MS, PUSH_CHANNELS, pushChannelFor, nativeAvatarPush } = await import("@/lib/fcm.server");
+const { coeyPushText } = await import("@/lib/coey-push-text");
 
 test("incoming calls ring at high priority and expire after the call window", () => {
   const now = 1_800_000_000_000;
@@ -71,6 +72,90 @@ test("configured sender attaches web, Android and APNs blocks", async () => {
     assert.equal(message.webpush.fcmOptions.link, "/lists/l1");
     assert.equal(message.android.priority, "high");
     assert.equal(message.apns.headers["apns-priority"], "10");
+  } finally {
+    process.env = saved;
+  }
+});
+
+test("each kind of push names its Android channel", () => {
+  assert.equal(pushChannelFor("incoming_call"), PUSH_CHANNELS.calls);
+  assert.equal(pushChannelFor("message"), PUSH_CHANNELS.messages);
+  assert.equal(pushChannelFor("mention"), PUSH_CHANNELS.messages);
+  for (const kind of ["nudge", "coey_nudge", "auto_nudge_stale", "morning_brief", "test", undefined]) {
+    assert.equal(pushChannelFor(kind), PUSH_CHANNELS.coey);
+  }
+  assert.equal(nativePushOptions({ kind: "message", listId: "l1" }).android.notification.channelId, "katalist_messages");
+});
+
+test("calls and Thing pushes replace an earlier one; chat messages never do", () => {
+  const call = nativePushOptions({ kind: "incoming_call", listId: "l1" });
+  assert.equal(call.android.notification.tag, "list:l1");
+  assert.equal(call.apns.payload.aps["thread-id"], "list:l1");
+
+  const nudge = nativePushOptions({ kind: "nudge", thingId: "t1" });
+  assert.equal(nudge.android.notification.tag, "thing:t1");
+  assert.equal(nudge.apns.payload.aps["thread-id"], "thing:t1");
+
+  const message = nativePushOptions({ kind: "message", listId: "l1" });
+  assert.equal(message.android.notification.tag, undefined, "a tag would hide earlier messages");
+  assert.equal(message.apns.payload.aps["thread-id"], "list:l1", "iOS stacks by thread without losing any");
+
+  const plain = nativePushOptions({ kind: "test" });
+  assert.equal(plain.android.notification.tag, undefined);
+  assert.equal(plain.apns.payload.aps["thread-id"], undefined);
+});
+
+test("Coey pushes read as Figma 46 draws them", () => {
+  assert.deepEqual(coeyPushText("Meera sent you a Thing", "Review the Orion sample invoice"), {
+    title: "Coey",
+    body: "Meera sent you a Thing · Review the Orion sample invoice",
+  });
+  assert.equal(coeyPushText("Morning!", "3 need you, 13 can wait.").body, "Morning! 3 need you, 13 can wait.");
+  assert.equal(coeyPushText("Gone cold", null).body, "Gone cold");
+  assert.equal(coeyPushText("x", "y".repeat(300)).body.length, 140);
+});
+
+test("the native push is off unless the switch is on, and only for calls, messages and mentions", () => {
+  assert.equal(nativeAvatarPush({ kind: "incoming_call" }, {}), false);
+  assert.equal(nativeAvatarPush({ kind: "incoming_call" }, { KATALIST_NATIVE_PUSH: "false" }), false);
+  assert.equal(nativeAvatarPush({ kind: "incoming_call" }, { KATALIST_NATIVE_PUSH: "true" }), true);
+  assert.equal(nativeAvatarPush({ kind: "message" }, { KATALIST_NATIVE_PUSH: "true" }), true);
+  assert.equal(nativeAvatarPush({ kind: "mention" }, { KATALIST_NATIVE_PUSH: "true" }), true);
+  assert.equal(nativeAvatarPush({ kind: "message" }, {}), false);
+  assert.equal(nativeAvatarPush({ kind: "nudge" }, { KATALIST_NATIVE_PUSH: "true" }), false);
+  assert.equal(nativeAvatarPush(undefined, { KATALIST_NATIVE_PUSH: "true" }), false);
+});
+
+test("a native call push is data-only for Android, with the alert carried for iOS and web", async () => {
+  const saved = { ...process.env };
+  process.env.KATALIST_OUTBOUND_DELIVERY_ENABLED = "true";
+  process.env.KATALIST_NATIVE_PUSH = "true";
+  process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: "p", client_email: "a@b.c", private_key: "k" });
+  sent.length = 0;
+  try {
+    await sendPushDetailed(["t1"], { title: "Incoming call", body: "Ravi started a call in Clinic rollout" }, {
+      kind: "incoming_call", listId: "l1", fromAvatarUrl: "https://example.test/a.png",
+    });
+    const message = sent.at(-1);
+    assert.equal(message.notification, undefined, "a notification block would make Android draw it without the photo");
+    assert.equal(message.data.title, "Incoming call");
+    assert.equal(message.data.body, "Ravi started a call in Clinic rollout");
+    assert.equal(message.data.fromAvatarUrl, "https://example.test/a.png");
+    assert.equal(message.android.priority, "high");
+    assert.equal(message.android.ttl, CALL_PUSH_TTL_MS);
+    assert.equal(message.android.notification, undefined, "android.notification would also make it a display message");
+    assert.deepEqual(message.apns.payload.aps.alert, { title: "Incoming call", body: "Ravi started a call in Clinic rollout" });
+    assert.equal(message.apns.payload.aps["interruption-level"], "time-sensitive");
+    assert.equal(message.apns.headers["apns-priority"], "10");
+    assert.equal(message.webpush.notification.title, "Incoming call");
+    assert.equal(message.apns.payload.aps["mutable-content"], 1, "lets an iOS extension attach the photo");
+
+    // With the switch off, the same call keeps today's shape.
+    process.env.KATALIST_NATIVE_PUSH = "false";
+    await sendPushDetailed(["t1"], { title: "Incoming call", body: "x" }, { kind: "incoming_call", listId: "l1" });
+    const plain = sent.at(-1);
+    assert.deepEqual(plain.notification, { title: "Incoming call", body: "x" });
+    assert.equal(plain.android.notification.channelId, "katalist_incoming_calls");
   } finally {
     process.env = saved;
   }

@@ -30,9 +30,12 @@ function localHour(timeZone: string | null | undefined, now: Date): number {
   }
 }
 
+/** Coey's voice as drawn in Figma 46: "<Thing> just yawned. Pick it up?", sent under the title "Coey". */
+const NUDGE_SUFFIX = " just yawned. Pick it up?";
 function pushBody(title: string): string {
-  const text = `A gentle tap from Coey: ${title}`;
-  return text.length > MAX_PUSH_BODY ? `${text.slice(0, MAX_PUSH_BODY - 1)}…` : text;
+  const room = MAX_PUSH_BODY - NUDGE_SUFFIX.length;
+  const name = title.length > room ? `${title.slice(0, Math.max(room - 1, 1))}…` : title;
+  return `${name}${NUDGE_SUFFIX}`;
 }
 
 // Push a nudge to a Thing's current assignee (if they have device tokens),
@@ -144,7 +147,7 @@ export const Route = createFileRoute("/api/nudges/notify")({
           const { sendPush } = await import("@/lib/fcm.server");
           const sent = await sendPush(
             tokens,
-            { title: "Nudge", body: pushBody(String(thing.title ?? "")) },
+            { title: "Coey", body: pushBody(String(thing.title ?? "")) },
             { url: `/?thing=${thingId}`, kind: "nudge", thingId },
           );
           return json({ sent });

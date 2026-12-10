@@ -68,7 +68,7 @@ test("NUDGE-038: /api/nudges/notify refuses a missing bearer (401), a missing th
   assert.equal(pushes.length, 0);
 });
 
-test("NUDGE-039: an assignee without a profile, or the caller themself, gets {sent:0}; otherwise one 'Nudge' push of at most 140 characters goes to the assignee's tokens", async () => {
+test("NUDGE-039: an assignee without a profile, or the caller themself, gets {sent:0}; otherwise one 'Coey' push of at most 140 characters goes to the assignee's tokens", async () => {
   admin = nudgeWorld({ assigneeProfile: null });
   assert.deepEqual(await (await post(nudgeNotify, { thingId: THING })).json(), { sent: 0 });
   admin = nudgeWorld({ assigneeProfile: OWNER });
@@ -81,8 +81,8 @@ test("NUDGE-039: an assignee without a profile, or the caller themself, gets {se
   assert.equal(body.sent, 1);
   assert.equal(pushes.length, 1);
   assert.deepEqual(pushes[0].tokens, ["assignee-device"]);
-  assert.equal(pushes[0].notification.title, "Nudge");
-  assert.ok(pushes[0].notification.body.startsWith("A gentle tap from Coey: "));
+  assert.equal(pushes[0].notification.title, "Coey");
+  assert.ok(pushes[0].notification.body.endsWith(" just yawned. Pick it up?"));
   assert.equal(pushes[0].notification.body.length, 140);
   assert.equal(pushes[0].data.kind, "nudge");
 });
@@ -117,7 +117,7 @@ function hubWorld({ uid = OWNER, list = { id: LIST, name: "Design crew", owner_p
       lists: () => (errors.list ? { data: null, error: { message: "x" } } : { data: list ? [list] : [] }),
       list_members: () => (errors.members ? { data: null, error: { message: "x" } } : { data: members.map((profile_id) => ({ profile_id })) }),
       list_messages: () => (errors.message ? { data: null, error: { message: "x" } } : { data: msg ? [msg] : [] }),
-      profiles: () => ({ data: [{ display_name: "Priya" }] }),
+      profiles: () => ({ data: [{ display_name: "Priya", avatar_url: "https://img.example/priya.jpg" }] }),
       device_tokens: () => (errors.tokens ? { data: null, error: { message: "x" } } : { data: tokens ?? [{ profile_id: ASSIGNEE, token: "tok-ravi" }, { profile_id: OTHER, token: "tok-other" }] }),
     },
     rpc: { claim_list_message_push: () => (errors.claim ? { data: null, error: { message: "x" } } : { data: claim, error: null }) },
@@ -158,6 +158,11 @@ test("HUB-045: a group message pushes 'mentioned you' to mentioned members and '
   assert.equal(message.notification.title, "Design crew");
   assert.equal(message.notification.body, "Priya: Ship it @Ravi");
   assert.equal(message.data.url, `/team/${LIST}`);
+  // The Android app draws these with the sender's photo (see nativeAvatarPush).
+  for (const push of [mention, message]) {
+    assert.equal(push.data.fromName, "Priya");
+    assert.equal(push.data.fromAvatarUrl, "https://img.example/priya.jpg");
+  }
 });
 
 test("HUB-045: a DM uses the sender as the title; a task List links to /lists/<id>; bodies are cut to 140 characters", async () => {

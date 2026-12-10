@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { coeyPushText } from "@/lib/coey-push-text";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
 import { backgroundJobsEnabled, outboundDeliveryEnabled, resetUnavailable } from "@/lib/reset-controls.server";
@@ -125,7 +126,7 @@ async function run(request: Request): Promise<Response> {
         let sent = false;
         let reason: string | undefined;
         try {
-          const result = await sendPushDetailed(byProfile.get(n.profile_id) ?? [], { title: n.title, body: n.body ?? "" }, { url: "/", kind: "coey_nudge", thingId: n.thing_id ?? "" });
+          const result = await sendPushDetailed(byProfile.get(n.profile_id) ?? [], coeyPushText(n.title, n.body), { url: "/", kind: "coey_nudge", thingId: n.thing_id ?? "" });
           sent = result.sent > 0;
           reason = sent ? undefined : result.reason ?? "not_sent";
         } catch {

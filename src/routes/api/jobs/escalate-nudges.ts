@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { coeyPushText } from "@/lib/coey-push-text";
 import { timingSafeEqual } from "node:crypto";
 import { backgroundJobsEnabled, resetUnavailable } from "@/lib/reset-controls.server";
 
@@ -75,7 +76,7 @@ async function run(request: Request): Promise<Response> {
         try {
           const count = await sendPush(
             tokens,
-            { title: n.title, body: n.body ?? "" },
+            coeyPushText(n.title, n.body),
             { url, kind: n.kind, thingId: n.thing_id ?? "" },
           );
           if (count > 0) {
