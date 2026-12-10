@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, CheckCircle2, ChevronDown, Clock, Loader2, Moon, Paperclip, Play, Send, Users } from "lucide-react";
 import { format, isToday, isTomorrow } from "date-fns";
-import type { CoeyPresentation, CoeyRecord, RecordAction, RecordGroup, ResultBlock, ResultEntry } from "@/domain/coey/presentation";
+import { blockFallbackMarkdown, type CoeyPresentation, type CoeyRecord, type RecordAction, type RecordGroup, type ResultBlock, type ResultEntry } from "@/domain/coey/presentation";
 import { cn } from "@/lib/utils";
 import { useRecordActions, type RowState } from "./use-record-actions";
 import { CoeyMarkdown } from "./CoeyMarkdown";
@@ -22,6 +22,11 @@ const GROUP_ICON: Record<string, { icon: typeof Clock; tone: string }> = {
   snoozed: { icon: Moon, tone: "text-amber-500" },
   sorted: { icon: CheckCircle2, tone: "text-emerald-600" },
 };
+
+function FallbackBlock({ block }: { block: unknown }) {
+  const text = blockFallbackMarkdown(block);
+  return text ? <CoeyMarkdown text={text} /> : null;
+}
 
 export function when(iso: string): string {
   const d = new Date(iso);
@@ -69,7 +74,10 @@ export function CoeyResults({ presentation, onOpenThing }: { presentation: CoeyP
           <CoeyMarkdown key={i} text={block.markdown} />
         ) : block.type === "notice" ? (
           block.tone === "warning" ? <p key={i} role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{block.text}</p> : <details key={i} className="text-xs text-slate-500"><summary className="cursor-pointer">Sources</summary><p className="mt-1">{block.text}</p></details>
-        ) : null,
+        ) : (
+          // A block type this build does not draw yet shows its own plain-text fallback.
+          <FallbackBlock key={i} block={block} />
+        ),
       )}
       {groups.length === 1 && !groups[0]!.title ? (
         <RecordList records={groups[0]!.records} actions={actions} onOpenThing={onOpenThing} />

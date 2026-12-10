@@ -79,6 +79,18 @@ const isRecord = (r: unknown): r is CoeyRecord => {
     && ["waiting_for_catch", "in_progress", "sorted"].includes(x.lifecycle);
 };
 
+/**
+ * Forward compatibility: a block type this client does not know may carry its own
+ * plain-text `fallback_markdown`, shown in its place. Older clients (notably installed
+ * mobile builds) then keep the rest of the structured answer. A block without one still
+ * makes the whole presentation fall back to the plain answer. Mirrored in the Flutter
+ * parser (`coey_answer.dart`).
+ */
+export function blockFallbackMarkdown(block: unknown): string | null {
+  const fallback = (block as { fallback_markdown?: unknown } | null)?.fallback_markdown;
+  return typeof fallback === "string" && fallback.trim() ? fallback : null;
+}
+
 /** Runtime check before rendering: a malformed presentation falls back to the plain answer. */
 export function validPresentation(p: unknown): p is CoeyPresentation {
   const x = p as CoeyPresentation;
@@ -104,7 +116,7 @@ export function validPresentation(p: unknown): p is CoeyPresentation {
       if (!isStr(b.markdown)) return false;
     } else if (b.type === "calculation") {
       if (!b.headline || !isStr(b.headline.value) || !Array.isArray(b.stats) || !Array.isArray(b.steps)) return false;
-    } else if (b.type !== "notice") return false;
+    } else if (b.type !== "notice" && !blockFallbackMarkdown(b)) return false;
   }
   return true;
 }

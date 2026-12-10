@@ -232,6 +232,16 @@ test("presentation: server-decided states and actions; snoozed and sorted Things
   assert.equal(recordActions(thing("x", AVANI, RAVI1, { sent_by_me: false, in_my_court: false }), ws).map((a) => a.kind).join(), "open", "someone else's pair: open only");
 });
 
+test("presentation: an unknown block is kept only when it carries a plain-text fallback", async () => {
+  const { validPresentation, blockFallbackMarkdown } = await import("../../src/domain/coey/presentation.ts");
+  const base = { version: 1, scope: { mode: "work", label: "Work" }, summary: { heading: "How it works" }, completeness: { status: "complete", matched_total: 0, displayed: 0 } };
+  assert.equal(validPresentation({ ...base, blocks: [{ type: "diagram", kind: "flow", fallback_markdown: "1. Order\n2. Ship" }] }), true);
+  assert.equal(validPresentation({ ...base, blocks: [{ type: "diagram", kind: "flow" }] }), false, "no fallback: the plain answer is shown");
+  assert.equal(validPresentation({ ...base, blocks: [{ type: "diagram", fallback_markdown: "  " }] }), false, "a blank fallback does not count");
+  assert.equal(blockFallbackMarkdown({ type: "x", fallback_markdown: 3 }), null);
+  assert.equal(blockFallbackMarkdown(null), null);
+});
+
 test("a long first sentence becomes a short heading without losing the text", async () => {
   const { splitAnswer } = await import("../../server/lib/coey/agent/agent.ts");
   const long = "There are 2 Things you sent to Bharat KTest that are past their usual follow-up time, but neither can be nudged yet because they were sent today.";
