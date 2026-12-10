@@ -153,7 +153,7 @@ export function CourtBucketsSidePanel({ onClose }: CourtBucketsSidePanelProps) {
                       toast.info(`"${data.title || "Thing"}" is already in 📁 ${b.name}`);
                     } else {
                       toast.success(
-                        `Added "${data.title || "Thing"}" to 📁 ${b.name}`,
+                        `Moved "${data.title || "Thing"}" to 📁 ${b.name}`,
                       );
                     }
                     await qc.invalidateQueries({ queryKey: ["buckets"] });

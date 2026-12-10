@@ -617,7 +617,8 @@ export function ThingDetailContent({
       const linked = currentBuckets.some((bucket) => bucket.id === bucketId);
       if (linked) await rpcRemoveFromBucket(bucketId, thing.id);
       else await rpcAddToBucket(bucketId, thing.id);
-      toast.success(linked ? "Removed from Bucket." : "Added to Bucket.");
+      // One Bucket per Thing: add_to_bucket moves it out of your other Buckets.
+      toast.success(linked ? "Removed from Bucket." : "Moved to Bucket.");
     });
 
   const handleReassign = (targetId: string) => {
