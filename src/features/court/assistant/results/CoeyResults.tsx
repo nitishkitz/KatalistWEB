@@ -5,6 +5,8 @@ import { blockFallbackMarkdown, type CoeyPresentation, type CoeyRecord, type Rec
 import { cn } from "@/lib/utils";
 import { useRecordActions, type RowState } from "./use-record-actions";
 import { CoeyMarkdown } from "./CoeyMarkdown";
+import { CoeyExplain } from "./CoeyExplain";
+import { CoeyDiagram } from "./CoeyDiagram";
 
 /**
  * One renderer for Coey's results: a clear outcome, optional counts, and
@@ -70,6 +72,10 @@ export function CoeyResults({ presentation, onOpenThing }: { presentation: CoeyP
           <Entries key={i} title={block.title} entries={block.entries} quote={block.type === "comments"} onOpenThing={onOpenThing} />
         ) : block.type === "calculation" ? (
           <CalculationCard key={i} block={block} />
+        ) : block.type === "explain" ? (
+          <CoeyExplain key={i} block={block} />
+        ) : block.type === "diagram" ? (
+          <CoeyDiagram key={i} block={block} />
         ) : block.type === "text" ? (
           <CoeyMarkdown key={i} text={block.markdown} />
         ) : block.type === "notice" ? (

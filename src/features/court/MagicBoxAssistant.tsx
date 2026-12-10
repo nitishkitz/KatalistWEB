@@ -629,7 +629,7 @@ export function MagicBoxAssistant({
             ) : isImageOnlyRequest(question) ? null : (
               <AnswerText text={answer.answer_markdown} />
             )}
-            {!referenceImageQuery(question)&&<ReferenceImages key={`${question}:${requestKey}`} question={question} initialImages={answer.reference_images}/>}
+            {!referenceImageQuery(question)&&<ReferenceImages key={`${question}:${requestKey}`} question={question} initialImages={answer.reference_images} reason={answer.reference_images_reason}/>}
             {!presentation && (answer.groups?.length ?? 0) > 0 && (
               <Suspense
                 fallback={

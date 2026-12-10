@@ -4,7 +4,8 @@ import type { ActionParams, AssistantActionType } from "../../assistant-actions"
 import { FESTIVAL_DATES } from "../../../../src/domain/coey/time";
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 import type { Workspace, WsThing } from "./workspace";
-import type { CalculationBlock } from "../../../../src/domain/coey/presentation";
+import { buildDiagramBlock, buildExplainBlock, plainLine, type CalculationBlock, type DiagramBlock, type ExplainBlock } from "../../../../src/domain/coey/presentation";
+import { hasPrivateOrLiveWording } from "../../../../src/domain/coey/research-request";
 import { calculate, loanEmi } from "./calc";
 
 /**
@@ -105,6 +106,65 @@ export const TOOL_DEFINITIONS = [
   {
     type: "function",
     function: {
+      name: "explain",
+      description:
+        "Finish a \"how / why / what is\" question with a short explanation card: answer = one sentence; points = up to 5 short supporting points. source: katalist_rules (how Katalist works), your_things (only after reading the user's Things with other tools), general (everyday knowledge). Text only: no HTML, links or Markdown. Do not use it for questions about which Things the user has; use show_answer for those.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          answer: { type: "string", minLength: 1, maxLength: 240 },
+          points: { type: "array", items: { type: "string", minLength: 1, maxLength: 160 }, maxItems: 5 },
+          source: { type: "string", enum: ["katalist_rules", "your_things", "general"] },
+        },
+        required: ["answer", "points", "source"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "diagram",
+      description:
+        "Only when a process, sequence or cycle is being explained, draw it as steps. kind: flow (steps in order), timeline (steps in time order), cycle (the last step returns to the first). 2 to 8 nodes; label up to 40 characters, optional detail up to 60. loop_note: optional short note about the loop, up to 80 characters. Call it together with explain in the same turn. Text only: no HTML, links or Markdown.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          kind: { type: "string", enum: ["flow", "cycle", "timeline"] },
+          title: { type: "string", maxLength: 60 },
+          nodes: {
+            type: "array",
+            minItems: 2,
+            maxItems: 8,
+            items: { type: "object", additionalProperties: false, properties: { label: { type: "string", minLength: 1, maxLength: 40 }, detail: { type: "string", maxLength: 60 } }, required: ["label"] },
+          },
+          loop_note: { type: "string", maxLength: 80 },
+        },
+        required: ["kind", "title", "nodes"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "reference_photos",
+      description:
+        "Ask the app to show public Wikimedia Commons photos for a public, visual topic the user asked about (a place, landmark, object or species), even if they did not say \"photo\". topic = a few words taken from the user's own question. Never use it for the user's Things, notes, comments, files, attachments, people, Lists or Buckets, or after reading any of them. The app shows the photos with source and licence; do not describe or promise them.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          topic: { type: "string", minLength: 2, maxLength: 80 },
+          kind: { type: "string", enum: ["place", "landmark", "object", "species"] },
+        },
+        required: ["topic", "kind"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "get_thing",
       description: "Full detail of one Thing: notes, who sent it and who holds it, dates, lane, promise, files, latest comments, its activity history and nudge times. Pass the id from find_things, or a title.",
       parameters: { type: "object", additionalProperties: false, properties: { id: nullable({ type: "string" }), title: nullable({ type: "string" }) } },
@@ -180,6 +240,17 @@ const commentText = (body: unknown) => String(body ?? "").replace(/<!--[\s\S]*?-
 
 export type ToolOutcome = { result: Json; thingIds: string[]; action?: ProposedAction; status: string };
 
+export type PhotoKind = "place" | "landmark" | "object" | "species";
+/** Why public photos are shown, in fixed words chosen by code (never model text). */
+export const PHOTO_REASON: Record<PhotoKind, string> = {
+  place: "Shown because you asked about a place.",
+  landmark: "Shown because you asked about a landmark.",
+  object: "Shown because you asked what it looks like.",
+  species: "Shown because you asked about a plant or animal.",
+};
+/** Tools whose results are the person's own Katalist data. */
+export const KATALIST_TOOLS = ["find_things", "get_thing", "search_comments", "activity", "people_lists_buckets", "propose_action"];
+
 export class AgentTools {
   readonly actions: ProposedAction[] = [];
   readonly seen = new Set<string>();
@@ -196,6 +267,13 @@ export class AgentTools {
   hasRef(ref: string) { return this.results.has(ref) || this.details.has(ref) || this.timelines.has(ref) || this.commentSets.has(ref); }
   /** Set when the model calls show_answer. */
   final: { heading: string; description: string | null; results: string[]; groupBy: "lane" | "person" | "state" | "none" } | null = null;
+  /** Validated explanation and diagram cards (the latest valid call wins). */
+  explanation: ExplainBlock | null = null;
+  diagramBlock: DiagramBlock | null = null;
+  /** A public photo search the model asked for, after the privacy checks. */
+  photoRequest: { topic: string; kind: PhotoKind } | null = null;
+  /** The person's own question and whether attachments came with it; the photo checks need both. */
+  photoContext: { question: string; hasAttachments: boolean } | null = null;
   private readonly ws: Workspace;
   private readonly mode: "work" | "home";
   constructor(ws: Workspace, mode: "work" | "home") {
@@ -206,8 +284,31 @@ export class AgentTools {
   async run(name: string, raw: unknown): Promise<ToolOutcome> {
     await this.ws.load();
     const args = (raw && typeof raw === "object" ? raw : {}) as Json;
-    if (["find_things", "get_thing", "search_comments", "activity", "people_lists_buckets", "propose_action"].includes(name)) this.usedKatalist = true;
+    if (KATALIST_TOOLS.includes(name)) {
+      this.usedKatalist = true;
+      // Private data was read: no public search may follow in this turn.
+      this.photoRequest = null;
+    }
     switch (name) {
+      case "explain": {
+        const out = buildExplainBlock(args);
+        if (!out.ok) return { result: { error: out.error }, thingIds: [], status: "Writing the answer" };
+        if (out.block.source === "your_things" && !this.usedKatalist) return { result: { error: "source your_things needs the user's Things read first; use katalist_rules or general" }, thingIds: [], status: "Writing the answer" };
+        this.explanation = out.block;
+        return { result: { shown: true }, thingIds: [], status: "Writing the answer" };
+      }
+      case "diagram": {
+        const out = buildDiagramBlock(args);
+        if (!out.ok) return { result: { error: out.error }, thingIds: [], status: "Drawing the steps" };
+        this.diagramBlock = out.block;
+        return { result: { shown: true }, thingIds: [], status: "Drawing the steps" };
+      }
+      case "reference_photos": {
+        const refused = this.photoRefusal(args);
+        if (refused) return { result: { error: refused }, thingIds: [], status: "Thinking" };
+        this.photoRequest = { topic: plainLine(args.topic), kind: args.kind as PhotoKind };
+        return { result: { requested: true, note: "The app shows public photos with their source and licence. Do not describe or promise them." }, thingIds: [], status: "Finding reference photos" };
+      }
       case "date_info": return this.dateInfo(args);
       case "calculate": {
         const out = args.kind === "loan_emi" ? loanEmi(args as Parameters<typeof loanEmi>[0]) : calculate(str(args.expression) ?? "");
@@ -233,6 +334,34 @@ export class AgentTools {
       }
       default: return { result: { error: `unknown tool ${name}` }, thingIds: [], status: "Thinking" };
     }
+  }
+
+  /**
+   * Why a public photo search is refused, or null when it may run. Privacy first: the topic must
+   * be a public topic taken from the person's own question, and nothing private (Things, notes,
+   * comments, files, attachments, people, Lists, Buckets) may have been read or be named.
+   */
+  photoRefusal(args: Json): string | null {
+    const no = "Public photos are only for public topics from the user's question, never for their Things, files, attachments or people.";
+    const ctx = this.photoContext;
+    if (!ctx || ctx.hasAttachments || this.usedKatalist) return no;
+    const topic = plainLine(args.topic);
+    if (topic.length < 2 || topic.length > 80) return "topic must be 2 to 80 characters";
+    if (!(["place", "landmark", "object", "species"] as unknown[]).includes(args.kind)) return "kind must be place, landmark, object or species";
+    if (hasPrivateOrLiveWording(topic) || hasPrivateOrLiveWording(ctx.question)) return no;
+    const t = fold(topic);
+    const words = t.split(" ").filter((w) => w.length >= 2);
+    const asked = new Set(fold(ctx.question).split(" "));
+    // Every word of the topic must come from the question itself, so nothing read elsewhere leaves the app.
+    if (!words.length || !words.every((w) => asked.has(w))) return no;
+    const ws = this.ws;
+    const personWords = new Set([ws.viewerName, ...ws.people.map((p) => p.name), ...ws.things.flatMap((x) => [x.owner, x.holder])]
+      .flatMap((n) => fold(n ?? "").split(" ")).filter((w) => w.length >= 3 && w !== "you" && w !== "katalist" && w !== "member"));
+    if (words.some((w) => personWords.has(w))) return no;
+    const privateNames = [...ws.things.flatMap((x) => [x.title, ...x.files.map((f) => f.name.replace(/\.[a-z0-9]{1,5}$/i, ""))]), ...ws.lists.map((l) => l.name), ...ws.buckets.map((b) => b.name)]
+      .map((n) => fold(n ?? "")).filter((n) => n.length >= 4);
+    if (privateNames.some((n) => n.includes(t) || t.includes(n))) return no;
+    return null;
   }
 
   private day(date: string | null, end = false): number | null {

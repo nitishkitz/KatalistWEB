@@ -53,8 +53,41 @@ export type CalculationBlock = {
   note?: string;
 };
 
+/** A short explanation ("how / why / what is"). Text only; the server builds `fallback_markdown`. */
+export type ExplainBlock = {
+  type: "explain";
+  /** One-sentence answer, 1..240 characters. */
+  answer: string;
+  /** 0..5 supporting points, each 1..160 characters. */
+  points: string[];
+  source: "katalist_rules" | "your_things" | "general";
+  /** Server-built: the answer, then a bullet list of the points. */
+  fallback_markdown: string;
+};
+
+/** A process drawn as steps: flow and timeline are linear; in a cycle the last step returns to the first. */
+export type DiagramBlock = {
+  type: "diagram";
+  kind: "flow" | "cycle" | "timeline";
+  /** 0..60 characters. */
+  title: string;
+  /** 2..8 nodes; label 1..40, detail 0..60 characters. */
+  nodes: Array<{ label: string; detail?: string }>;
+  /** 0..80 characters, e.g. "If it waits too long, you can nudge". */
+  loop_note?: string;
+  /** Server-built numbered list: "1. label — detail". */
+  fallback_markdown: string;
+};
+
+export const EXPLAIN_LIMITS = { answer: 240, points: 5, point: 160 } as const;
+export const DIAGRAM_LIMITS = { title: 60, minNodes: 2, maxNodes: 8, label: 40, detail: 60, loopNote: 80 } as const;
+export const EXPLAIN_SOURCES = ["katalist_rules", "your_things", "general"] as const;
+export const DIAGRAM_KINDS = ["flow", "cycle", "timeline"] as const;
+
 export type ResultBlock =
   | CalculationBlock
+  | ExplainBlock
+  | DiagramBlock
   | { type: "counts"; items: Array<{ label: string; count: number }> }
   | { type: "thing_list"; groups: RecordGroup[] }
   | { type: "thing_detail"; record: CoeyRecord; notes: string | null; files: string[]; history: ResultEntry[]; comments: ResultEntry[]; nudged_at: string[] }
@@ -91,6 +124,82 @@ export function blockFallbackMarkdown(block: unknown): string | null {
   return typeof fallback === "string" && fallback.trim() ? fallback : null;
 }
 
+const within = (v: unknown, min: number, max: number): v is string => isStr(v) && v.trim().length >= min && v.length <= max && !/[\r\n]/.test(v);
+
+/** Strict bounds for an explain block; an oversize or malformed one rejects the presentation. */
+export function validExplain(b: unknown): b is ExplainBlock {
+  const x = b as ExplainBlock;
+  return Boolean(x) && x.type === "explain"
+    && within(x.answer, 1, EXPLAIN_LIMITS.answer)
+    && Array.isArray(x.points) && x.points.length <= EXPLAIN_LIMITS.points && x.points.every((p) => within(p, 1, EXPLAIN_LIMITS.point))
+    && (EXPLAIN_SOURCES as readonly string[]).includes(x.source)
+    && Boolean(blockFallbackMarkdown(x));
+}
+
+/** Strict bounds for a diagram block: a known kind, 2..8 nodes, short labels. */
+export function validDiagram(b: unknown): b is DiagramBlock {
+  const x = b as DiagramBlock;
+  return Boolean(x) && x.type === "diagram"
+    && (DIAGRAM_KINDS as readonly string[]).includes(x.kind)
+    && within(x.title, 0, DIAGRAM_LIMITS.title)
+    && Array.isArray(x.nodes) && x.nodes.length >= DIAGRAM_LIMITS.minNodes && x.nodes.length <= DIAGRAM_LIMITS.maxNodes
+    && x.nodes.every((n) => Boolean(n) && within(n.label, 1, DIAGRAM_LIMITS.label) && (n.detail === undefined || within(n.detail, 0, DIAGRAM_LIMITS.detail)))
+    && (x.loop_note === undefined || within(x.loop_note, 0, DIAGRAM_LIMITS.loopNote))
+    && Boolean(blockFallbackMarkdown(x));
+}
+
+/**
+ * Model text made safe as one plain line: control characters and line breaks become spaces
+ * (so a label cannot start a list or heading in the fallback), and Markdown link syntax is
+ * broken up. Angle brackets and words such as "javascript:" stay as literal text; every
+ * renderer shows these strings as text, never as HTML or SVG.
+ */
+export function plainLine(v: unknown): string {
+  // eslint-disable-next-line no-control-regex
+  return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ").replace(/\s+/g, " ").replace(/\]\s*\(/g, "] (").trim() : "";
+}
+
+export type BuildResult<T> = { ok: true; block: T } | { ok: false; error: string };
+
+/** Turns the model's proposed explanation (tool arguments) into a block, or says what is out of bounds. */
+export function buildExplainBlock(input: unknown): BuildResult<ExplainBlock> {
+  const x = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const answer = plainLine(x.answer);
+  if (!answer || answer.length > EXPLAIN_LIMITS.answer) return { ok: false, error: `answer must be 1 to ${EXPLAIN_LIMITS.answer} characters` };
+  if (x.points !== undefined && x.points !== null && !Array.isArray(x.points)) return { ok: false, error: "points must be a list" };
+  const points = (Array.isArray(x.points) ? x.points : []).map(plainLine).filter(Boolean);
+  if (points.length > EXPLAIN_LIMITS.points) return { ok: false, error: `use at most ${EXPLAIN_LIMITS.points} points` };
+  if (points.some((p) => p.length > EXPLAIN_LIMITS.point)) return { ok: false, error: `each point must be up to ${EXPLAIN_LIMITS.point} characters` };
+  const source = (EXPLAIN_SOURCES as readonly unknown[]).includes(x.source) ? (x.source as ExplainBlock["source"]) : null;
+  if (!source) return { ok: false, error: `source must be one of ${EXPLAIN_SOURCES.join(", ")}` };
+  const fallback_markdown = [answer, ...(points.length ? ["", ...points.map((p) => `- ${p}`)] : [])].join("\n");
+  return { ok: true, block: { type: "explain", answer, points, source, fallback_markdown } };
+}
+
+/** Turns the model's proposed diagram (tool arguments) into a block, or says what is out of bounds. */
+export function buildDiagramBlock(input: unknown): BuildResult<DiagramBlock> {
+  const x = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const kind = (DIAGRAM_KINDS as readonly unknown[]).includes(x.kind) ? (x.kind as DiagramBlock["kind"]) : null;
+  if (!kind) return { ok: false, error: `kind must be one of ${DIAGRAM_KINDS.join(", ")}` };
+  const title = plainLine(x.title);
+  if (title.length > DIAGRAM_LIMITS.title) return { ok: false, error: `title must be up to ${DIAGRAM_LIMITS.title} characters` };
+  if (!Array.isArray(x.nodes)) return { ok: false, error: "nodes must be a list" };
+  const nodes: DiagramBlock["nodes"] = [];
+  for (const raw of x.nodes) {
+    const n = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const label = plainLine(n.label), detail = plainLine(n.detail);
+    if (!label || label.length > DIAGRAM_LIMITS.label) return { ok: false, error: `each node label must be 1 to ${DIAGRAM_LIMITS.label} characters` };
+    if (detail.length > DIAGRAM_LIMITS.detail) return { ok: false, error: `each node detail must be up to ${DIAGRAM_LIMITS.detail} characters` };
+    nodes.push(detail ? { label, detail } : { label });
+  }
+  if (nodes.length < DIAGRAM_LIMITS.minNodes || nodes.length > DIAGRAM_LIMITS.maxNodes) return { ok: false, error: `use ${DIAGRAM_LIMITS.minNodes} to ${DIAGRAM_LIMITS.maxNodes} nodes` };
+  const loopNote = plainLine(x.loop_note);
+  if (loopNote.length > DIAGRAM_LIMITS.loopNote) return { ok: false, error: `loop_note must be up to ${DIAGRAM_LIMITS.loopNote} characters` };
+  const lines = nodes.map((n, i) => `${i + 1}. ${n.label}${n.detail ? ` — ${n.detail}` : ""}`);
+  const fallback_markdown = [...(title ? [title, ""] : []), ...lines, ...(kind === "cycle" ? ["", "Then back to step 1."] : []), ...(loopNote ? ["", loopNote] : [])].join("\n");
+  return { ok: true, block: { type: "diagram", kind, title, nodes, ...(loopNote ? { loop_note: loopNote } : {}), fallback_markdown } };
+}
+
 /** Runtime check before rendering: a malformed presentation falls back to the plain answer. */
 export function validPresentation(p: unknown): p is CoeyPresentation {
   const x = p as CoeyPresentation;
@@ -116,6 +225,10 @@ export function validPresentation(p: unknown): p is CoeyPresentation {
       if (!isStr(b.markdown)) return false;
     } else if (b.type === "calculation") {
       if (!b.headline || !isStr(b.headline.value) || !Array.isArray(b.stats) || !Array.isArray(b.steps)) return false;
+    } else if (b.type === "explain") {
+      if (!validExplain(b)) return false;
+    } else if (b.type === "diagram") {
+      if (!validDiagram(b)) return false;
     } else if (b.type !== "notice" && !blockFallbackMarkdown(b)) return false;
   }
   return true;

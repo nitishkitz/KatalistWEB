@@ -235,9 +235,10 @@ test("presentation: server-decided states and actions; snoozed and sorted Things
 test("presentation: an unknown block is kept only when it carries a plain-text fallback", async () => {
   const { validPresentation, blockFallbackMarkdown } = await import("../../src/domain/coey/presentation.ts");
   const base = { version: 1, scope: { mode: "work", label: "Work" }, summary: { heading: "How it works" }, completeness: { status: "complete", matched_total: 0, displayed: 0 } };
-  assert.equal(validPresentation({ ...base, blocks: [{ type: "diagram", kind: "flow", fallback_markdown: "1. Order\n2. Ship" }] }), true);
-  assert.equal(validPresentation({ ...base, blocks: [{ type: "diagram", kind: "flow" }] }), false, "no fallback: the plain answer is shown");
-  assert.equal(validPresentation({ ...base, blocks: [{ type: "diagram", fallback_markdown: "  " }] }), false, "a blank fallback does not count");
+  // "diagram" is now a known type with strict checks, so a future type stands in for the unknown one.
+  assert.equal(validPresentation({ ...base, blocks: [{ type: "chart", kind: "bar", fallback_markdown: "1. Order\n2. Ship" }] }), true);
+  assert.equal(validPresentation({ ...base, blocks: [{ type: "chart", kind: "bar" }] }), false, "no fallback: the plain answer is shown");
+  assert.equal(validPresentation({ ...base, blocks: [{ type: "chart", fallback_markdown: "  " }] }), false, "a blank fallback does not count");
   assert.equal(blockFallbackMarkdown({ type: "x", fallback_markdown: 3 }), null);
   assert.equal(blockFallbackMarkdown(null), null);
 });
@@ -279,4 +280,179 @@ test('explicit photo requests cannot fall through to a contradictory no-image-to
  const {fetchImpl}=sarvam([{content:"I don't have a tool to fetch or display live images."},{content:"I cannot display photos."}]);
  const answer=await runAgent({question:'show me photos of plant photosynthesis',history:[],mode:'work'},{client:null,userId:'me',apiKey:'k',model:'m',fetchImpl,workspace:workspace()},()=>{},new AbortController().signal);
  assert.ok(answer);assert.doesNotMatch(answer.answer_markdown,/don't have|cannot display|reference images control/i);
+});
+
+// Explain and diagram cards (Magic Box phase 1): the model proposes JSON, code bounds it and
+// writes the plain-text fallback that older clients show.
+const presentationBase = { version: 1, scope: { mode: "work", label: "Work" }, summary: { heading: "How it works" }, completeness: { status: "complete", matched_total: 0, displayed: 0 } };
+const catchNodes = [{ label: "Toss", detail: "You send a Thing" }, { label: "Catch", detail: "They accept it" }, { label: "Sorted" }];
+
+test("explain and diagram: valid blocks pass, with a deterministic, non-blank fallback", async () => {
+  const { buildExplainBlock, buildDiagramBlock, validPresentation } = await import("../../src/domain/coey/presentation.ts");
+  const e = buildExplainBlock({ answer: "Catch means you accept a Thing.", points: ["It moves to in progress.", "  The sender sees it.  "], source: "katalist_rules" });
+  assert.equal(e.ok, true);
+  assert.deepEqual(e.block, { type: "explain", answer: "Catch means you accept a Thing.", points: ["It moves to in progress.", "The sender sees it."], source: "katalist_rules", fallback_markdown: "Catch means you accept a Thing.\n\n- It moves to in progress.\n- The sender sees it." });
+  const d = buildDiagramBlock({ kind: "cycle", title: "A Thing's life", nodes: catchNodes, loop_note: "If it waits too long, you can nudge" });
+  assert.equal(d.ok, true);
+  assert.equal(d.block.fallback_markdown, "A Thing's life\n\n1. Toss — You send a Thing\n2. Catch — They accept it\n3. Sorted\n\nThen back to step 1.\n\nIf it waits too long, you can nudge");
+  assert.deepEqual(d.block.nodes[2], { label: "Sorted" }, "an empty detail is left out");
+  const flow = buildDiagramBlock({ kind: "flow", title: "", nodes: catchNodes.slice(0, 2) });
+  assert.equal(flow.block.fallback_markdown, "1. Toss — You send a Thing\n2. Catch — They accept it");
+  assert.equal("loop_note" in flow.block, false);
+  assert.equal(buildExplainBlock({ answer: "Yes.", source: "general" }).block.fallback_markdown, "Yes.", "no points: the answer alone");
+  assert.ok(validPresentation({ ...presentationBase, blocks: [e.block, d.block, flow.block] }));
+  for (const b of [e.block, d.block, flow.block]) assert.ok(b.fallback_markdown.trim());
+});
+
+test("explain and diagram: oversize or malformed blocks are rejected and the presentation falls back", async () => {
+  const { buildExplainBlock, buildDiagramBlock, validPresentation } = await import("../../src/domain/coey/presentation.ts");
+  const node = (label) => ({ label });
+  for (const bad of [
+    { answer: "x".repeat(241), points: [], source: "general" },
+    { answer: "", points: [], source: "general" },
+    { answer: "ok", points: ["a", "b", "c", "d", "e", "f"], source: "general" },
+    { answer: "ok", points: ["p".repeat(161)], source: "general" },
+    { answer: "ok", points: "not a list", source: "general" },
+    { answer: "ok", points: [], source: "the_web" },
+  ]) assert.equal(buildExplainBlock(bad).ok, false, JSON.stringify(bad).slice(0, 80));
+  for (const bad of [
+    { kind: "tree", title: "", nodes: catchNodes },
+    { kind: "flow", title: "", nodes: [node("Only one")] },
+    { kind: "flow", title: "", nodes: Array.from({ length: 9 }, (_, i) => node(`Step ${i}`)) },
+    { kind: "flow", title: "", nodes: [node("x".repeat(41)), node("b")] },
+    { kind: "flow", title: "", nodes: [{ label: "a", detail: "d".repeat(61) }, node("b")] },
+    { kind: "flow", title: "", nodes: [node(""), node("b")] },
+    { kind: "flow", title: "t".repeat(61), nodes: catchNodes },
+    { kind: "cycle", title: "", nodes: catchNodes, loop_note: "n".repeat(81) },
+    { kind: "flow", title: "", nodes: "Toss, Catch" },
+  ]) assert.equal(buildDiagramBlock(bad).ok, false, JSON.stringify(bad).slice(0, 80));
+  const good = buildDiagramBlock({ kind: "flow", title: "", nodes: catchNodes }).block;
+  const explain = buildExplainBlock({ answer: "ok", points: [], source: "general" }).block;
+  // Blocks that reach the client are checked again: any out-of-bounds block rejects the whole presentation.
+  for (const bad of [
+    { ...good, kind: "tree" },
+    { ...good, nodes: good.nodes.slice(0, 1) },
+    { ...good, nodes: Array.from({ length: 9 }, () => ({ label: "a" })) },
+    { ...good, nodes: [{ label: "x".repeat(41) }, { label: "b" }] },
+    { ...good, nodes: [{ label: "a\n# heading" }, { label: "b" }] },
+    { ...good, title: undefined },
+    { ...good, loop_note: "n".repeat(81) },
+    { ...good, fallback_markdown: " " },
+    { ...explain, answer: "x".repeat(241) },
+    { ...explain, points: Array(6).fill("p") },
+    { ...explain, source: "the_web" },
+    { ...explain, fallback_markdown: undefined },
+  ]) assert.equal(validPresentation({ ...presentationBase, blocks: [bad] }), false, JSON.stringify(bad).slice(0, 80));
+});
+
+test("explain and diagram: <script> and javascript: in model text stay plain text; no HTML or links are produced", async () => {
+  const { buildExplainBlock, buildDiagramBlock, validPresentation } = await import("../../src/domain/coey/presentation.ts");
+  const d = buildDiagramBlock({ kind: "flow", title: "<img src=x onerror=alert(1)>", nodes: [{ label: "<script>alert(1)</script>" }, { label: "[open](javascript:alert(1))", detail: "javascript:alert(1)" }] });
+  assert.equal(d.ok, true);
+  assert.equal(d.block.nodes[0].label, "<script>alert(1)</script>", "kept as literal text, not stripped or turned into markup");
+  assert.equal(d.block.nodes[1].label, "[open] (javascript:alert(1))", "Markdown link syntax is broken up");
+  assert.equal(d.block.fallback_markdown, "<img src=x onerror=alert(1)>\n\n1. <script>alert(1)</script>\n2. [open] (javascript:alert(1)) — javascript:alert(1)");
+  assert.doesNotMatch(d.block.fallback_markdown, /\]\(/);
+  const e = buildExplainBlock({ answer: "Line one\n\n# Injected heading\n- injected item", points: ["<b>bold</b>"], source: "general" });
+  assert.equal(e.block.answer, "Line one # Injected heading - injected item", "line breaks cannot start Markdown structure");
+  assert.equal(e.block.points[0], "<b>bold</b>");
+  assert.ok(validPresentation({ ...presentationBase, blocks: [d.block, e.block] }));
+});
+
+const commonsPage = { pageid: 7, title: "File:Charminar.jpg", imageinfo: [{ mime: "image/jpeg", thumburl: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Charminar.jpg/640px-Charminar.jpg", descriptionurl: "https://commons.wikimedia.org/wiki/File:Charminar.jpg", extmetadata: { Artist: { value: "Photographer" }, LicenseShortName: { value: "CC BY 4.0" }, LicenseUrl: { value: "https://creativecommons.org/licenses/by/4.0/" } } }] };
+/** The Sarvam mock, plus a Commons route; records every Commons query. */
+function sarvamAndCommons(replies) {
+  const sent = [], commons = [];
+  const fetchImpl = async (url, init) => {
+    const u = new URL(String(url));
+    if (u.hostname === "commons.wikimedia.org") { commons.push(u.searchParams.get("gsrsearch")); return new Response(JSON.stringify({ query: { pages: [commonsPage] } })); }
+    sent.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ choices: [{ message: replies.shift() }] }), { status: 200 });
+  };
+  return { fetchImpl, sent, commons };
+}
+const calls = (...list) => ({ content: null, tool_calls: list.map(([name, args], i) => ({ id: `c${i}-${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } })) });
+const ask = (question, fetchImpl, ws = workspace(), sources) => runAgent({ question, history: [], mode: "work", sources }, { client: null, userId: "me", apiKey: "k", model: "m", fetchImpl, workspace: ws }, () => {}, new AbortController().signal);
+
+test("tool routing: explain + diagram in one model reply become cards, with no extra model call", async () => {
+  const { validPresentation } = await import("../../src/domain/coey/presentation.ts");
+  const { fetchImpl, sent, commons } = sarvamAndCommons([calls(
+    ["explain", { answer: "A Thing moves from Toss to Catch to Sorted.", points: ["Catch means the holder accepts it."], source: "katalist_rules" }],
+    ["diagram", { kind: "flow", title: "How a Thing moves", nodes: catchNodes }],
+  )]);
+  const a = await ask("how does catch work", fetchImpl);
+  assert.equal(sent.length, 1, "the existing single model call is reused");
+  assert.equal(commons.length, 0);
+  assert.ok(sent[0].tools.some((t) => t.function.name === "explain") && sent[0].tools.some((t) => t.function.name === "diagram"));
+  assert.ok(validPresentation(a.presentation));
+  assert.deepEqual(a.presentation.blocks.map((b) => b.type), ["explain", "diagram"], "no duplicate Markdown copy of the text");
+  assert.equal(a.presentation.summary.heading, "A Thing moves from Toss to Catch to Sorted");
+  assert.equal(a.answer_markdown, `${a.presentation.blocks[0].fallback_markdown}\n\n${a.presentation.blocks[1].fallback_markdown}`, "plain-answer clients get the server-built fallbacks");
+  assert.equal(a.reference_images, undefined);
+});
+
+test("tool routing: an out-of-bounds diagram is refused to the model and never shown; task questions keep show_answer", async () => {
+  const { validPresentation } = await import("../../src/domain/coey/presentation.ts");
+  const { fetchImpl, sent } = sarvamAndCommons([calls(["diagram", { kind: "flow", title: "", nodes: [{ label: "Only one" }] }]), { content: "Catch means the holder accepts the Thing." }]);
+  const a = await ask("what is catch", fetchImpl);
+  assert.match(sent[1].messages.at(-1).content, /2 to 8 nodes/, "the tool error goes back to the model");
+  assert.ok(validPresentation(a.presentation));
+  assert.equal(a.presentation.blocks.some((b) => b.type === "diagram"), false);
+  // your_things needs the user's Things read first.
+  const tools = new AgentTools(workspace(), "work");
+  assert.match((await tools.run("explain", { answer: "You have Things.", points: [], source: "your_things" })).result.error, /your_things/);
+  // Task questions are unchanged: rows from show_answer, no explain or diagram blocks.
+  const task = sarvamAndCommons([call("find_things", { relation: "i_sent", state: "past_follow_up" }), call("show_answer", { heading: "1 Thing is past follow-up", description: "It is with Avani.", results: ["r1"], group_by: "none" })]);
+  const t = await ask("who needs a nudge", task.fetchImpl);
+  assert.deepEqual(t.presentation.blocks.map((b) => b.type), ["thing_list"]);
+});
+
+test("tool routing: a card with an invented number is dropped; the checked answer path decides", async () => {
+  const { fetchImpl } = sarvamAndCommons([call("find_things", { person: "avani" }), calls(["explain", { answer: "You share 9 Things with Avani.", points: [], source: "your_things" }]), { content: "You share 3 Things with Avani." }]);
+  const a = await ask("explain what is with avani", fetchImpl);
+  assert.equal(a.presentation.blocks.some((b) => b.type === "explain"), false, "the ungrounded card is not shown");
+  assert.match(a.answer_markdown, /3 Things/);
+});
+
+test("visual topics: the agent may ask for public Commons photos, with a fixed reason", async () => {
+  const { fetchImpl, sent, commons } = sarvamAndCommons([calls(
+    ["reference_photos", { topic: "Charminar", kind: "landmark" }],
+    ["explain", { answer: "The Charminar is a 16th-century monument in Hyderabad.", points: [], source: "general" }],
+  )]);
+  const a = await ask("what is the Charminar?", fetchImpl);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(commons, ["Charminar"]);
+  assert.equal(a.reference_images.length, 1);
+  assert.equal(a.reference_images[0].sourceUrl, "https://commons.wikimedia.org/wiki/File:Charminar.jpg");
+  assert.equal(a.reference_images_reason, "Shown because you asked about a landmark.");
+  assert.ok(a.reference_images_reason.length <= 120);
+});
+
+test("visual topics: never a public search from private Things, files, attachments or people", async () => {
+  const photoThen = (topic, kind = "object") => [calls(["reference_photos", { topic, kind }], ["explain", { answer: "Here is what it is.", points: [], source: "general" }])];
+  const refused = async (question, topic, ws, sources) => {
+    const { fetchImpl, commons } = sarvamAndCommons(photoThen(topic));
+    const a = await ask(question, fetchImpl, ws, sources);
+    assert.deepEqual(commons, [], `${question} → no Commons call`);
+    assert.equal(a.reference_images, undefined, question);
+  };
+  const ws = workspace();
+  ws.things.push(thing("Banjara Hills flat", ME, ME, { files: [{ name: "Golconda fort plan.pdf", kind: "pdf" }] }));
+  await refused("what does the Banjara Hills flat look like", "Banjara Hills flat", ws);
+  await refused("what does the Golconda fort plan look like", "Golconda fort plan", ws);
+  await refused("what does Avani look like", "Avani", ws);
+  await refused("what is a peacock", "Charminar", ws);
+  await refused("what does my site photo look like", "site photo", ws);
+  await refused("what is in this file", "peacock", ws, [{ id: "f1", name: "notes.txt", text: "a peacock", partial: false }]);
+  // After reading the person's Things in this turn, nothing public is searched.
+  const { fetchImpl, commons } = sarvamAndCommons([call("find_things", {}), calls(["reference_photos", { topic: "peacock", kind: "species" }], ["show_answer", { heading: "Your Things", results: ["r1"], group_by: "none" }])]);
+  const a = await ask("what is a peacock", fetchImpl);
+  assert.deepEqual(commons, []);
+  assert.equal(a.reference_images, undefined);
+  // And a request made earlier is cancelled by a later read.
+  const tools = new AgentTools(workspace(), "work");
+  tools.photoContext = { question: "what is a peacock", hasAttachments: false };
+  assert.equal((await tools.run("reference_photos", { topic: "peacock", kind: "species" })).result.requested, true);
+  await tools.run("find_things", {});
+  assert.equal(tools.photoRequest, null);
 });

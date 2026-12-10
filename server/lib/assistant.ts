@@ -149,6 +149,8 @@ export type AssistantAnswer = {
   notice?: string;
   public_source?: {url:string;label:string};
   reference_images?: import("./coey/reference-images").ReferenceImage[];
+  /** Why the reference images are shown, in fixed words chosen by server code (0..120 characters). */
+  reference_images_reason?: string;
   groups?: AnswerGroup[];
   sources?: Array<{
     kind: "things" | "activity" | "comments" | "nudges" | "workload";

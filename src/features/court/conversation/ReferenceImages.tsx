@@ -6,9 +6,12 @@ import type { ReferenceImage } from "../../../../server/lib/coey/reference-image
 export function ReferenceImages({
   question,
   initialImages,
+  reason,
 }: {
   question: string;
   initialImages?: ReferenceImage[];
+  /** Why these images are shown, in fixed words from the server. */
+  reason?: string;
 }) {
   const [open, setOpen] = useState(Boolean(initialImages?.length)),
     [query, setQuery] = useState(""),
@@ -123,6 +126,7 @@ export function ReferenceImages({
               No attributed images found. Try a broader topic.
             </p>
           )}
+          {reason && images.length > 0 && <p className="mt-2 text-xs text-slate-500">{reason}</p>}
           <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
             {images.map((image) => (
               <figure

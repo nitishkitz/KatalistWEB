@@ -42,8 +42,16 @@ export function isResearchRequest(text: string, knownNames: readonly string[] = 
  * Only an explicit public-photo request ("show me photos of Kyoto") triggers an external
  * lookup automatically. Free text such as "show me Ramesh salary slip" never leaves the app.
  */
+const PRIVATE_OR_LIVE_WORDING =
+  /\b(my|attached|uploaded|private|tasks?|things?|buckets?|lists?|court|pending|overdue|caught|sorted|waiting|snoozed|now|next|later|flights?|fares?|tickets?|weather|prices?)\b/i;
+
+/** Wording about the person's own Katalist data, attachments or live prices: never searched publicly. */
+export function hasPrivateOrLiveWording(text: string): boolean {
+  return PRIVATE_OR_LIVE_WORDING.test(text);
+}
+
 export function referenceImageQuery(text: string): string | null {
-  if (/\b(my|attached|uploaded|private|tasks?|things?|buckets?|lists?|court|pending|overdue|caught|sorted|waiting|snoozed|now|next|later|flights?|fares?|tickets?|weather|prices?)\b/i.test(text)) return null;
+  if (hasPrivateOrLiveWording(text)) return null;
   const q = text.trim().replace(/^(?:please\s+|can you\s+|could you\s+)/i, "");
   const match = q.match(
     /^(?:show(?: me)?|find|get|search for)\s+(?:some\s+)?(?:reference\s+)?(?:photos?|pictures?|images?)\s+(?:of|for|about)\s+(.+?)[?.!]*$/i,
