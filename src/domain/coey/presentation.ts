@@ -79,6 +79,16 @@ export type DiagramBlock = {
   fallback_markdown: string;
 };
 
+/** Public web pages Coey read for this answer, numbered as the answer cites them ([1], [2]). Links are http(s) only. */
+export type SourcesBlock = {
+  type: "sources";
+  items: Array<{ n: number; title: string; url: string; site: string }>;
+  /** Server-built numbered link list, for clients that do not draw this block. */
+  fallback_markdown: string;
+};
+
+export const SOURCES_LIMITS = { items: 6, title: 160, site: 120, url: 2000 } as const;
+
 export const EXPLAIN_LIMITS = { answer: 240, points: 5, point: 160 } as const;
 export const DIAGRAM_LIMITS = { title: 60, minNodes: 2, maxNodes: 8, label: 40, detail: 60, loopNote: 80 } as const;
 export const EXPLAIN_SOURCES = ["katalist_rules", "your_things", "general"] as const;
@@ -88,6 +98,7 @@ export type ResultBlock =
   | CalculationBlock
   | ExplainBlock
   | DiagramBlock
+  | SourcesBlock
   | { type: "counts"; items: Array<{ label: string; count: number }> }
   | { type: "thing_list"; groups: RecordGroup[] }
   | { type: "thing_detail"; record: CoeyRecord; notes: string | null; files: string[]; history: ResultEntry[]; comments: ResultEntry[]; nudged_at: string[] }
@@ -146,6 +157,43 @@ export function validDiagram(b: unknown): b is DiagramBlock {
     && x.nodes.every((n) => Boolean(n) && within(n.label, 1, DIAGRAM_LIMITS.label) && (n.detail === undefined || within(n.detail, 0, DIAGRAM_LIMITS.detail)))
     && (x.loop_note === undefined || within(x.loop_note, 0, DIAGRAM_LIMITS.loopNote))
     && Boolean(blockFallbackMarkdown(x));
+}
+
+const httpLink = (v: unknown): v is string => {
+  if (!isStr(v) || v.length > SOURCES_LIMITS.url) return false;
+  try {
+    const u = new URL(v);
+    return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+};
+
+/** Strict bounds for a sources block: 1..6 numbered http(s) links with short titles. */
+export function validSources(b: unknown): b is SourcesBlock {
+  const x = b as SourcesBlock;
+  return Boolean(x) && x.type === "sources"
+    && Array.isArray(x.items) && x.items.length >= 1 && x.items.length <= SOURCES_LIMITS.items
+    && x.items.every((i) => Boolean(i) && Number.isInteger(i.n) && i.n >= 1 && i.n <= 12 && within(i.title, 1, SOURCES_LIMITS.title) && within(i.site, 1, SOURCES_LIMITS.site) && httpLink(i.url))
+    && Boolean(blockFallbackMarkdown(x));
+}
+
+/** Markdown link text and targets cannot break out of the fallback list. */
+const linkText = (v: string) => v.replace(/[[\]]/g, " ").replace(/\s+/g, " ").trim();
+const linkTarget = (v: string) => v.replace(/[()<>\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+
+/**
+ * The sources the answer cites ([n]); when it cites none, all of them. Built from search
+ * results by server code, never from model text.
+ */
+export function buildSourcesBlock(results: Array<{ n: number; title: string; url: string; site: string }>, answer: string): SourcesBlock | null {
+  const valid = results.filter((r) => httpLink(r.url) && plainLine(r.title)).slice(0, 12);
+  const cited = new Set([...answer.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])));
+  const chosen = (valid.some((r) => cited.has(r.n)) ? valid.filter((r) => cited.has(r.n)) : valid).slice(0, SOURCES_LIMITS.items);
+  if (!chosen.length) return null;
+  const items = chosen.map((r) => ({ n: r.n, title: plainLine(r.title).slice(0, SOURCES_LIMITS.title), url: r.url, site: plainLine(r.site).slice(0, SOURCES_LIMITS.site) || new URL(r.url).hostname }));
+  const fallback_markdown = ["Sources", "", ...items.map((i) => `${i.n}. [${linkText(i.title)}](${linkTarget(i.url)}) — ${linkText(i.site)}`)].join("\n");
+  return { type: "sources", items, fallback_markdown };
 }
 
 /**
@@ -229,6 +277,8 @@ export function validPresentation(p: unknown): p is CoeyPresentation {
       if (!validExplain(b)) return false;
     } else if (b.type === "diagram") {
       if (!validDiagram(b)) return false;
+    } else if (b.type === "sources") {
+      if (!validSources(b)) return false;
     } else if (b.type !== "notice" && !blockFallbackMarkdown(b)) return false;
   }
   return true;

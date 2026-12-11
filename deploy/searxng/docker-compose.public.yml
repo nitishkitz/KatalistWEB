@@ -1,0 +1,19 @@
+# Oracle VM only: HTTPS (Caddy, automatic certificates) in front of SearXNG.
+services:
+  caddy:
+    image: docker.io/library/caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [searxng]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      COEY_SEARCH_DOMAIN: ${COEY_SEARCH_DOMAIN:?set COEY_SEARCH_DOMAIN in .env}
+      COEY_SEARCH_KEY: ${COEY_SEARCH_KEY:?set COEY_SEARCH_KEY in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks: [searxng]
+
+volumes:
+  caddy-data: {}

@@ -32,6 +32,8 @@ import { interpretLine } from "./coey/interpret";
 import { runAgent, splitAnswer } from "./coey/agent/agent";
 import { presentFromGroups } from "./coey/agent/present";
 import { Workspace } from "./coey/agent/workspace";
+import { createWebSearcher, supabaseWebSearchStore, webSearchConfig, type WebSearcher } from "./coey/web-search";
+import { getSupabaseAdmin } from "./supabase-admin";
 
 export type TurnInput = {
   question: string;
@@ -73,6 +75,15 @@ export type TurnDeps = {
   log?: (entry: Record<string, unknown>) => void;
 };
 
+/** Coey's web search when COEY_SEARCH_URL is set; cache and budget in Supabase when the service key is present. */
+function defaultWebSearcher(userId: string): WebSearcher | null {
+  const config = webSearchConfig();
+  if (!config) return null;
+  let store = null;
+  try { store = process.env.SUPABASE_SERVICE_ROLE_KEY ? supabaseWebSearchStore(getSupabaseAdmin()) : null; } catch { store = null; }
+  return createWebSearcher({ userId, config, store });
+}
+
 export const defaultTurnDeps = (client: SupabaseClient, userId: string): TurnDeps => ({
   client,
   userId,
@@ -96,7 +107,7 @@ export const defaultTurnDeps = (client: SupabaseClient, userId: string): TurnDep
   agent: process.env.KATALIST_ASK_AGENT?.trim() === "off" ? undefined : (input, onStatus, signal) =>
     runAgent(
       { question: input.question, history: input.history, mode: input.context, listId: input.listId, bucketId: input.bucketId, sources: input.sources },
-      { client, userId, apiKey: process.env.SARVAM_API_KEY?.trim() || process.env.CODE_ACTIVITY_SARVAM_API_KEY?.trim(), model: process.env.SARVAM_MODEL?.trim() || "sarvam-105b" },
+      { client, userId, apiKey: process.env.SARVAM_API_KEY?.trim() || process.env.CODE_ACTIVITY_SARVAM_API_KEY?.trim(), model: process.env.SARVAM_MODEL?.trim() || "sarvam-105b", webSearch: defaultWebSearcher(userId) },
       onStatus,
       signal,
     ),

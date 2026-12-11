@@ -1,0 +1,26 @@
+# Oracle VM only. HTTPS for COEY_SEARCH_DOMAIN; any request without the right
+# X-Coey-Key header is refused before it reaches SearXNG.
+{$COEY_SEARCH_DOMAIN} {
+	@coey header X-Coey-Key {$COEY_SEARCH_KEY}
+	handle @coey {
+		reverse_proxy searxng:8080 {
+			header_up -X-Coey-Key
+		}
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+	header -Server
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					delete q
+				}
+				request>headers>X-Coey-Key delete
+			}
+		}
+	}
+}

@@ -1,0 +1,42 @@
+# Only what Coey needs differs from SearXNG's defaults.
+# Wikipedia and Wikidata are left out: they require a contact URL (general.contact_url).
+use_default_settings:
+  engines:
+    keep_only:
+      - duckduckgo
+      - brave
+      - bing
+      - startpage
+      - mojeek
+general:
+  instance_name: "Coey search"
+  enable_metrics: false
+search:
+  safe_search: 1
+  autocomplete: ""
+  formats:
+    - html
+    - json
+server:
+  # secret_key comes from SEARXNG_SECRET in the environment.
+  limiter: true
+  image_proxy: false
+  public_instance: false
+  method: "GET"
+ui:
+  static_use_hash: true
+outgoing:
+  request_timeout: 3.0
+  max_request_timeout: 5.0
+# Several engines so one that throttles does not stop search.
+engines:
+  - name: duckduckgo
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: startpage
+    disabled: false
+  - name: mojeek
+    disabled: false

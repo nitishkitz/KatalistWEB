@@ -7,6 +7,7 @@ import { useRecordActions, type RowState } from "./use-record-actions";
 import { CoeyMarkdown } from "./CoeyMarkdown";
 import { CoeyExplain } from "./CoeyExplain";
 import { CoeyDiagram } from "./CoeyDiagram";
+import { CoeySources } from "./CoeySources";
 
 /**
  * One renderer for Coey's results: a clear outcome, optional counts, and
@@ -76,6 +77,8 @@ export function CoeyResults({ presentation, onOpenThing }: { presentation: CoeyP
           <CoeyExplain key={i} block={block} />
         ) : block.type === "diagram" ? (
           <CoeyDiagram key={i} block={block} />
+        ) : block.type === "sources" ? (
+          <CoeySources key={i} block={block} />
         ) : block.type === "text" ? (
           <CoeyMarkdown key={i} text={block.markdown} />
         ) : block.type === "notice" ? (

@@ -1,3 +1,4 @@
+import { webSearchConfig } from "./web-search";
 type Capability = { enabled: boolean; reason: string };
 /** Enabling a key is not an integration. Unimplemented adapters fail closed. */
 export function coeyCapabilities(
@@ -13,7 +14,9 @@ export function coeyCapabilities(
       enabled: false,
       reason: "Live flight prices and seat availability are not connected.",
     },
-    webSearch: { enabled: false, reason: "Live web research is not connected." },
+    webSearch: webSearchConfig(env)
+      ? { enabled: true, reason: "Public web search through Coey's own SearXNG; only the person's own words are sent, never their Katalist data." }
+      : { enabled: false, reason: "Live web research is not connected." },
     referenceImages: {
       enabled: true,
       reason:

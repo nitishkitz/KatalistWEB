@@ -14,7 +14,7 @@ export function needsFreshTaskLookup(question: string): boolean {
   );
 }
 /** Deterministic capability boundary: never let general model knowledge pretend to be live research or vision. */
-export function unsupportedCapabilityAnswer(question: string): string | null {
+export function unsupportedCapabilityAnswer(question: string, opts: { webSearch?: boolean } = {}): string | null {
   const q = question.toLowerCase();
   const range = reversedDateRange(question);
   if (range && /\b(flights?|tickets?|fares?)\b/i.test(question)) return `${range.phrase} goes backwards. What start and end dates did you mean? I can keep the flight-research thought as a draft while you confirm.`;
@@ -32,7 +32,9 @@ export function unsupportedCapabilityAnswer(question: string): string | null {
     )
   )
     return "I cannot verify live fares, departure options or seat availability here because a booking-data provider is not connected. Tell me the route, date and budget and I can help prepare a booking thought for someone to review. No ticket has been booked.";
+  // With web search connected the agent searches instead (and says so plainly if the web cannot be reached).
   if (
+    !opts.webSearch &&
     /\b(search|browse|look up|find).{0,20}\b(web|internet|online)\b|\b(live weather|current stock price|latest news)\b/.test(
       q,
     )
