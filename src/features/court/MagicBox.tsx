@@ -1,4 +1,6 @@
 import { isResearchRequest } from "@/domain/coey/research-request";
+import { isSetupRequest } from "@/domain/coey/setup-request";
+import { SetupPanel } from "./coey/SetupPanel";
 import {useSession} from "@/hooks/useSession";
 import { readTextAttachment, type FileSource } from "@/domain/coey/file-sources";
 import { DateTimeField } from "@/components/ui/date-time-field";
@@ -187,6 +189,8 @@ export function MagicBox({
   const motionPhaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [submitHandoff, setSubmitHandoff] = useState(false);
   const [assistantQuestion, setAssistantQuestion] = useState("");
+  /** The prompt a "Set up" panel is working on; null when none is open. */
+  const [setupPrompt, setSetupPrompt] = useState<{ text: string; files: File[] } | null>(null);
   const [discussionSources,setDiscussionSources] = useState<FileSource[]>([]);
   useEffect(()=>setDiscussionSources([]),[draftEntityId,discussionUser?.id]);
   const [assistantQuery, setAssistantQuery] = useState<import("@/domain/coey/draft").DraftPlan["question"]>(null);
@@ -246,7 +250,9 @@ export function MagicBox({
   const { buckets } = useBuckets();
   // Picked #List and /Bucket names are routing, not part of the title.
   const tagNames = useMemo(() => [...lists.map((l) => l.name), ...buckets.map((b) => b.name)], [lists, buckets]);
-  const composer = useCoeyComposer({ text: value, mode: context, enabled: !isPreviewMode() && !calculation && !assistantQuestion, tagNames });
+  // "Make a list…" is handled by the setup panel, so it never spends an interpretation call.
+  const setupRequest = !isPreviewMode() && !assistantQuestion && isSetupRequest(value);
+  const composer = useCoeyComposer({ text: value, mode: context, enabled: !isPreviewMode() && !calculation && !assistantQuestion && !setupRequest, tagNames });
   const plan = composer.plan;
   // An instruction about a Thing the person already has goes to Coey, not into a new Thing.
   const commandToCoey = !isPreviewMode() && isCoeyCommand(value, courtTitles(qc));
@@ -273,6 +279,8 @@ export function MagicBox({
   const knownNames = useMemo(() => composer.ctx.candidates.map((c) => c.name), [composer.ctx.candidates]);
   const researchRequest = isResearchRequest(value, knownNames);
   const readsAsQuestion = plan?.court.kind === "answer" || commandToCoey || researchRequest;
+  const actionLabel = assistantQuestion ? "Send" : calculation ? "Calculate" : setupRequest ? "Set up" : readsAsQuestion ? "Ask" : "Toss";
+  const actionTitle = assistantQuestion ? "Send follow-up" : calculation ? "Calculate" : setupRequest ? "Set up with Coey" : readsAsQuestion ? "Ask Coey" : "Toss Thing";
 
   // T03: register a blocker while there's unsent Magic Box text/files (or
   // a file still processing) so nothing (Morning Brief's auto-open, etc.)
@@ -665,10 +673,12 @@ export function MagicBox({
     | { kind: "created"; createdIds: string[]; title: string; bucketFailedIds: string[]; uploadFailed?: string[] }
     | { kind: "ask"; question: string; query: import("@/domain/coey/draft").DraftPlan["question"] }
     | { kind: "paused" }
+    | { kind: "setup" }
     | { kind: "unavailable"; reason: string };
 
   const mutation = useMutation({
     mutationFn: async (input: { privateCapture?: boolean; selections?: ComposerSelections; calculationNote?: string } = {}): Promise<SendResult> => {
+      if (setupRequest && !input.calculationNote && !input.privateCapture) return { kind: "setup" };
       if ((assistantQuestion && !input.calculationNote) || (researchRequest && !input.privateCapture && !input.calculationNote)) return { kind: "ask", question: value.trim(), query: null };
       const files = attachedFiles.length > 0 ? attachedFiles : undefined;
       // Live saves upload real attachments after the Thing exists; only files whose
@@ -751,6 +761,13 @@ export function MagicBox({
         setAssistantQuery(result.query ?? null);
         setAssistantQuestion(result.question);
         setAssistantRequestKey((k) => k + 1);
+        setValue("");
+        composer.reset();
+        return;
+      }
+      if (result.kind === "setup") {
+        const files = attachedFiles.flatMap((f) => fileObjects.current.get(f.id) ?? []);
+        setSetupPrompt({ text: value.trim(), files });
         setValue("");
         composer.reset();
         return;
@@ -973,6 +990,23 @@ export function MagicBox({
       <div className="mb-1.5 flex flex-wrap items-center gap-1.5 px-1 text-[10px] font-medium text-muted-foreground" aria-label="Magic Box mode and destination">
 
       </div>
+      {setupPrompt && (
+        <SetupPanel
+          prompt={setupPrompt.text}
+          mode={context}
+          files={setupPrompt.files}
+          onClose={(completed) => {
+            setSetupPrompt(null);
+            if (!completed) return;
+            void qc.invalidateQueries({ queryKey: ["lists"] });
+            void qc.invalidateQueries({ queryKey: ["buckets"] });
+            void qc.invalidateQueries({ queryKey: ["court"] });
+            releaseAllBlobUrlsForOwner(fileOwnerKey);
+            fileObjects.current.clear();
+            setAttachedFiles([]);
+          }}
+        />
+      )}
       {assistantQuestion && !displayedCalculation && (
         <MagicBoxAssistant
           key={`${discussionUser?.id}:${context}:${assistantListId ?? ""}:${assistantBucketId ?? ""}`}
@@ -1559,11 +1593,11 @@ export function MagicBox({
               disabled={!canToss}
               onClick={startToss}
               className="magic-box-toss inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] bg-[#975ee2] px-4 text-[12px] font-medium text-white outline-none hover:brightness-95 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-              aria-label={assistantQuestion ? "Send follow-up" : calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
-              title={assistantQuestion ? "Send follow-up" : calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
+              aria-label={actionTitle}
+              title={actionTitle}
             >
-              {readsAsQuestion ? <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> : <KatalistIcon name="send-toss" className="h-3.5 w-3.5" />}
-              {assistantQuestion ? "Send" : calculation ? "Calculate" : readsAsQuestion ? "Ask" : "Toss"}
+              {readsAsQuestion || setupRequest ? <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> : <KatalistIcon name="send-toss" className="h-3.5 w-3.5" />}
+              {actionLabel}
             </button>
           </div>
         ) : (
@@ -1582,10 +1616,10 @@ export function MagicBox({
               disabled={!canToss}
               onClick={startToss}
               className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-3 text-[12px] font-semibold text-primary-foreground outline-none transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={assistantQuestion ? "Send follow-up" : calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
-              title={assistantQuestion ? "Send follow-up" : calculation ? "Calculate" : readsAsQuestion ? "Ask Coey" : "Toss Thing"}
+              aria-label={actionTitle}
+              title={actionTitle}
             >
-              {assistantQuestion ? "Send" : calculation ? "Calculate" : readsAsQuestion ? "Ask" : "Toss"}
+              {actionLabel}
             </button>
           </div>
         )}

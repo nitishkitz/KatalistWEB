@@ -18,8 +18,8 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { ListsSkeleton } from "@/components/katalist/ScreenSkeletons";
 import { AsyncState } from "@/components/katalist/AsyncState";
-import { supabase } from "@/integrations/supabase/client";
-import { rpcSetListCover, rpcSetListDescription } from "@/features/things/rpc";
+import { rpcSetListDescription } from "@/features/things/rpc";
+import { uploadListCover } from "@/features/lists/list-cover-upload";
 import { isPreviewMode } from "@/lib/session-mode";
 import type { ListRow } from "@/domain/list";
 import { useLocalVersion } from "@/features/things/use-local-version";
@@ -410,13 +410,7 @@ function ListsPage() {
   const uploadAndAttachCover = async (listId: string) => {
     if (!coverFile || isPreviewMode()) return;
     try {
-      const ext = coverFile.name.split(".").pop()?.toLowerCase() || "jpg";
-      const path = `${listId}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("list-covers")
-        .upload(path, coverFile, { cacheControl: "3600", upsert: false, contentType: coverFile.type });
-      if (upErr) throw upErr;
-      await rpcSetListCover(listId, path);
+      await uploadListCover(listId, coverFile);
     } catch (err) {
       // The cover is optional — never fail the whole flow on an upload issue,
       // but say why it failed (permission, size, type) so it can be fixed.

@@ -45,6 +45,18 @@ async function fetchMeetings(listId: string, querySignal?: AbortSignal): Promise
   }));
 }
 
+/** Schedule a call on a List (owner or collaborator). Throws the database refusal. */
+export async function rpcCreateListMeeting(listId: string, title: string, startsAt: Date, endsAt: Date) {
+  const { data, error } = await supabase.rpc("create_list_meeting", {
+    p_list_id: listId,
+    p_title: title,
+    p_starts_at: startsAt.toISOString(),
+    p_ends_at: endsAt.toISOString(),
+  });
+  if (error) throw error;
+  return data;
+}
+
 /** Upcoming meetings for a List (also covers Team-Hub DM/group conversations,
  *  which are themselves rows in `lists`). Ordered soonest-first. */
 export function useListMeetings(listId: string) {
@@ -89,14 +101,7 @@ export function useListMeetings(listId: string) {
         );
       }
       if (!user?.id) throw new Error("Sign in to schedule a meeting.");
-      const { data, error } = await supabase.rpc("create_list_meeting", {
-        p_list_id: listId,
-        p_title: input.title,
-        p_starts_at: input.startsAt.toISOString(),
-        p_ends_at: input.endsAt.toISOString(),
-      });
-      if (error) throw error;
-      return data;
+      return rpcCreateListMeeting(listId, input.title, input.startsAt, input.endsAt);
     },
     onMutate: () => ({ epoch: getIdentityEpoch(qc).epoch }),
     onSuccess: (_data, _vars, mutationContext) => invalidate(mutationContext.epoch),
