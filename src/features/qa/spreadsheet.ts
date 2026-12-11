@@ -162,7 +162,10 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-async function zipRead(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+/** Reads every entry of a ZIP archive (stored or deflated). Shared by the XLSX and DOCX readers. */
+export async function zipRead(bytes: Uint8Array, label = "XLSX"): Promise<Map<string, Uint8Array>> {
+  const invalid = () => new Error(`This is not a valid ${label} file.`);
+  if (bytes.length < 22) throw invalid();
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 66_000); i--) {
@@ -171,12 +174,12 @@ async function zipRead(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
       break;
     }
   }
-  if (eocd < 0) throw new Error("This is not a valid XLSX file.");
+  if (eocd < 0) throw invalid();
   const count = view.getUint16(eocd + 10, true);
   let p = view.getUint32(eocd + 16, true);
   const out = new Map<string, Uint8Array>();
   for (let n = 0; n < count; n++) {
-    if (view.getUint32(p, true) !== 0x02014b50) throw new Error("This is not a valid XLSX file.");
+    if (p + 46 > bytes.length || view.getUint32(p, true) !== 0x02014b50) throw invalid();
     const method = view.getUint16(p + 10, true);
     const compressed = view.getUint32(p + 20, true);
     const nameLen = view.getUint16(p + 28, true);
@@ -188,7 +191,7 @@ async function zipRead(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
     const localExtraLen = view.getUint16(localAt + 28, true);
     const start = localAt + 30 + localNameLen + localExtraLen;
     const raw = bytes.subarray(start, start + compressed);
-    out.set(name, method === 0 ? raw : method === 8 ? await inflateRaw(raw) : (() => { throw new Error("Unsupported XLSX compression."); })());
+    out.set(name, method === 0 ? raw : method === 8 ? await inflateRaw(raw) : (() => { throw new Error(`Unsupported ${label} compression.`); })());
     p += 46 + nameLen + extraLen + commentLen;
   }
   return out;
@@ -252,9 +255,7 @@ function columnIndex(ref: string): number {
   return n - 1;
 }
 
-/** Reads the first worksheet of an XLSX as text. Formulas are NOT evaluated; cached values are read as text. */
-export async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
-  const parts = await zipRead(bytes);
+function readSharedStrings(parts: Map<string, Uint8Array>): string[] {
   const shared: string[] = [];
   const sst = parts.get("xl/sharedStrings.xml");
   if (sst) {
@@ -262,11 +263,15 @@ export async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
       shared.push(unxml([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join("")));
     }
   }
-  const sheetPath = [...parts.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
-  if (!sheetPath) throw new Error("This workbook has no worksheet.");
-  const xml = dec.decode(parts.get(sheetPath) as Uint8Array);
+  return shared;
+}
+
+function parseSheetRows(xml: string, shared: string[], maxRows = Infinity): { rows: string[][]; totalRows: number } {
   const rows: string[][] = [];
+  let totalRows = 0;
   for (const rowMatch of xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+    totalRows += 1;
+    if (rows.length >= maxRows) continue;
     const row: string[] = [];
     for (const cell of rowMatch[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attrs = cell[1];
@@ -283,7 +288,60 @@ export async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
     }
     rows.push(row);
   }
-  return rows;
+  return { rows, totalRows };
+}
+
+/** Reads the first worksheet of an XLSX as text. Formulas are NOT evaluated; cached values are read as text. */
+export async function readXlsx(bytes: Uint8Array): Promise<string[][]> {
+  const parts = await zipRead(bytes);
+  const shared = readSharedStrings(parts);
+  const sheetPath = [...parts.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
+  if (!sheetPath) throw new Error("This workbook has no worksheet.");
+  return parseSheetRows(dec.decode(parts.get(sheetPath) as Uint8Array), shared).rows;
+}
+
+export type XlsxSheet = { name: string; rows: string[][]; totalRows: number };
+
+/**
+ * Reads every worksheet of an XLSX in workbook order (the tab order a person sees), keeping at most
+ * `maxRows` rows in total across sheets. `totalRows` is the real row count of each sheet, so callers can
+ * say how much was left out. Formulas are NOT evaluated; cached values are read as text.
+ */
+export async function readXlsxSheets(bytes: Uint8Array, options: { maxRows?: number } = {}): Promise<XlsxSheet[]> {
+  const parts = await zipRead(bytes);
+  const shared = readSharedStrings(parts);
+  const workbook = parts.get("xl/workbook.xml");
+  const rels = parts.get("xl/_rels/workbook.xml.rels");
+  const targets = new Map<string, string>();
+  if (rels) {
+    for (const m of dec.decode(rels).matchAll(/<Relationship\b([^>]*)\/?>/g)) {
+      const id = /\bId="([^"]+)"/.exec(m[1])?.[1];
+      const target = /\bTarget="([^"]+)"/.exec(m[1])?.[1];
+      if (id && target) targets.set(id, target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`);
+    }
+  }
+  const order: Array<{ name: string; path: string }> = [];
+  if (workbook) {
+    for (const m of dec.decode(workbook).matchAll(/<sheet\b([^>]*)\/?>/g)) {
+      const name = unxml(/\bname="([^"]*)"/.exec(m[1])?.[1] ?? "");
+      const rid = /\br:id="([^"]+)"/.exec(m[1])?.[1] ?? "";
+      const path = targets.get(rid);
+      if (path && parts.has(path)) order.push({ name: name || path, path });
+    }
+  }
+  if (!order.length) {
+    // Workbooks without readable relationships: fall back to numeric sheet order (sheet2 before sheet10).
+    const paths = [...parts.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k));
+    paths.sort((a, b) => Number(/(\d+)\.xml$/.exec(a)?.[1]) - Number(/(\d+)\.xml$/.exec(b)?.[1]));
+    paths.forEach((path, i) => order.push({ name: `Sheet${i + 1}`, path }));
+  }
+  if (!order.length) throw new Error("This workbook has no worksheet.");
+  let budget = options.maxRows ?? Infinity;
+  return order.map(({ name, path }) => {
+    const sheet = parseSheetRows(dec.decode(parts.get(path) as Uint8Array), shared, Math.max(0, budget));
+    budget -= sheet.rows.length;
+    return { name, ...sheet };
+  });
 }
 
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

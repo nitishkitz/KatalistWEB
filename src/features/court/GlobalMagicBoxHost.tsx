@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { MagicBox } from "@/features/court/MagicBox";
 import {
   MAGIC_BOX_REFERENCES_EVENT,
+  COEY_ASK_EVENT,
   registerGlobalMagicBoxReveal,
   requestMagicBoxFocus,
 } from "@/features/court/magic-box-entry";
@@ -81,6 +82,7 @@ export function GlobalMagicBoxHost() {
     requestMagicBoxFocus();
     // A composer that stayed mounted while hidden did not drain the reference queue; ask again now that it is visible.
     window.dispatchEvent(new Event(MAGIC_BOX_REFERENCES_EVENT));
+    window.dispatchEvent(new Event(COEY_ASK_EVENT));
     let attempts = 0;
     const focusWhenReady = () => {
       focusFrame.current = null;

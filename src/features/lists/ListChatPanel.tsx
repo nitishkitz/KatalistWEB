@@ -1,3 +1,5 @@
+import { ExplainWithCoeyButton } from "@/features/coey-explain/ExplainWithCoeyButton";
+import { fromChatAttachment } from "@/features/coey-explain/file-ref";
 import {
   forwardRef,
   useCallback,
@@ -135,11 +137,12 @@ function ChatAttachmentView({ attachment }: { attachment: ChatAttachment }) {
     );
   }
   return (
+    <span className="mt-1.5 inline-flex max-w-[320px] items-center gap-1">
     <a
       href={attachment.url}
       target="_blank"
       rel="noreferrer"
-      className="mt-1.5 inline-flex max-w-[280px] items-center gap-2.5 rounded-[10px] border border-[#ebecf7] bg-[#f9f9fe] px-3 py-2 transition-colors hover:border-[#975ee2]"
+      className="inline-flex min-w-0 max-w-[280px] items-center gap-2.5 rounded-[10px] border border-[#ebecf7] bg-[#f9f9fe] px-3 py-2 transition-colors hover:border-[#975ee2]"
     >
       <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#eef0f6] text-[#6a769c]">
         <FileText className="h-4 w-4" />
@@ -152,6 +155,8 @@ function ChatAttachmentView({ attachment }: { attachment: ChatAttachment }) {
       </span>
       <Download className="h-3.5 w-3.5 shrink-0 text-[#8487a7]" />
     </a>
+    <ExplainWithCoeyButton file={fromChatAttachment(attachment)} />
+    </span>
   );
 }
 

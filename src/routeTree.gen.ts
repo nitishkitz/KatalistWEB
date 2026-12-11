@@ -55,6 +55,7 @@ import { Route as ApiCodeActivityWorkspaceConfirmRouteImport } from './routes/ap
 import { Route as ApiCodeActivityWorkspaceSourceRouteImport } from './routes/api/code-activity/workspace-source'
 import { Route as ApiCoeyCapabilitiesRouteImport } from './routes/api/coey/capabilities'
 import { Route as ApiCoeyConversationRouteImport } from './routes/api/coey/conversation'
+import { Route as ApiCoeyExplainFileRouteImport } from './routes/api/coey/explain-file'
 import { Route as ApiCoeyInterpretRouteImport } from './routes/api/coey/interpret'
 import { Route as ApiCoeyPrepareThoughtRouteImport } from './routes/api/coey/prepare-thought'
 import { Route as ApiCoeyReferenceImagesRouteImport } from './routes/api/coey/reference-images'
@@ -336,6 +337,11 @@ const ApiCoeyCapabilitiesRoute = ApiCoeyCapabilitiesRouteImport.update({
 const ApiCoeyConversationRoute = ApiCoeyConversationRouteImport.update({
   id: '/api/coey/conversation',
   path: '/api/coey/conversation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCoeyExplainFileRoute = ApiCoeyExplainFileRouteImport.update({
+  id: '/api/coey/explain-file',
+  path: '/api/coey/explain-file',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCoeyInterpretRoute = ApiCoeyInterpretRouteImport.update({
@@ -620,6 +626,7 @@ export interface FileRoutesByFullPath {
   '/api/code-activity/workspace-source': typeof ApiCodeActivityWorkspaceSourceRoute
   '/api/coey/capabilities': typeof ApiCoeyCapabilitiesRoute
   '/api/coey/conversation': typeof ApiCoeyConversationRoute
+  '/api/coey/explain-file': typeof ApiCoeyExplainFileRoute
   '/api/coey/interpret': typeof ApiCoeyInterpretRoute
   '/api/coey/prepare-thought': typeof ApiCoeyPrepareThoughtRoute
   '/api/coey/reference-images': typeof ApiCoeyReferenceImagesRoute
@@ -709,6 +716,7 @@ export interface FileRoutesByTo {
   '/api/code-activity/workspace-source': typeof ApiCodeActivityWorkspaceSourceRoute
   '/api/coey/capabilities': typeof ApiCoeyCapabilitiesRoute
   '/api/coey/conversation': typeof ApiCoeyConversationRoute
+  '/api/coey/explain-file': typeof ApiCoeyExplainFileRoute
   '/api/coey/interpret': typeof ApiCoeyInterpretRoute
   '/api/coey/prepare-thought': typeof ApiCoeyPrepareThoughtRoute
   '/api/coey/reference-images': typeof ApiCoeyReferenceImagesRoute
@@ -802,6 +810,7 @@ export interface FileRoutesById {
   '/api/code-activity/workspace-source': typeof ApiCodeActivityWorkspaceSourceRoute
   '/api/coey/capabilities': typeof ApiCoeyCapabilitiesRoute
   '/api/coey/conversation': typeof ApiCoeyConversationRoute
+  '/api/coey/explain-file': typeof ApiCoeyExplainFileRoute
   '/api/coey/interpret': typeof ApiCoeyInterpretRoute
   '/api/coey/prepare-thought': typeof ApiCoeyPrepareThoughtRoute
   '/api/coey/reference-images': typeof ApiCoeyReferenceImagesRoute
@@ -896,6 +905,7 @@ export interface FileRouteTypes {
     | '/api/code-activity/workspace-source'
     | '/api/coey/capabilities'
     | '/api/coey/conversation'
+    | '/api/coey/explain-file'
     | '/api/coey/interpret'
     | '/api/coey/prepare-thought'
     | '/api/coey/reference-images'
@@ -985,6 +995,7 @@ export interface FileRouteTypes {
     | '/api/code-activity/workspace-source'
     | '/api/coey/capabilities'
     | '/api/coey/conversation'
+    | '/api/coey/explain-file'
     | '/api/coey/interpret'
     | '/api/coey/prepare-thought'
     | '/api/coey/reference-images'
@@ -1077,6 +1088,7 @@ export interface FileRouteTypes {
     | '/api/code-activity/workspace-source'
     | '/api/coey/capabilities'
     | '/api/coey/conversation'
+    | '/api/coey/explain-file'
     | '/api/coey/interpret'
     | '/api/coey/prepare-thought'
     | '/api/coey/reference-images'
@@ -1164,6 +1176,7 @@ export interface RootRouteChildren {
   ApiCodeActivityWorkspaceSourceRoute: typeof ApiCodeActivityWorkspaceSourceRoute
   ApiCoeyCapabilitiesRoute: typeof ApiCoeyCapabilitiesRoute
   ApiCoeyConversationRoute: typeof ApiCoeyConversationRoute
+  ApiCoeyExplainFileRoute: typeof ApiCoeyExplainFileRoute
   ApiCoeyInterpretRoute: typeof ApiCoeyInterpretRoute
   ApiCoeyPrepareThoughtRoute: typeof ApiCoeyPrepareThoughtRoute
   ApiCoeyReferenceImagesRoute: typeof ApiCoeyReferenceImagesRoute
@@ -1532,6 +1545,13 @@ declare module '@tanstack/react-router' {
       path: '/api/coey/conversation'
       fullPath: '/api/coey/conversation'
       preLoaderRoute: typeof ApiCoeyConversationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/coey/explain-file': {
+      id: '/api/coey/explain-file'
+      path: '/api/coey/explain-file'
+      fullPath: '/api/coey/explain-file'
+      preLoaderRoute: typeof ApiCoeyExplainFileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/coey/interpret': {
@@ -1924,6 +1944,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCodeActivityWorkspaceSourceRoute: ApiCodeActivityWorkspaceSourceRoute,
   ApiCoeyCapabilitiesRoute: ApiCoeyCapabilitiesRoute,
   ApiCoeyConversationRoute: ApiCoeyConversationRoute,
+  ApiCoeyExplainFileRoute: ApiCoeyExplainFileRoute,
   ApiCoeyInterpretRoute: ApiCoeyInterpretRoute,
   ApiCoeyPrepareThoughtRoute: ApiCoeyPrepareThoughtRoute,
   ApiCoeyReferenceImagesRoute: ApiCoeyReferenceImagesRoute,

@@ -1,3 +1,5 @@
+import { ExplainWithCoeyButton } from "@/features/coey-explain/ExplainWithCoeyButton";
+import { fromUrlFile } from "@/features/coey-explain/file-ref";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -55,6 +57,7 @@ function NoteMedia({ file, onRemove }: { file: NoteFile; onRemove: () => void })
         <span className="min-w-0 flex-1 truncate font-medium text-[#202044]">{file.name}</span>
         <span className="text-[#8990a7]">{file.state === "uploading" ? `${file.progress}%` : formatSize(file.size)}</span>
         {file.url ? <a href={file.url} target="_blank" rel="noreferrer" className="font-semibold text-[#7c33fd] hover:underline">Open</a> : null}
+        {file.state === "ready" && file.url ? <ExplainWithCoeyButton file={fromUrlFile(file)} /> : null}
         <button type="button" onClick={onRemove} aria-label={`Remove ${file.name}`} className="rounded-md p-1 text-[#8990a7] hover:bg-[#f4efff] hover:text-[#7c33fd]"><X className="h-3.5 w-3.5" /></button>
       </div>
       {file.state === "uploading" ? <div className="h-0.5 bg-[#eee7fb]"><div className="h-full bg-[#975ee2] transition-[width] duration-150" style={{ width: `${file.progress}%` }} /></div> : null}

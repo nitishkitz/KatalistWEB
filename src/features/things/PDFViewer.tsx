@@ -17,6 +17,8 @@ import type { ThingFile, ThingFileType } from "@/domain/thing";
 import { downloadFile } from "@/lib/file-utils";
 import { resignThingAttachmentUrl } from "./attachments";
 import { PdfCanvas, type PdfErrorKind } from "./PdfCanvas";
+import { ExplainWithCoeyButton } from "@/features/coey-explain/ExplainWithCoeyButton";
+import { fromThingFile } from "@/features/coey-explain/file-ref";
 
 export type { ThingFile, ThingFileType };
 
@@ -335,6 +337,7 @@ export function PDFViewer({ file, addedByName, addedLabel }: PDFViewerProps) {
               <ExternalLink className="h-4 w-4" />
             </a>
           )}
+          {(file.url || file.storageKey) && <ExplainWithCoeyButton file={fromThingFile(file)} variant="toolbar" />}
         </div>
 
         {isPdf ? (

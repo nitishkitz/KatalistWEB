@@ -27,7 +27,7 @@ import { acquireBlobUrl, releaseBlobUrl, releaseAllBlobUrlsForOwner } from "@/li
 import { getIdentityEpoch, isEpochCurrent } from "@/features/realtime/identity-cache-policy";
 import { useBlockWhile } from "@/components/katalist/use-interaction-blocker";
 import { getDraft, setDraft, clearDraft } from "@/features/drafts/session-drafts";
-import { MAGIC_BOX_FOCUS_EVENT, MAGIC_BOX_REFERENCES_EVENT, takePendingMagicBoxReferences } from "./magic-box-entry";
+import { COEY_ASK_EVENT, MAGIC_BOX_FOCUS_EVENT, MAGIC_BOX_REFERENCES_EVENT, takePendingCoeyAsk, takePendingMagicBoxReferences } from "./magic-box-entry";
 import { useThingNavigation } from "@/features/thing-references/use-open-thing";
 import {
   mergeThingReferences,
@@ -368,6 +368,25 @@ export function MagicBox({
     window.addEventListener(MAGIC_BOX_REFERENCES_EVENT, consume);
     consume();
     return () => window.removeEventListener(MAGIC_BOX_REFERENCES_EVENT, consume);
+  }, []);
+
+  // "Ask a follow-up" from the Coey explain panel: attach the explanation and open the assistant on it.
+  useEffect(() => {
+    const consume = () => {
+      const input = inputRef.current;
+      if (!input || input.getClientRects().length === 0) return;
+      const taken = takePendingCoeyAsk();
+      if (!taken) return;
+      setDiscussionSources([taken.source]);
+      setValue("");
+      setAssistantQuery(null);
+      setAssistantQuestion(taken.question);
+      setAssistantRequestKey((key) => key + 1);
+    };
+    window.addEventListener(COEY_ASK_EVENT, consume);
+    consume();
+    return () => window.removeEventListener(COEY_ASK_EVENT, consume);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 
@@ -1011,7 +1030,7 @@ export function MagicBox({
         <MagicBoxAssistant
           key={`${discussionUser?.id}:${context}:${assistantListId ?? ""}:${assistantBucketId ?? ""}`}
           files={attachedFiles}
-          sources={discussionSources.filter(s=>attachedFiles.some(f=>f.id===s.id))}
+          sources={discussionSources.filter(s=>s.id.startsWith("explain:")||attachedFiles.some(f=>f.id===s.id))}
           onReadFile={async(id)=>{
             const file=fileObjects.current.get(id);
             if(!file) throw new Error("Reattach this file to read it.");

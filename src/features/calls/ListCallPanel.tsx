@@ -1,3 +1,5 @@
+import { ExplainWithCoeyButton } from "@/features/coey-explain/ExplainWithCoeyButton";
+import { fromChatAttachment, fromUrlFile } from "@/features/coey-explain/file-ref";
 import type { ReactNode } from "react";
 import * as CallMenu from "@radix-ui/react-dropdown-menu";
 import "./list-call-panel.css";
@@ -709,6 +711,12 @@ export function ListCallPanel({
                   </div>
                 ) : presenterTile.kind === "doc" ? (
                   <div className="relative aspect-video overflow-hidden rounded-[10px] border border-[#eef0f6] bg-white">
+                    {call.docUrl ? (
+                      <ExplainWithCoeyButton
+                        file={fromUrlFile({ url: call.docUrl, name: call.docName ?? (call.docKind === "pdf" ? "Shared document.pdf" : "Shared document") })}
+                        className="absolute right-2 top-2 z-10 border border-[#eef0f6] bg-white/90"
+                      />
+                    ) : null}
                     {call.docKind === "pdf" && call.docUrl ? (
                       <div className="h-full overflow-auto p-2">
                         <PdfCanvas
@@ -926,10 +934,13 @@ export function ListCallPanel({
                               <img src={m.attachment.url} alt={m.attachment.name} className="max-h-24 max-w-full rounded-md border border-[#eef0f6] object-cover" />
                             </a>
                           ) : (
-                            <a href={m.attachment.url} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1.5 rounded-md border border-[#eef0f6] bg-[#f9f9fe] px-2 py-1 text-[12px] text-[#000533] hover:border-[#975ee2]">
+                            <div className="mt-1 flex items-center gap-1">
+                            <a href={m.attachment.url} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-[#eef0f6] bg-[#f9f9fe] px-2 py-1 text-[12px] text-[#000533] hover:border-[#975ee2]">
                               <FileText className="h-3 w-3 shrink-0 text-[#6a769c]" />
                               <span className="truncate">{m.attachment.name}</span>
                             </a>
+                            {m.attachment.url ? <ExplainWithCoeyButton file={fromChatAttachment(m.attachment)} /> : null}
+                            </div>
                           )
                         ) : null}
                         {m.delivery === "pending" ? <p className="text-[12px] text-muted-foreground">Sending…</p> : null}

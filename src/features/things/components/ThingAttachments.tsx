@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
+import { ExplainWithCoeyButton } from "@/features/coey-explain/ExplainWithCoeyButton";
+import { fromThingFile } from "@/features/coey-explain/file-ref";
 import type { ThingFile } from "@/features/things/PDFViewer";
 
 /**
@@ -125,18 +127,21 @@ export function ThingAttachments({
             const isSelected = file.id === activeFileId;
             const chip = fileTypeChip(file.type);
             return (
-              <button
+              <div
                 key={file.id}
+                className={cn(
+                  "flex items-center pr-1.5 transition-colors",
+                  idx > 0 && "border-t border-[#eeeff6]",
+                  isSelected ? "bg-[#f3f6ff]" : "hover:bg-[#f6f7fb]",
+                )}
+              >
+              <button
                 type="button"
                 onClick={() => {
                   if (file.type === "image" || file.type === "png" || file.type === "jpg") setPreviewImageId(file.id);
                   onSelectFile(file);
                 }}
-                className={cn(
-                  "flex w-full items-center gap-2.5 px-3 py-2 text-left cursor-pointer outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  idx > 0 && "border-t border-[#eeeff6]",
-                  isSelected ? "bg-[#f3f6ff]" : "hover:bg-[#f6f7fb]",
-                )}
+                className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 <span
                   className="inline-flex h-[22px] items-center justify-center rounded-[6px] border px-2 text-[12px] font-medium uppercase"
@@ -154,6 +159,8 @@ export function ThingAttachments({
                   </span>
                 )}
               </button>
+              {(file.url || file.storageKey) && <ExplainWithCoeyButton file={fromThingFile(file)} />}
+              </div>
             );
           })}
         </div>

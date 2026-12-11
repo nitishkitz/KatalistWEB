@@ -20,6 +20,8 @@ import {
   PinOff,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ExplainWithCoeyButton } from "@/features/coey-explain/ExplainWithCoeyButton";
+import { fromChatAttachment, fromHubFile } from "@/features/coey-explain/file-ref";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -287,6 +289,7 @@ export function HubFilesPanel({
                         <v.Icon className={cn("h-4.5 w-4.5 shrink-0", v.tint)} />
                         <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-[#000533]">{f.name}</span>
                       </button>
+                      {!f.isFolder && <ExplainWithCoeyButton file={fromHubFile(f)} />}
                       <button
                         type="button"
                         onClick={() => void doPin(f)}
@@ -311,8 +314,8 @@ export function HubFilesPanel({
                   const a = entry.attachment;
                   const isImage = (a.mime ?? "").startsWith("image/");
                   return (
+                    <div key={entry.id} className="flex items-center gap-1">
                     <a
-                      key={entry.id}
                       href={a.url}
                       target={isImage ? undefined : "_blank"}
                       rel="noreferrer"
@@ -321,7 +324,7 @@ export function HubFilesPanel({
                         e.preventDefault();
                         setPreview({ name: a.name, url: a.url, sizeLabel: a.size ? formatFileSize(a.size) : undefined });
                       }}
-                      className="flex items-center gap-3 rounded-[10px] border border-[#eef0f6] px-3 py-2.5 hover:border-[#975ee2]"
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-[10px] border border-[#eef0f6] px-3 py-2.5 hover:border-[#975ee2]"
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#eef0f6] text-[#6a769c]">
                         {isImage ? <FileImage className="h-4.5 w-4.5" /> : <FileText className="h-4.5 w-4.5" />}
@@ -335,6 +338,8 @@ export function HubFilesPanel({
                       </span>
                       <Download className="h-4 w-4 shrink-0 text-[#8487a7]" />
                     </a>
+                    {a.url ? <ExplainWithCoeyButton file={fromChatAttachment(a)} /> : null}
+                    </div>
                   );
                 })}
               {chatFileHistory.hasMore ? <button type="button" disabled={chatFileHistory.isLoadingMore} onClick={() => void chatFileHistory.loadMore()} className="w-full rounded-lg border border-[#ebecf7] px-3 py-2 text-xs text-[#6638ec] disabled:opacity-50">{chatFileHistory.isLoadingMore ? "Loading older files…" : "Load older shared files"}</button> : null}
@@ -354,17 +359,19 @@ export function HubFilesPanel({
             {shown.map((f) => {
               const v = fileVisual(f);
               return (
+                <div key={f.id} className="relative">
                 <button
-                  key={f.id}
                   type="button"
                   onDoubleClick={() => void openItem(f)}
                   onClick={() => (f.isFolder ? void openItem(f) : void download(f))}
-                  className="flex flex-col items-center gap-2 rounded-[12px] border border-[#eef0f6] p-4 text-center hover:border-[#975ee2]"
+                  className="flex w-full flex-col items-center gap-2 rounded-[12px] border border-[#eef0f6] p-4 text-center hover:border-[#975ee2]"
                 >
                   <v.Icon className={cn("h-9 w-9", v.tint)} />
                   <span className="w-full truncate text-[12.5px] font-medium text-[#000533]">{f.name}</span>
                   <span className="text-[12px] text-[#8487a7]">{f.isFolder ? "Folder" : f.size ? formatFileSize(f.size) : ""}</span>
                 </button>
+                {!f.isFolder && <ExplainWithCoeyButton file={fromHubFile(f)} className="absolute right-1.5 top-1.5" />}
+                </div>
               );
             })}
           </div>
@@ -419,6 +426,9 @@ export function HubFilesPanel({
                               <Download className="mr-2 h-3.5 w-3.5" />
                               Download
                             </DropdownMenuItem>
+                          ) : null}
+                          {!f.isFolder ? (
+                            <ExplainWithCoeyButton file={fromHubFile(f)} variant="menu-item" className="cursor-pointer text-[12.5px]" />
                           ) : null}
                           <DropdownMenuItem className="cursor-pointer text-[12.5px]" onClick={() => void doPin(f)}>
                             {f.pinnedAt ? (

@@ -9,6 +9,8 @@ import type { SelectedMention } from "@/features/lists/chat-mentions";
 import { format } from "date-fns";
 import { AtSign, Loader2, Lock, Paperclip, Play, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ExplainWithCoeyButton } from "@/features/coey-explain/ExplainWithCoeyButton";
+import { fromThingFile } from "@/features/coey-explain/file-ref";
 import { PersonAvatar } from "@/components/katalist/PersonAvatar";
 import { useAvatarUrl } from "@/features/people/directory";
 import type { ThingFile } from "@/features/things/PDFViewer";
@@ -69,11 +71,14 @@ function CommentAttachments({ attachments, onFileSelect, mine }: { attachments: 
         const isImg = att.type === "image" || att.type === "png" || att.type === "jpg";
         const isVid = att.type === "video";
         return (
-          <button
+          <div
             key={att.id}
+            className="group/att flex items-center rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300"
+          >
+          <button
             type="button"
             onClick={() => onFileSelect?.(att)}
-            className="group/att flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white p-1.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300 cursor-pointer"
+            className="flex items-center gap-2 rounded-xl p-1.5 text-left cursor-pointer"
           >
             {isImg && att.url ? (
               <img src={att.url} alt={att.name} className="h-9 w-9 rounded-lg object-cover border border-slate-200" />
@@ -102,6 +107,8 @@ function CommentAttachments({ attachments, onFileSelect, mine }: { attachments: 
               {att.sizeLabel && <p className="text-[12px] text-muted-foreground font-medium">{att.sizeLabel}</p>}
             </div>
           </button>
+          {(att.url || att.storageKey) && <ExplainWithCoeyButton file={fromThingFile(att)} className="mr-1" />}
+          </div>
         );
       })}
     </div>

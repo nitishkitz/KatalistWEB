@@ -19,6 +19,7 @@ import {
   tryHandleMagicBoxCapture,
 } from "@/features/court/magic-box-entry";
 import { GlobalMagicBoxHost } from "@/features/court/GlobalMagicBoxHost";
+import { CoeyExplainPanel } from "@/features/coey-explain/CoeyExplainPanel";
 import { useAppContext } from "@/features/context/use-app-context";
 import { MobileContextSwitch } from "./MobileContextSwitch";
 
@@ -100,6 +101,7 @@ export function AppShell({
     >
       <GlobalThingContextMenu />
       <GlobalMagicBoxHost />
+      <CoeyExplainPanel />
       {!hideTopNav && <TopNav />}
       {!hideTopNav && <MobileContextSwitch />}
       <AppSidebar hideBottomNav={hideBottomNav} />

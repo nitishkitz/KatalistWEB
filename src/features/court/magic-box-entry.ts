@@ -93,3 +93,31 @@ export function takePendingMagicBoxReferences(): ReferenceInsertion[] {
   if (taken.length) referencesConsumed = true;
   return taken;
 }
+
+/**
+ * "Ask a follow-up" from the Coey explain panel: opens the Magic Box assistant with the file's explanation attached as a
+ * text source and a starter question. Same queue pattern as references: a visible Magic Box takes it now; otherwise it
+ * stays queued for the Magic Box the global host reveals. Returns true when a visible Magic Box took it.
+ */
+export const COEY_ASK_EVENT = "katalist:coey-ask";
+export type CoeyAskRequest = {
+  question: string;
+  source: { id: string; name: string; text: string; partial: boolean };
+};
+let pendingAsk: CoeyAskRequest | null = null;
+let askConsumed = false;
+
+export function requestCoeyAsk(request: CoeyAskRequest): boolean {
+  if (typeof window === "undefined") return false;
+  pendingAsk = request;
+  askConsumed = false;
+  window.dispatchEvent(new Event(COEY_ASK_EVENT));
+  return askConsumed;
+}
+
+export function takePendingCoeyAsk(): CoeyAskRequest | null {
+  const taken = pendingAsk;
+  pendingAsk = null;
+  if (taken) askConsumed = true;
+  return taken;
+}
